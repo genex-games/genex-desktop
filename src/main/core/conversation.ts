@@ -242,7 +242,7 @@ export class ConversationService {
 
   async #send(text: string, options: ComposerSendOptions): Promise<void> {
     // The composer shows it as sending meanwhile; a start that fails leaves it refused below.
-    await this.#core.untilAgentsStarted();
+    await this.#x.untilAgentsStarted();
     const sentAt = Date.now();
     if (await this.#requestPlanReview(text, options, sentAt)) return;
     const target = await this.#messageTarget(text, options);

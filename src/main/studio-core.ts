@@ -883,6 +883,7 @@ export class StudioCore {
       },
       assertHarnessRoot: (...args) => core.#assertHarnessRoot(...args),
       afterTurnEnds: (threadId) => void core.#afterFixWork(threadId),
+      untilAgentsStarted: () => core.#untilAgentsStarted(),
       assertNoLinkBelow: (...args) => core.#assertNoLinkBelow(...args),
       cancelConnectorCalls: (...args) => core.#cancelConnectorCalls(...args),
       capabilityFacts: (...args) => core.#connections.capabilityFacts(...args),
@@ -1938,7 +1939,7 @@ export class StudioCore {
    * Wait for the agents' start in flight, up to `AGENTS_START_WAIT_MS`. A start that fails or runs
    * past it leaves the caller's own refusal (harness_not_running).
    */
-  async untilAgentsStarted(): Promise<void> {
+  async #untilAgentsStarted(): Promise<void> {
     const starting = this.#agentsStarting;
     if (starting) await settleWithin(starting, AGENTS_START_WAIT_MS, undefined);
   }
@@ -3451,7 +3452,7 @@ export class StudioCore {
 
   async #resumeAutopilot(runId: string): Promise<void> {
     // A Resume pressed as the app reopens on a paused build waits for the agents, as a send does.
-    await this.untilAgentsStarted();
+    await this.#untilAgentsStarted();
     const loopPredatesResume =
       this.host.state === HarnessState.Ready && !this.host.hasCapability(HarnessCapability.Autopilot);
     if (loopPredatesResume) throw new CodedError(ResumeRefusal.Unsupported, MESSAGE.resumeUnsupported());
