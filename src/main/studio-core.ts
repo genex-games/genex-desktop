@@ -167,6 +167,7 @@ import { DesignBoardService } from "./core/design-board.ts";
 import { ChatPermissionService } from "./core/chat-permissions.ts";
 import { ConnectionService } from "./core/connections.ts";
 import { ConversationService } from "./core/conversation.ts";
+import { settleWithin } from "./app-lifecycle.ts";
 import { DelegationService } from "./core/delegation.ts";
 import { GameFileService } from "./core/game-files.ts";
 import { nameFromIdea, nameGame } from "./core/game-naming.ts";
@@ -282,6 +283,11 @@ export type { PreviewConsoleEntry, PreviewPixelStats, PreviewPort };
 
 export { SUBSCRIPTION_ENGINES, layoutFor, type StudioLayout, type StudioSettings };
 
+/**
+ * How long a message or a Resume made while the agents start waits for them before it is refused:
+ * a Windows sandbox came up three minutes after the window in the field.
+ */
+const AGENTS_START_WAIT_MS = 5 * MINUTE_MS;
 /** A harness silent this long is wedged, and the watchdog restores it. */
 const HARNESS_HEARTBEAT_TIMEOUT_MS = 10 * MINUTE_MS;
 /** This many harness exits inside the window is a crash loop: the studio rewinds instead of restarting. */
@@ -896,9 +902,6 @@ export class StudioCore {
       },
       get started() {
         return core.#started;
-      },
-      get agentsStarting() {
-        return core.#agentsStarting;
       },
       get toolRegistryRevision() {
         return core.#connections.revision;
@@ -1929,6 +1932,15 @@ export class StudioCore {
     } finally {
       if (this.#agentsStarting === settled) this.#agentsStarting = null;
     }
+  }
+
+  /**
+   * Wait for the agents' start in flight, up to `AGENTS_START_WAIT_MS`. A start that fails or runs
+   * past it leaves the caller's own refusal (harness_not_running).
+   */
+  async untilAgentsStarted(): Promise<void> {
+    const starting = this.#agentsStarting;
+    if (starting) await settleWithin(starting, AGENTS_START_WAIT_MS, undefined);
   }
 
   async #start(bootReason: BootReason, options: { resetHarness?: boolean }): Promise<void> {
@@ -3438,6 +3450,8 @@ export class StudioCore {
   }
 
   async #resumeAutopilot(runId: string): Promise<void> {
+    // A Resume pressed as the app reopens on a paused build waits for the agents, as a send does.
+    await this.untilAgentsStarted();
     const loopPredatesResume =
       this.host.state === HarnessState.Ready && !this.host.hasCapability(HarnessCapability.Autopilot);
     if (loopPredatesResume) throw new CodedError(ResumeRefusal.Unsupported, MESSAGE.resumeUnsupported());

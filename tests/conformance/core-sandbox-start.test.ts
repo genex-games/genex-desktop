@@ -4,7 +4,7 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { SendFailure } from "../../src/shared/composer.ts";
-import { errorCodeIn } from "../../src/shared/errors.ts";
+import { CodedError, errorCodeIn } from "../../src/shared/errors.ts";
 import { DispatchActionType } from "../../src/shared/protocol.ts";
 import { coreLite } from "../helpers/core-lite.ts";
 
@@ -113,6 +113,41 @@ describe("a message sent while the agents start", () => {
       sandboxFailed.reject(new Error("srt-win wfp verify failed"));
       await starting;
       await refused;
+    } finally {
+      await close();
+    }
+  });
+});
+
+describe("a Resume pressed while the agents start", () => {
+  // Field case (Windows, 0.2.11): the app reopened on a paused build and the person pressed its
+  // Resume six times in the 11 s before the harness was up; each was refused as harness_not_running,
+  // while a message they sent at the same time waited and went.
+  it("waits for the agents and resumes once they are up", async () => {
+    const { core, close } = await coreLite();
+    const sandboxUp = sandboxStart();
+    const runId = "run-paused";
+    const threadId = await core.store.createThread({ title: "paused build" });
+    await core.store.writeArtifact(threadId, `autopilot_${runId}`, { phase: "paused" });
+    let harnessUp = false;
+    const resumed: string[] = [];
+    core.sandbox.ensureReady = () => sandboxUp.promise;
+    core.host.start = async () => {
+      harnessUp = true;
+    };
+    core.host.dispatch = async (action) => {
+      if (!harnessUp) throw new CodedError(SendFailure.HarnessNotRunning, "the agents are not running");
+      if (action.type === DispatchActionType.AutopilotResume) resumed.push(action.runId);
+      return undefined;
+    };
+    try {
+      const starting = core.start();
+      const resume = core.resumeAutopilot(runId);
+      await Promise.race([resume.catch(() => undefined), sleep(UNHELD_SEND_MS)]);
+      sandboxUp.resolve();
+      await starting;
+      await resume;
+      assert.deepEqual(resumed, [runId]);
     } finally {
       await close();
     }
