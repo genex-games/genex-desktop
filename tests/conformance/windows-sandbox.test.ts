@@ -1568,6 +1568,45 @@ describe("toolchain and deny paths", () => {
     assert.deepEqual(grantableToolDirs(entries, PROFILE, [at(".ssh")], disk), [version]);
   });
 
+  it("never grants what a PATH link must not open, and never resolves a network share", () => {
+    const share = "\\\\server\\tools";
+    const hostile: Record<string, string> = {
+      "C:\\links\\profile": PROFILE,
+      "C:\\links\\above": "C:\\Users",
+      "C:\\links\\store-apps": at("AppData", "Local", "Microsoft", "WindowsApps"),
+      "C:\\links\\keys": at(".ssh"),
+      "C:\\links\\holds-keys": at("AppData", "Roaming"),
+      "C:\\links\\elsewhere": "D:\\tools",
+    };
+    const resolved: string[] = [];
+    const disk = {
+      exists: () => true,
+      entries: () => null,
+      realpath: (dir: string) => {
+        resolved.push(dir);
+        return hostile[dir] ?? dir;
+      },
+    };
+    const denied = [at(".ssh"), at("AppData", "Roaming", "Microsoft", "Credentials")];
+    for (const entry of [...Object.keys(hostile), share]) {
+      assert.deepEqual(grantableToolDirs([entry], PROFILE, denied, disk), [], entry);
+    }
+    assert.ok(!resolved.includes(share), "a network share was resolved");
+  });
+
+  it("still grants a tool folder inside a denied sign-in home, reached by a link or not (Grok's and Codex's bin)", () => {
+    const grokBin = at(".grok", "bin");
+    const codexLink = at("AppData", "Local", "OpenAI", "Codex", "bin");
+    const codexBin = at(".codex", "packages", "standalone", "bin");
+    const disk = {
+      exists: () => true,
+      entries: () => null,
+      realpath: (dir: string) => (dir === codexLink ? codexBin : dir),
+    };
+    const granted = grantableToolDirs([grokBin, codexLink], PROFILE, [at(".grok"), at(".codex")], disk);
+    assert.deepEqual(granted, [codexBin, grokBin]);
+  });
+
   it("grants pnpm's home without its package store, so the grant walks none of the store's files", () => {
     // srt-win's grant re-applies permissions through everything under a granted folder: granting
     // pnpm's home whole walked every package the person ever installed with pnpm.
