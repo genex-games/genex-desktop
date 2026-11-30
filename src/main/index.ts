@@ -584,6 +584,8 @@ configureCodingClis(
   isolatedCodingDiscovery
     ? { loginPath: "", home: testUserData ?? userDataRoot, env: { PATH: "" }, standardDirs: [] }
     : {},
+  // A saved-paths file that cannot be read falls back to automatic discovery: the log says why.
+  (problem) => studioLog.write("main", problem),
 );
 const fixtureNativePolicy = fixtureProviders || isSmoke;
 // A test or fixture launch reads the English its checks were written in, whatever the Mac speaks,

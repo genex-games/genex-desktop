@@ -164,6 +164,10 @@ const IN_NODE_MODULES = /[\\/]node_modules[\\/]/;
 const ANSWERS_FILE = "coding-cli-answers.json";
 /** What a Windows PowerShell 5 `Set-Content -Encoding utf8` puts before a file's text. */
 const BYTE_ORDER_MARK = /^\uFEFF/;
+/** One JSON text literal as it stands in a file, an escape JSON does not know included. */
+const TEXT_LITERAL = /"(?:[^"\\]|\\[\s\S])*"/g;
+/** The first character code that is no control character: no path holds one below it. */
+const FIRST_PRINTABLE_CODE = 0x20;
 
 /** What discovery tells the user about a CLI it could not use, and why a probe or setting fails. */
 const MESSAGE = {
@@ -174,6 +178,9 @@ const MESSAGE = {
     "This npm launcher requires Node on your login-shell PATH. Install Node or choose a native CLI installation.",
   Ready: "External CLI detected. Authentication is checked separately. Install and update it outside Studio.",
   UnknownProvider: "Unknown coding provider",
+  SavedPathsNotAnObject: "it is not a JSON object of provider names and paths",
+  SavedPathsUnread: (file: string, reason: string) =>
+    `Genex could not read the saved CLI paths in ${file} (${reason}), so it looks for each CLI itself. Fix or delete that file, then check again.`,
   SettingsUninitialized: "Coding CLI settings are not initialized",
   Stopped: "Stopped",
   ProbeTimedOut: (ms: number) => `CLI diagnostic timed out after ${ms / SECOND_MS} seconds`,
@@ -282,10 +289,24 @@ function keepAnswers(): Promise<unknown> {
 let settingsFile: string | undefined;
 let discoveryDefaults: Pick<DiscoveryOptions, "loginPath" | "loginShell" | "home" | "env" | "standardDirs"> = {};
 let excludedRoots: string[] = [process.cwd()];
-export function configureCodingClis(file: string, roots: string[], discovery: typeof discoveryDefaults = {}): void {
+/** Told each time the saved-paths file turns out unreadable: once per problem, not at every read. */
+let reportSavedPathsProblem: ((problem: string) => void) | undefined;
+let reportedSavedPathsProblem: string | undefined;
+/**
+ * Name the saved-paths file, the roots no CLI may live in and where discovery looks. `report` hears,
+ * once per problem, that the file is there but cannot be read (the app writes it to its log).
+ */
+export function configureCodingClis(
+  file: string,
+  roots: string[],
+  discovery: typeof discoveryDefaults = {},
+  report?: (problem: string) => void,
+): void {
   settingsFile = file;
   excludedRoots = roots;
   discoveryDefaults = { ...discovery };
+  reportSavedPathsProblem = report;
+  reportedSavedPathsProblem = undefined;
   forget();
   loadAnswers();
 }
@@ -300,23 +321,62 @@ export function codingCliBinary(provider: string): string {
   providerId(provider);
   return CLI_BINARY[provider];
 }
+/** Does this text hold a character no path has (a line break, a tab, a backspace)? */
+function hasControlCharacter(text: string): boolean {
+  return Array.from(text).some((character) => character.charCodeAt(0) < FIRST_PRINTABLE_CODE);
+}
 /**
- * The saved CLI paths. A file that cannot be read as them (a BOM is read past; a damaged, empty or
- * unreadable file is not) saves none, so every CLI is still found automatically: a throw here failed
+ * One text literal of the saved-paths file as JSON can read it. A Windows path typed by hand has each
+ * backslash once (`"C:\nvm4w\@opencode\bin"`): JSON refuses `\@`, and reads `\n` as a line break no
+ * path holds. Such a literal means its backslashes as written; a correctly escaped one is left alone.
+ */
+function pathLiteral(literal: string): string {
+  try {
+    const value: unknown = JSON.parse(literal);
+    if (typeof value === "string" && !hasControlCharacter(value)) return literal;
+  } catch {
+    /* an escape JSON does not know: the backslashes are the path's own */
+  }
+  return JSON.stringify(literal.slice(1, -1).replaceAll('\\"', '"'));
+}
+/** The saved paths a file's text holds; throws with the reason when it holds none Genex can read. */
+function parseSavedPaths(text: string): Partial<Record<CodingProvider, string>> {
+  const saved: unknown = JSON.parse(text.replace(BYTE_ORDER_MARK, "").replace(TEXT_LITERAL, pathLiteral));
+  if (typeof saved !== "object" || saved === null || Array.isArray(saved))
+    throw new Error(MESSAGE.SavedPathsNotAnObject);
+  const paths = Object.entries(saved).filter(
+    (entry): entry is [CodingProvider, string] => Object.hasOwn(CLI_BINARY, entry[0]) && typeof entry[1] === "string",
+  );
+  return Object.fromEntries(paths);
+}
+/** Tell the app about a saved-paths problem when it appears or changes, and forget a mended one. */
+function noteSavedPathsProblem(problem: string | undefined): void {
+  if (problem === reportedSavedPathsProblem) return;
+  reportedSavedPathsProblem = problem;
+  if (problem !== undefined) reportSavedPathsProblem?.(problem);
+}
+/**
+ * The saved CLI paths, and what to tell the user when the file is there but cannot be read as them.
+ * A BOM is read past and a path typed with single backslashes is read as written; a damaged, empty
+ * or unreadable file saves none, so every CLI is still found automatically: a throw here failed
  * every provider's discovery, and Settings called Claude Code and Codex uninstalled.
  */
-async function overrides(): Promise<Partial<Record<CodingProvider, string>>> {
-  if (!settingsFile) return {};
+async function savedPaths(): Promise<{ paths: Partial<Record<CodingProvider, string>>; problem?: string }> {
+  if (!settingsFile) return { paths: {} };
   try {
-    const saved: unknown = JSON.parse((await readFile(settingsFile, "utf8")).replace(BYTE_ORDER_MARK, ""));
-    if (typeof saved !== "object" || saved === null || Array.isArray(saved)) return {};
-    const paths = Object.entries(saved).filter(
-      (entry): entry is [CodingProvider, string] => Object.hasOwn(CLI_BINARY, entry[0]) && typeof entry[1] === "string",
-    );
-    return Object.fromEntries(paths);
-  } catch {
-    return {};
+    const paths = parseSavedPaths(await readFile(settingsFile, "utf8"));
+    noteSavedPathsProblem(undefined);
+    return { paths };
+  } catch (error) {
+    const absent = isMissingFile(error);
+    const problem = absent ? undefined : MESSAGE.SavedPathsUnread(settingsFile, errorMessage(error));
+    noteSavedPathsProblem(problem);
+    return { paths: {}, problem };
   }
+}
+/** Was this thrown because the file is not there? */
+function isMissingFile(error: unknown): boolean {
+  return error instanceof Error && "code" in error && error.code === "ENOENT";
 }
 let settingsWrite: Promise<unknown> = Promise.resolve();
 export async function setCodingCliOverride(provider: CodingProvider, executable: string | null): Promise<void> {
@@ -326,7 +386,7 @@ export async function setCodingCliOverride(provider: CodingProvider, executable:
   const operation = settingsWrite
     .catch(() => {})
     .then(async () => {
-      const values = await overrides();
+      const { paths: values } = await savedPaths();
       if (executable === null) delete values[provider];
       else values[provider] = executable;
       await mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
@@ -863,7 +923,8 @@ export async function resolveCodingCli(
   providerId(provider);
   signal?.throwIfAborted();
   const generation = discoveryGeneration(provider);
-  const selected = override ?? (await overrides())[provider];
+  const saved = override === undefined ? await savedPaths() : undefined;
+  const selected = override ?? saved?.paths[provider];
   const key = `${provider}:${override === undefined ? "saved" : "explicit"}:${selected ?? "automatic"}`;
   const cached = diagnostics.get(key);
   const cacheFresh = cached !== undefined && Date.now() - cached.at < DIAGNOSTIC_CACHE_MS;
@@ -878,7 +939,8 @@ export async function resolveCodingCli(
     diagnosticOwners.set(key, owner);
     diagnosticReads.delete(key);
   }
-  const read = resolveUncachedCli(provider, override, selected, signal).then((value) => {
+  const read = resolveUncachedCli(provider, override, selected, signal).then((found) => {
+    const value = withSavedPathsProblem(found, saved?.problem);
     const latest = diagnosticOwners.get(key) === owner && generation === discoveryGeneration(provider);
     if (latest) diagnostics.set(key, { at: Date.now(), value });
     return value;
@@ -895,6 +957,12 @@ export async function resolveCodingCli(
 /** Keep cached and shared answers private from consumers that adjust their status or environment. */
 function copyInstallation(value: CliInstallation): CliInstallation {
   return { status: { ...value.status }, env: { ...value.env } };
+}
+
+/** The same answer, also saying that the saved-paths file could not be read, when it could not. */
+function withSavedPathsProblem(found: CliInstallation, problem: string | undefined): CliInstallation {
+  if (problem === undefined) return found;
+  return { ...found, status: { ...found.status, detail: `${found.status.detail} ${problem}` } };
 }
 
 /** One uncached discovery, including fallback only for a broken persisted override. */
