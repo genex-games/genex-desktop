@@ -366,9 +366,6 @@ export async function windowsAccessReport(
   return lines;
 }
 
-/** How a path on a network share starts (`\\\\server\\share`). */
-const NETWORK_PATH_PREFIX = "\\\\";
-
 /** How {@link grantableToolDirs} sees the disk; each default is the real one. */
 export interface ToolDirDeps {
   exists?: (dir: string) => boolean;
@@ -419,17 +416,17 @@ export function grantableToolDirs(
   const ungrantable = UNGRANTABLE_TOOL_DIRS.map((parts) => win.join(profile, ...parts));
   // A deny is judged as the folder it really is too. Only a folder that holds one is refused: a
   // tool folder inside a denied sign-in home (Grok's `bin` in `.grok`) is granted, as it always was.
-  const denies = denied.map(realpath);
+  // A network share is never resolved: one that is gone would hold the start for its timeout.
+  const real = (dir: string) => (UNC_PATH.test(dir) ? dir : realpath(dir));
+  const denies = denied.map(real);
   const grantable = (dir: string) =>
     insideWindowsPath(profile, dir) &&
     pathKey(dir) !== pathKey(profile) &&
     !denies.some((deny) => insideWindowsPath(dir, deny)) &&
     !ungrantable.some((root) => insideWindowsPath(root, dir)) &&
     exists(dir);
-  // A network share is never resolved: one that is gone would hold the start for its timeout.
-  const local = entries.filter((dir) => win.isAbsolute(dir) && !dir.startsWith(NETWORK_PATH_PREFIX));
-  const real = local.map(realpath);
-  const folders = outermost(real.filter(grantable), []);
+  const local = entries.filter((dir) => win.isAbsolute(dir) && !UNC_PATH.test(dir));
+  const folders = outermost(local.map(real).filter(grantable), []);
   return outermost(
     folders.flatMap((dir) => withoutPnpmStore(dir, list)),
     [],

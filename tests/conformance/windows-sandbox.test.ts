@@ -1588,10 +1588,15 @@ describe("toolchain and deny paths", () => {
       },
     };
     const denied = [at(".ssh"), at("AppData", "Roaming", "Microsoft", "Credentials")];
-    for (const entry of [...Object.keys(hostile), share]) {
-      assert.deepEqual(grantableToolDirs([entry], PROFILE, denied, disk), [], entry);
+    const shares = [share, "//server/tools"];
+    for (const entry of [...Object.keys(hostile), ...shares]) {
+      assert.deepEqual(grantableToolDirs([entry], PROFILE, [...denied, ...shares], disk), [], entry);
     }
-    assert.ok(!resolved.includes(share), "a network share was resolved");
+    assert.deepEqual(
+      resolved.filter((dir) => shares.includes(dir)),
+      [],
+      "a network share was resolved",
+    );
   });
 
   it("still grants a tool folder inside a denied sign-in home, reached by a link or not (Grok's and Codex's bin)", () => {
