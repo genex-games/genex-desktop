@@ -6,6 +6,8 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { SendFailure } from "../../src/shared/composer.ts";
 import { CodedError, errorCodeIn } from "../../src/shared/errors.ts";
 import { DispatchActionType } from "../../src/shared/protocol.ts";
+import { AgentsStartStage } from "../../src/shared/boot.ts";
+import { agentsStartTracker } from "../../src/main/boot-gate.ts";
 import { coreLite } from "../helpers/core-lite.ts";
 
 /** How long a message sent during the start gets to go on its own, if nothing holds it. */
@@ -148,6 +150,37 @@ describe("a Resume pressed while the agents start", () => {
       await starting;
       await resume;
       assert.deepEqual(resumed, [runId]);
+    } finally {
+      await close();
+    }
+  });
+});
+
+describe("how far a failed start of the agents got", () => {
+  // Field case: 76 `agents_start_failed` in 30 days on 16 Windows installs all said only
+  // harness_failed, so nothing told a sandbox that would not start from a harness that would not.
+  it("names the sandbox when the sandbox's start is what failed", async () => {
+    const tracker = agentsStartTracker();
+    const { core, close } = await coreLite({ markBoot: (mark) => tracker.mark(mark) });
+    core.sandbox.ensureReady = () => Promise.reject(new Error("srt-win wfp verify failed"));
+    try {
+      tracker.begin();
+      await assert.rejects(core.start());
+      assert.equal(tracker.stage, AgentsStartStage.Sandbox);
+    } finally {
+      await close();
+    }
+  });
+
+  it("names the harness's process when the harness would not come up", async () => {
+    const tracker = agentsStartTracker();
+    const { core, close } = await coreLite({ markBoot: (mark) => tracker.mark(mark) });
+    core.sandbox.ensureReady = async () => undefined;
+    core.host.start = () => Promise.reject(new Error("harness did not report ready within timeout"));
+    try {
+      tracker.begin();
+      await assert.rejects(core.start());
+      assert.equal(tracker.stage, AgentsStartStage.HarnessSpawn);
     } finally {
       await close();
     }

@@ -43,6 +43,26 @@ export const StartStep = {
 } as const;
 export type StartStep = (typeof StartStep)[keyof typeof StartStep];
 
+/**
+ * Where an open studio's agents' start was when it failed (`agents_start_failed`'s `stage`), read
+ * from the core's boot marks (`main/boot-gate.ts`, `agentsStartTracker`).
+ */
+export const AgentsStartStage = {
+  /** Snapshots, repairs of interrupted work and the update journal, before the sandbox. */
+  Prepare: "prepare",
+  /** The sandbox's start: on Windows the sandbox user's grants and its network check. */
+  Sandbox: "sandbox",
+  /** The harness's code: its layout moved, or the self about to boot read. */
+  HarnessCode: "harness_code",
+  /** Starting the harness's process. */
+  HarnessSpawn: "harness_spawn",
+  /** The harness's process is running, and Genex waits for it to report ready. */
+  HarnessReady: "harness_ready",
+  /** The harness came up; the self-updates the last session left are being closed. */
+  Settle: "settle",
+} as const;
+export type AgentsStartStage = (typeof AgentsStartStage)[keyof typeof AgentsStartStage];
+
 /** Why the sandbox cannot start. */
 export const SandboxProblemCode = {
   /** Linux: bubblewrap, socat or ripgrep is not installed. */

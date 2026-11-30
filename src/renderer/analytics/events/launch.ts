@@ -14,11 +14,12 @@ import {
   RestartAnswer,
   type UpdateAction,
   type UpdateCheckResult,
-  UpdateCheckStatus,
+  type UpdateCheckStatus,
   UpdateFailure,
   UpdateFeedState,
 } from "../../../shared/app-update.ts";
 import {
+  AgentsStartStage,
   BootFailure,
   type BootFailureCode,
   SandboxFolderKind,
@@ -140,7 +141,7 @@ export type LaunchEventProperties = {
   [LaunchEvent.ErrorToastShown]: ErrorToastProperties;
   [LaunchEvent.PreviousSessionEnded]: PreviousSessionProperties;
   [LaunchEvent.UpdateBackgroundFailed]: UpdateFailedProperties;
-  [LaunchEvent.AgentsStartFailed]: { code: BootFailureCode | null };
+  [LaunchEvent.AgentsStartFailed]: { code: BootFailureCode | null; stage: AgentsStartStage | null };
   [LaunchEvent.SandboxFolderLeftOut]: SandboxFolderLeftOutProperties;
   [LaunchEvent.WindowUnresponsive]: { duration_ms: number | null };
 };
@@ -264,9 +265,12 @@ export function updateFailedProperties(payload: unknown): UpdateFailedProperties
   };
 }
 
-/** `agents_start_failed`: why an open studio's agents would not start, as its code. */
-export const agentsStartFailedProperties = (payload: unknown): { code: BootFailureCode | null } => ({
+/** `agents_start_failed`: why an open studio's agents would not start, as its code, and where the start was. */
+export const agentsStartFailedProperties = (
+  payload: unknown,
+): { code: BootFailureCode | null; stage: AgentsStartStage | null } => ({
   code: isRecord(payload) ? bootFailureCode(payload.failureCode) : null,
+  stage: isRecord(payload) ? oneOf(AgentsStartStage, payload.stage) : null,
 });
 
 /** `sandbox_folder_left_out`: what the folder is and whether it is on another drive; never where. */

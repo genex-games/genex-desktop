@@ -5,10 +5,11 @@
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { type BootGate, createBootGate, startStepAfter } from "../../src/main/boot-gate.ts";
+import { agentsStartTracker, type BootGate, createBootGate, startStepAfter } from "../../src/main/boot-gate.ts";
 import { createIpcHandle, type IpcResult, type IpcSender } from "../../src/main/ipc-handle.ts";
 import { registerBootIpc } from "../../src/main/ipc/boot.ts";
 import {
+  AgentsStartStage,
   BootFailure,
   BootPhase,
   SandboxProblemCode,
@@ -129,6 +130,23 @@ describe("starting and a studio that would not start", () => {
     assert.equal(startStepAfter("core:seed"), StartStep.Games);
     assert.equal(startStepAfter("core:games"), StartStep.Workspace);
     assert.equal(startStepAfter("core:sandbox"), StartStep.Studio);
+  });
+
+  it("follows the agents' start through the harness's marks, and starts over on each try", () => {
+    const tracker = agentsStartTracker();
+    assert.equal(tracker.stage, AgentsStartStage.Prepare);
+    tracker.mark("core:start-journal");
+    assert.equal(tracker.stage, AgentsStartStage.Sandbox);
+    tracker.mark("core:start-sandbox");
+    tracker.mark("core:start-code");
+    tracker.mark("core:harness-spawned");
+    assert.equal(tracker.stage, AgentsStartStage.HarnessReady);
+    tracker.mark("core:plugins-done");
+    assert.equal(tracker.stage, AgentsStartStage.HarnessReady, "a mark of no stage leaves it");
+    tracker.mark("core:harness-ready");
+    assert.equal(tracker.stage, AgentsStartStage.Settle);
+    tracker.begin();
+    assert.equal(tracker.stage, AgentsStartStage.Prepare);
   });
 
   it("says which step a starting core is on, and only while it is starting", () => {

@@ -83,7 +83,7 @@ import {
   SESSION_MARKER_WAIT_MS,
   type SessionBegun,
 } from "./session-marker.ts";
-import { createBootGate, type SetupLeave, startStepAfter } from "./boot-gate.ts";
+import { agentsStartTracker, createBootGate, type SetupLeave, startStepAfter } from "./boot-gate.ts";
 import {
   activateChatFixture,
   DevProviders,
@@ -705,6 +705,8 @@ const bootGate = createBootGate(
       }
     : {},
 );
+/** How far the agents' start has got, so one that fails says where (`agents_start_failed`). */
+const agentsStart = agentsStartTracker();
 /** The Windows and Linux window controls, in the theme's colours the renderer last sent. */
 const windowControls = windowControlsPainter(process.platform);
 // `keepAwake.held` doubles as the run-active signal for close/quit below.
@@ -1108,6 +1110,7 @@ async function createCore(userData: string): Promise<StudioCore> {
       studioLog.write("main", `start: ${step} at ${Math.round(performance.now())} ms`);
       const next = startStepAfter(step);
       if (next) bootGate.progress(next);
+      agentsStart.mark(step);
     },
     onUiEvent: pushUiEvent,
     onAutoResumePending: (pending) => (pending ? resumeAwake.hold() : resumeAwake.release()),
@@ -3357,11 +3360,13 @@ async function openFixtureGame(studio: StudioCore, win: BrowserWindow, project: 
 async function startHarness(studio: StudioCore): Promise<boolean> {
   try {
     // start() already rewinds a self that cannot boot and retries; this is what is left after that.
+    agentsStart.begin();
     await studio.start();
     return true;
   } catch (err) {
     if (dev || isSmoke) throw err;
     await agentsNotStarted(err, async () => {
+      agentsStart.begin();
       await studio.start();
       announceReady(userDataRoot);
     });
@@ -3419,9 +3424,10 @@ function showAgentsFailure(
   retry: () => Promise<void>,
   failureCode: BootFailureCode = BootFailure.HarnessFailed,
 ): void {
-  studioLog.write("main", `harness would not start: ${failure}`);
+  const stage = agentsStart.stage;
+  studioLog.write("main", `harness would not start (${stage}): ${failure}`);
   bootGate.agentsFailed(failure, retry, failureCode);
-  pushUiEvent({ type: UiEvent.HarnessStartFailed, payload: { failure, failureCode } });
+  pushUiEvent({ type: UiEvent.HarnessStartFailed, payload: { failure, failureCode, stage } });
 }
 
 /** The developer runtime, once the renderer shows its threads. */
