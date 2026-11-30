@@ -15,6 +15,7 @@ import { promisify } from "node:util";
 import {
   focusLaunch,
   type LaunchDeps,
+  openLaunch,
   LaunchRefusal,
   markStarting,
   openPlaceLaunch,
@@ -28,6 +29,7 @@ import {
   systemOpener,
 } from "../../src/plugins/roblox/studio-launch.ts";
 import type { StudioInstall } from "../../src/plugins/roblox/studio-locate.ts";
+import { type Vinegar, vinegarQuitLaunch, wineLaunch, winePath } from "../../src/plugins/roblox/studio-vinegar.ts";
 import { tmpDir } from "../helpers/tmp.ts";
 
 const MAC: StudioInstall = {
@@ -39,6 +41,150 @@ const WINDOWS_EXE = "C:\\Users\\maker\\AppData\\Local\\Roblox\\Versions\\version
 const WINDOWS: StudioInstall = { app: WINDOWS_EXE, studio: WINDOWS_EXE, plugins: "C:\\Users\\maker\\Plugins" };
 const MAC_PLACE = "/Users/maker/AI Games/sky-race/sky-race.rbxlx";
 const WINDOWS_PLACE = "C:\\Users\\maker\\AI Games\\sky-race\\sky-race.rbxlx";
+
+const FLATPAK_DATA = "/home/maker/.var/app/org.vinegarhq.Vinegar/data/vinegar";
+const LINUX_EXE = `${FLATPAK_DATA}/versions/version-4e0d6381db804162/RobloxStudioBeta.exe`;
+const FLATPAK_VINEGAR: Vinegar = {
+  data: FLATPAK_DATA,
+  flatpak: "/usr/bin/flatpak",
+  prefix: `${FLATPAK_DATA}/prefixes/studio`,
+  wine: `${FLATPAK_DATA}/kombucha/bin/wine`,
+};
+const SYSTEM_DATA = "/home/maker/.local/share/vinegar";
+const SYSTEM_VINEGAR: Vinegar = {
+  data: SYSTEM_DATA,
+  program: "/usr/bin/vinegar",
+  prefix: `${SYSTEM_DATA}/prefixes/studio`,
+  wine: `${SYSTEM_DATA}/kombucha/bin/wine`,
+};
+const linuxInstall = (vinegar?: Vinegar): StudioInstall => ({
+  app: LINUX_EXE,
+  studio: LINUX_EXE,
+  plugins: `${FLATPAK_DATA}/appdata/Roblox/Plugins`,
+  ...(vinegar ? { vinegar } : {}),
+});
+const LINUX_PLACE = "/home/maker/AI Games/sky-race/sky-race.rbxlx";
+const WINE_QUIET = ["WINEDEBUG=-all", "WINEDLLOVERRIDES=mscoree,mshtml=", "DISPLAY="];
+
+describe("Roblox Studio on Linux, through Vinegar", () => {
+  it("opens a local place through Vinegar, named as Wine sees it, and shows the Flatpak the place's folder", () => {
+    const place = "Z:\\home\\maker\\AI Games\\sky-race\\sky-race.rbxlx";
+    assert.equal(winePath(LINUX_PLACE), place);
+    assert.deepEqual(openPlaceLaunch("linux", linuxInstall(FLATPAK_VINEGAR), { file: LINUX_PLACE }), {
+      file: "/usr/bin/flatpak",
+      args: [
+        "run",
+        "--filesystem=/home/maker/AI Games/sky-race",
+        "org.vinegarhq.Vinegar",
+        "run",
+        "--task",
+        "EditFile",
+        "--localPlaceFile",
+        place,
+      ],
+    });
+    assert.deepEqual(openPlaceLaunch("linux", linuxInstall(SYSTEM_VINEGAR), { file: LINUX_PLACE }), {
+      file: "/usr/bin/vinegar",
+      args: ["run", "--task", "EditFile", "--localPlaceFile", place],
+    });
+  });
+
+  it("opens a published place and Studio alone through Vinegar", () => {
+    const ids = { placeId: "1818", universeId: "2929" };
+    const args = ["--task", "EditPlace", "--placeId", "1818", "--universeId", "2929"];
+    assert.deepEqual(openPlaceLaunch("linux", linuxInstall(FLATPAK_VINEGAR), ids), {
+      file: "/usr/bin/flatpak",
+      args: ["run", "org.vinegarhq.Vinegar", "run", ...args],
+    });
+    assert.deepEqual(openLaunch("linux", linuxInstall(SYSTEM_VINEGAR)), { file: "/usr/bin/vinegar", args: ["run"] });
+    assert.equal(focusLaunch("linux", linuxInstall(SYSTEM_VINEGAR)), undefined);
+  });
+
+  it("never hands Flatpak a folder whose name would read as an option", () => {
+    const odd = "/home/maker/games:ro/sky-race.rbxlx";
+    const launch = openPlaceLaunch("linux", linuxInstall(FLATPAK_VINEGAR), { file: odd });
+    assert.ok(!launch.args.some((arg) => arg.startsWith("--filesystem")), "left to the person's own Flatpak setting");
+  });
+
+  it("refuses to open with no Vinegar program, and a place path that isn't Linux's", () => {
+    const lost: Vinegar = { data: SYSTEM_DATA, prefix: `${SYSTEM_DATA}/prefixes/studio` };
+    for (const install of [linuxInstall(lost), linuxInstall()])
+      assert.throws(
+        () => openLaunch("linux", install),
+        (error: unknown) => error instanceof StudioLaunchError && error.code === LaunchRefusal.NoVinegar,
+      );
+    for (const file of [WINDOWS_PLACE, "sky-race.rbxlx", "/home/maker/../x.rbxlx", "/home/maker/a\\b.rbxlx"])
+      assert.throws(
+        () => openPlaceLaunch("linux", linuxInstall(SYSTEM_VINEGAR), { file }),
+        (error: unknown) => error instanceof StudioLaunchError && error.code === LaunchRefusal.BadFile,
+        file,
+      );
+  });
+
+  it("runs a Windows program with Vinegar's Wine in Studio's prefix: directly, or inside the Flatpak's running sandbox", () => {
+    const mcp = `${SYSTEM_DATA}/versions/version-4e0d6381db804162/StudioMCP.exe`;
+    assert.deepEqual(wineLaunch(SYSTEM_VINEGAR, mcp, []), {
+      file: "/usr/bin/env",
+      args: [`WINEPREFIX=${SYSTEM_VINEGAR.prefix}`, ...WINE_QUIET, SYSTEM_VINEGAR.wine, mcp],
+    });
+    assert.deepEqual(wineLaunch(FLATPAK_VINEGAR, mcp, []), {
+      file: "/usr/bin/flatpak",
+      args: [
+        "enter",
+        "org.vinegarhq.Vinegar",
+        "/usr/bin/env",
+        `WINEPREFIX=${FLATPAK_VINEGAR.prefix}`,
+        ...WINE_QUIET,
+        FLATPAK_VINEGAR.wine,
+        mcp,
+      ],
+    });
+    assert.equal(wineLaunch({ data: SYSTEM_DATA, prefix: SYSTEM_VINEGAR.prefix }, mcp, []), undefined, "no Wine");
+  });
+
+  it("quits with Wine's own taskkill, never forced", () => {
+    const quit = vinegarQuitLaunch(SYSTEM_VINEGAR);
+    assert.deepEqual(quit?.args.slice(-3), ["taskkill", "/IM", "RobloxStudioBeta.exe"]);
+    assert.ok(!quit?.args.some((arg) => /^\/[FT]$/i.test(arg)), "never /F or /T");
+  });
+
+  it("asks the Studio found on this computer to quit, and waits until it has closed", async () => {
+    let now = 0;
+    let asked = false;
+    const ran: Array<{ file: string; args: readonly string[] }> = [];
+    const version = `${SYSTEM_DATA}/versions/version-4e0d6381db804162`;
+    const folders = new Set([SYSTEM_DATA, `${SYSTEM_DATA}/versions`, version]);
+    const files = new Set([`${version}/RobloxStudioBeta.exe`, `${SYSTEM_DATA}/kombucha/bin/wine`, "/usr/bin/vinegar"]);
+    const deps: LaunchDeps = {
+      platform: "linux",
+      env: {},
+      home: "/home/maker",
+      fs: {
+        lstat: async (file) => {
+          if (folders.has(file)) return { file: false, directory: true, link: false, mtimeMs: 0 };
+          return files.has(file) ? { file: true, directory: false, link: false, mtimeMs: 1 } : undefined;
+        },
+        realpath: async (file) => file,
+        readdir: async (dir) => (dir === `${SYSTEM_DATA}/versions` ? ["version-4e0d6381db804162"] : []),
+      },
+      run: async (file, args) => {
+        ran.push({ file, args });
+        if (file === "/usr/bin/pgrep") return asked ? { code: 1, stdout: "" } : { code: 0, stdout: "20114\n" };
+        if (args.includes("taskkill")) asked = true;
+        return { code: 0, stdout: "" };
+      },
+      open: async () => undefined,
+      sleep: async (ms) => {
+        now += ms;
+      },
+      now: () => now,
+    };
+    assert.equal(await quitStudio(deps, 10_000), true);
+    const quit = ran.find((launch) => launch.args.includes("taskkill"));
+    assert.equal(quit?.file, "/usr/bin/env");
+    assert.ok(quit?.args.includes(`WINEPREFIX=${SYSTEM_DATA}/prefixes/studio`));
+  });
+});
 
 describe("opening a place in Roblox Studio", () => {
   it("opens a local place with EditFile and its full path as one argument, on both systems", () => {

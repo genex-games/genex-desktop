@@ -5,7 +5,7 @@ import { errorMessage } from "../../shared/errors.ts";
 import { activeCatalog, currentLocale } from "../../shared/i18n.ts";
 import type { Locale } from "../../shared/locale.ts";
 import { SECOND_MS } from "../../shared/duration.ts";
-import { windowsBaseEnv } from "../child-env.ts";
+import { linuxSessionEnv, windowsBaseEnv } from "../child-env.ts";
 import { envPath, envValue, isWindows } from "../toolchain.ts";
 
 /** What the backend bootstrap (`plugin-sdk/backend.mjs`) and the host say to each other. Wire values. */
@@ -137,7 +137,7 @@ export interface PluginHostEnv {
 /**
  * A plugin backend's whole environment, built from scratch: PATH, HOME, TMPDIR, the credential
  * opt-out and, on Windows, what any program needs to start there plus ProgramData and both Program
- * Files folders, the made-up Mac a development test of an engine plugin names, and a bundled plugin's
+ * Files folders, on Linux the desktop session (`linuxSessionEnv`), the made-up Mac a development test of an engine plugin names, and a bundled plugin's
  * seed folder (`seed`) and the stand the host has it use (`host`: its API, its game host, and its CA,
  * which the backend's own requests trust through Node's `NODE_EXTRA_CA_CERTS`). Nothing else of Studio's.
  * `toolPath` is the user's login PATH when known: an app started from the Finder has a bare one,
@@ -152,6 +152,9 @@ export function pluginBackendEnv(
 ): Record<string, string> {
   const env: Record<string, string | undefined> = {
     ...windowsBaseEnv(parent, platform),
+    // On Linux the desktop session, so an editor the backend starts (Godot, Vinegar's Roblox Studio)
+    // has a display to open on.
+    ...linuxSessionEnv(parent, platform),
     PATH: toolPath || envPath(parent),
     HOME: parent.HOME,
     TMPDIR: parent.TMPDIR,

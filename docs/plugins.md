@@ -1366,8 +1366,23 @@ plugin into Studio's Plugins folder. `studio-locate.ts` finds Studio on a Mac at
 `/Applications/RobloxStudio.app` (a link only while it stays inside /Applications; its version
 from Info.plist through `plutil`) with `Contents/MacOS/StudioMCP`, and on Windows as the newest
 `%LOCALAPPDATA%\Roblox\Versions\version-*\RobloxStudioBeta.exe` beside `mcp.bat`; it refuses
-links out of those folders and a home or LOCALAPPDATA of the other system. Whether Studio runs is
-`pgrep -x RobloxStudio`, or `tasklist` by its full path. The toolbar item `studio` ("Roblox"
+links out of those folders and a home or LOCALAPPDATA of the other system. On Linux Studio runs
+under Wine through Vinegar (`studio-vinegar.ts`): the newest
+`versions/version-*/RobloxStudioBeta.exe` in Vinegar's data folder, the Flatpak's
+(`~/.var/app/org.vinegarhq.Vinegar/data/vinegar`) or the system's (`$XDG_DATA_HOME/vinegar`,
+`~/.local/share/vinegar`), whichever holds the newer Studio, with `StudioMCP.exe` beside it,
+Vinegar's Wine (`kombucha/bin/wine`), Studio's prefix (`prefixes/studio`) and Roblox's folder in
+Studio's Local AppData (`<data>/appdata/Roblox` for a prefix Vinegar 1.9.2 or later made, else the
+prefix's one user's `AppData/Local/Roblox`), where the Plugins folder, `AssistantSettings` and the
+logs are. Studio opens through Vinegar (`vinegar run …`, or `flatpak run org.vinegarhq.Vinegar run
+…` with `--filesystem` for the place's folder, which the Flatpak doesn't see by itself; a Vinegar
+already running keeps the folders it started with) and a place file is named as Wine sees it
+(`Z:\home\…`). Get Roblox Studio installs nothing on Linux: it says to install Vinegar and open
+Studio from it once. Whether Studio runs is `pgrep -x RobloxStudio`, `tasklist` by its full path,
+or on Linux `pgrep -x RobloxStudioBet` (Wine names the process after the program, cut to 15
+characters). A quit on Linux is Wine's own `taskkill` without `/F` in Studio's prefix. Not on
+Linux yet: Add Luau checks, the cover pictures of a publish, and closing only the published
+game's Studio after a publish. The toolbar item `studio` ("Roblox"
 after the host's `roblox` mark in the chat header, aria-label "Roblox Studio", scoped to `roblox-project` games like every engine's button) opens the panel; its `toolbar-status` is a
 dot: Not installed and Not open `info`, Set up and Starting `warn`, Ready `ok`. Set up holds until
 Genex's setup record (`setup/record.json` in plugin storage) exists; Ready means Studio's own MCP
@@ -1467,7 +1482,11 @@ Its connection `studio` (connector `roblox-studio`; the plugin page names it "Ro
 system's user record (the host points HOME at the connection's own folder, and StudioMCP keeps its
 connection token in the real one, which Genex never reads); on Windows `%LOCALAPPDATA%\Roblox\mcp.bat`
 through `commandLaunch`'s cmd.exe line, from its real path inside that folder, refusing anything
-cmd.exe would rewrite. The host points the Windows profile folders at the connection's own folder
+cmd.exe would rewrite; on Linux `StudioMCP.exe` with Vinegar's Wine in Studio's prefix
+(`env WINEPREFIX=… WINEDEBUG=-all … wine StudioMCP.exe`), for the Flatpak inside its running
+sandbox (`flatpak enter org.vinegarhq.Vinegar …`, found through `XDG_RUNTIME_DIR`, which the
+bridge fills in as `/run/user/<uid>` when the host left it out), because a second sandbox would
+start a second Wine server on the same prefix. The host points the Windows profile folders at the connection's own folder
 too, so the bridge rebuilds them under the person's home from the same user record, at Windows'
 default `AppData` layout (`personEnv`). Neither runs in Genex's process sandbox: Studio's own connection and the
 person's sign-in must work. Studio joins a fresh StudioMCP a moment after it starts, so a call asks
@@ -1987,7 +2006,7 @@ answer only during an active invocation: work that outlives the call (an upload,
 must finish detached and be polled through another tool or action, because a detached task's
 `host(...)` call has no invocation to answer it.
 
-A backend starts with `PATH`, `HOME`, `TMPDIR` and nothing else of Studio's (`pluginBackendEnv`).
+A backend starts with `PATH`, `HOME`, `TMPDIR`, on Linux the desktop session (`DISPLAY`, `WAYLAND_DISPLAY`, `XAUTHORITY`, `XDG_RUNTIME_DIR`, `XDG_SESSION_TYPE`, `XDG_CURRENT_DESKTOP`, `XDG_DATA_DIRS`, `DBUS_SESSION_BUS_ADDRESS`: an editor it starts needs a display) and nothing else of Studio's (`pluginBackendEnv`).
 Its `PATH` is the user's login-shell PATH Studio resolves for builds (`toolchain()`), else Studio's
 own: an app started from the Finder has only `/usr/bin:/bin:/usr/sbin:/sbin`, where a backend
 finds none of the user's tools (Genex's publish found no Homebrew `git-lfs` there).

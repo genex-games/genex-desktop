@@ -3032,7 +3032,12 @@ export default {
   "Roblox Studio isn't on this computer. Press Get Roblox Studio first.":
     "这台电脑上没有 Roblox Studio。请先点击“获取 Roblox Studio”。",
   "Roblox Studio isn't open.": "Roblox Studio 没有打开。",
-  "Roblox Studio runs on a Mac or on Windows only.": "Roblox Studio 只能在 Mac 或 Windows 上运行。",
+  "Roblox Studio runs on a Mac, on Windows, or on Linux through Vinegar.":
+    "Roblox Studio 可以在 Mac、Windows 上运行，或通过 Vinegar 在 Linux 上运行。",
+  "On Linux, Roblox Studio runs through Vinegar. Install Vinegar, open Roblox Studio from it once and sign in, then come back here.":
+    "在 Linux 上，Roblox Studio 通过 Vinegar 运行。先安装 Vinegar，用它打开一次 Roblox Studio 并登录，然后回到这里。",
+  "Genex can't find Vinegar, which runs Roblox Studio on Linux. Open Roblox Studio from Vinegar yourself.":
+    "Genex 找不到 Vinegar，Linux 上要靠它运行 Roblox Studio。请自己从 Vinegar 打开 Roblox Studio。",
   "Roblox Studio setup": "Roblox Studio 设置",
   "Roblox Studio {version} is already on this computer.": "这台电脑上已经有 Roblox Studio {version}。",
   "Roblox Studio {version} is on this computer": "这台电脑上有 Roblox Studio {version}",

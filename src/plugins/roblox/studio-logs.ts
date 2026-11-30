@@ -7,7 +7,7 @@
 import { lstat, open, readdir } from "node:fs/promises";
 import path from "node:path";
 import { envValue } from "../../substrate/toolchain.ts";
-import { isMacPath, isWindowsPath } from "./studio-locate.ts";
+import { isLinuxPath, isMacPath, isWindowsPath } from "./studio-locate.ts";
 
 /** The line Studio's log holds once a sign-in has finished. */
 export const SIGNED_IN_MARK = "[FLog::StudioKeyEvents] login [end][success]";
@@ -24,8 +24,18 @@ const STUDIO_LOG = /_Studio_[0-9A-Za-z]+(?:_last)?\.log$/;
 /** At most this much of one log is read in one look; the rest waits for the next. */
 const MAX_READ_BYTES = 4 * 1024 * 1024;
 
-/** Where Studio keeps its logs on this computer; undefined where Genex can't tell. */
-export function studioLogFolder(platform: NodeJS.Platform, env: NodeJS.ProcessEnv, home: string): string | undefined {
+/**
+ * Where Studio keeps its logs on this computer; undefined where Genex can't tell. On Linux they are
+ * in `linuxRoblox`, Roblox's folder in the Local AppData of Vinegar's Studio.
+ */
+export function studioLogFolder(
+  platform: NodeJS.Platform,
+  env: NodeJS.ProcessEnv,
+  home: string,
+  linuxRoblox?: string,
+): string | undefined {
+  if (platform === "linux")
+    return linuxRoblox && isLinuxPath(linuxRoblox) ? path.posix.join(linuxRoblox, "logs") : undefined;
   if (platform === "darwin" && isMacPath(home)) return path.posix.join(home, "Library", "Logs", "Roblox");
   const local = platform === "win32" ? envValue(env, "LOCALAPPDATA") : undefined;
   if (local && isWindowsPath(local)) return path.win32.join(local, "Roblox", "logs");

@@ -3207,7 +3207,12 @@ export default {
   "Roblox Studio isn't on this computer. Press Get Roblox Studio first.":
     "Roblox Studioがこのコンピューターにありません。先に「Roblox Studioを入手」を押してください。",
   "Roblox Studio isn't open.": "Roblox Studioは開いていません。",
-  "Roblox Studio runs on a Mac or on Windows only.": "Roblox StudioはMacとWindowsでしか動きません。",
+  "Roblox Studio runs on a Mac, on Windows, or on Linux through Vinegar.":
+    "Roblox StudioはMac、Windows、またはVinegarを使ったLinuxで動きます。",
+  "On Linux, Roblox Studio runs through Vinegar. Install Vinegar, open Roblox Studio from it once and sign in, then come back here.":
+    "LinuxではRoblox StudioはVinegarで動きます。Vinegarをインストールして、そこからRoblox Studioを一度開いてサインインしてから、ここに戻ってきてね。",
+  "Genex can't find Vinegar, which runs Roblox Studio on Linux. Open Roblox Studio from Vinegar yourself.":
+    "LinuxでRoblox Studioを動かすVinegarが見つかりません。VinegarからRoblox Studioを自分で開いてね。",
   "Roblox Studio setup": "Roblox Studioのセットアップ",
   "Roblox Studio {version} is already on this computer.":
     "Roblox Studio {version}はすでにこのコンピューターにあります。",

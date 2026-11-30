@@ -27,7 +27,7 @@ const locateDeps: LocateDeps = {
 };
 const clientDeps = systemStudioClientDeps(async () => {
   const location = await locateStudio(locateDeps);
-  return location.installed ? location.install.mcp : undefined;
+  return location.installed ? location.install : undefined;
 }, env);
 
 try {

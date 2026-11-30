@@ -134,6 +134,7 @@ import {
 } from "../../shared/roblox-publish.ts";
 import {
   type LocateDeps,
+  linuxRobloxFolder,
   locateStudio,
   type StudioInstall,
   studioRunning,
@@ -431,7 +432,8 @@ async function linkHere(context: PluginContext): Promise<PluginEngineLink | null
 /** Studio's MCP switch across the accounts' settings files; undefined when they can't be read. */
 async function mcpSwitch(deps: RobloxDeps): Promise<McpSwitchState | undefined> {
   try {
-    const plan = await planSwitches(setupPaths(deps.platform, deps.env, deps.home).settings);
+    const paths = setupPaths(deps.platform, deps.env, deps.home, await linuxRobloxFolder(deps));
+    const plan = await planSwitches(paths.settings);
     return { settings: plan.files, on: plan.alreadyOn };
   } catch {
     return undefined;
@@ -544,9 +546,9 @@ async function toolbarStatus(deps: RobloxDeps, context: PluginContext): Promise<
   return toolbarStatusOf(studioStatusOf(facts), install);
 }
 
-function setupOptionsIn(deps: RobloxDeps, storage: string): SetupOptions {
+async function setupOptionsIn(deps: RobloxDeps, storage: string): Promise<SetupOptions> {
   return {
-    paths: setupPaths(deps.platform, deps.env, deps.home),
+    paths: setupPaths(deps.platform, deps.env, deps.home, await linuxRobloxFolder(deps)),
     helper: deps.helper,
     storage,
     running: () => studioRunning(deps),
@@ -769,10 +771,11 @@ async function getStudioJob(deps: RobloxDeps, job: InstallJob, storage: string, 
   const onPhase = (phase: InstallPhase) => notePhase(job, storage, phase, deps.now());
   // Only a Set up or a sign-in after this press counts: an earlier one is from before Studio was here.
   const setUpAlready = await setUpSince(deps, storage);
-  const signedIn = signInWatch(studioLogFolder(deps.platform, deps.env, deps.home), deps.now());
+  const logs = studioLogFolder(deps.platform, deps.env, deps.home, await linuxRobloxFolder(deps));
+  const signedIn = signInWatch(logs, deps.now());
   try {
     await installStudio({ ...deps.install, platform: deps.platform, env: deps.env }, { signal, onPhase });
-    const setUp = async () => (await runSetupWith(setupOptionsIn(deps, storage))).message;
+    const setUp = async () => (await runSetupWith(await setupOptionsIn(deps, storage))).message;
     const after = { ...deps, setUp, setUpAlready, signedIn, ...(place ? { place } : {}) };
     const done = await afterInstall(after, { signal, onPhase });
     await finish(job, storage, { phase: InstallPhase.Done, message: done.message, now: deps.now() });
@@ -804,6 +807,7 @@ async function getStudio(
   const location = await locateStudio(deps);
   if (location.installed)
     return { started: false, message: MESSAGE.Install.AlreadyInstalled(location.install.version) };
+  if (deps.platform === "linux") return { started: false, message: MESSAGE.Install.OnLinux() };
   if (!(deps.platform in INSTALLER)) return { started: false, message: MESSAGE.Install.Refused.unsupported() };
   const storage = await context.host(PluginService.StorageRoot);
   // A place that can't be written now is left to the place step: Studio comes all the same.
@@ -1177,8 +1181,9 @@ async function closeAfterPublish(deps: RobloxDeps, context: PluginContext): Prom
 }
 
 /** Whether Studio's log on this computer records a publish that went through since `since`. */
-function studioLogged(deps: RobloxDeps, since: number): Promise<boolean> {
-  return publishedSince(studioLogFolder(deps.platform, deps.env, deps.home), since).catch(() => false);
+async function studioLogged(deps: RobloxDeps, since: number): Promise<boolean> {
+  const logs = studioLogFolder(deps.platform, deps.env, deps.home, await linuxRobloxFolder(deps));
+  return publishedSince(logs, since).catch(() => false);
 }
 
 /**
@@ -1544,7 +1549,7 @@ export function systemDeps(): RobloxDeps {
   const client = createStudioClient(
     systemStudioClientDeps(async () => {
       const location = await locateStudio(locate);
-      return location.installed ? location.install.mcp : undefined;
+      return location.installed ? location.install : undefined;
     }),
   );
   const gone = backendGone();
