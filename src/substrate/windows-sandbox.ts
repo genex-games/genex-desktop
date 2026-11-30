@@ -371,6 +371,8 @@ export interface ToolDirDeps {
   exists?: (dir: string) => boolean;
   /** The names a folder holds, links left out; null when it cannot be listed (default {@link toolDirEntries}). */
   entries?: (dir: string) => string[] | null;
+  /** The folder a PATH entry really is, links followed; as given when it cannot be resolved (default {@link longPath}). */
+  realpath?: (dir: string) => string;
 }
 
 /** The files and folders directly in `dir`, links left out (a grant opens a link's target); null when it cannot be read. */
@@ -397,7 +399,10 @@ function withoutPnpmStore(dir: string, list: (dir: string) => string[] | null): 
  * The PATH folders under `profile` the sandbox user must read to run the toolchain (nvm, Volta,
  * Scoop, `%LOCALAPPDATA%\Programs`): existing folders only, never the profile or one of its
  * ancestors, never a folder that holds a denied path, never an ungrantable one. A folder that
- * holds pnpm's store (pnpm's home) is granted entry by entry without it.
+ * holds pnpm's store (pnpm's home) is granted entry by entry without it. Each entry is judged and
+ * granted as the folder it really is: nvm-windows puts a link outside the profile on the PATH
+ * (`C:\\nvm4w\\nodejs`) whose Node and global CLIs live in the profile, and left ungranted Git Bash
+ * could not start one ("opencode.cmd: Is a directory").
  */
 export function grantableToolDirs(
   entries: readonly string[],
@@ -407,6 +412,7 @@ export function grantableToolDirs(
 ): string[] {
   const exists = deps.exists ?? existsSync;
   const list = deps.entries ?? toolDirEntries;
+  const realpath = deps.realpath ?? ((dir: string) => longPath(dir));
   const ungrantable = UNGRANTABLE_TOOL_DIRS.map((parts) => win.join(profile, ...parts));
   const grantable = (dir: string) =>
     win.isAbsolute(dir) &&
@@ -415,7 +421,8 @@ export function grantableToolDirs(
     !denied.some((deny) => insideWindowsPath(dir, deny)) &&
     !ungrantable.some((root) => insideWindowsPath(root, dir)) &&
     exists(dir);
-  const folders = outermost(entries.filter(grantable), []);
+  const real = entries.filter((dir) => win.isAbsolute(dir)).map(realpath);
+  const folders = outermost(real.filter(grantable), []);
   return outermost(
     folders.flatMap((dir) => withoutPnpmStore(dir, list)),
     [],

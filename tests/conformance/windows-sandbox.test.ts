@@ -1556,6 +1556,18 @@ describe("toolchain and deny paths", () => {
     ]);
   });
 
+  it("grants the profile folder a PATH link outside the profile leads to (nvm-windows' C:\\nvm4w\\nodejs)", () => {
+    // nvm-windows puts a link outside the profile on the PATH; Node and the global CLIs it names
+    // (`opencode.cmd`) live in the profile, which the sandbox user reads only where granted.
+    const link = "C:\\nvm4w\\nodejs";
+    const version = at("AppData", "Local", "nvm", "v24.18.0");
+    const toSecrets = "C:\\tools\\keys";
+    const targets: Record<string, string> = { [link]: version, [toSecrets]: at(".ssh") };
+    const disk = { exists: () => true, entries: () => null, realpath: (dir: string) => targets[dir] ?? dir };
+    const entries = [link, toSecrets, "C:\\Program Files\\Git\\cmd", link];
+    assert.deepEqual(grantableToolDirs(entries, PROFILE, [at(".ssh")], disk), [version]);
+  });
+
   it("grants pnpm's home without its package store, so the grant walks none of the store's files", () => {
     // srt-win's grant re-applies permissions through everything under a granted folder: granting
     // pnpm's home whole walked every package the person ever installed with pnpm.
