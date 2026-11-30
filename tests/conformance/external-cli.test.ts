@@ -730,13 +730,21 @@ test("a saved-paths file Genex cannot read is reported once, by name, and said i
     assert.ok(problems.join().includes(settings), "names the file");
     assert.ok(found.status.detail.includes(settings), "the status says which file");
 
+    await rm(settings);
+    const gone = await resolveCodingCli("codex");
+    assert.ok(!gone.status.detail.includes(settings), "a kept answer does not repeat a notice that no longer holds");
+    await writeFile(settings, `{"codex": "${'\\"'.repeat(20_000)}`);
+    const long = await resolveCodingCli("codex");
+    assert.ok(long.status.detail.includes(settings), "nor hide a new one; a very long file is refused, not searched");
+    assert.equal(problems.length, 2);
+
     await writeFile(settings, JSON.stringify({ codex: automatic }));
     const mended = await resolveCodingCli("codex", undefined, undefined, true);
     assert.equal(mended.status.selection, "manual");
     assert.ok(!mended.status.detail.includes(settings), "a mended file clears the notice");
     await writeFile(settings, "[]");
     await resolveCodingCli("codex", undefined, undefined, true);
-    assert.equal(problems.length, 2, "a file damaged again is said again");
+    assert.equal(problems.length, 3, "a file damaged again is said again");
   } finally {
     configureCodingClis(path.join(root, "settings.json"), [], options);
   }

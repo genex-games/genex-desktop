@@ -166,6 +166,8 @@ const ANSWERS_FILE = "coding-cli-answers.json";
 const BYTE_ORDER_MARK = /^\uFEFF/;
 /** One JSON text literal as it stands in a file, an escape JSON does not know included. */
 const TEXT_LITERAL = /"(?:[^"\\]|\\[\s\S])*"/g;
+/** A saved-paths file holds a few paths: a longer text is not read (each literal in it is searched for). */
+const SAVED_PATHS_MAX_CHARS = 16_384;
 /** The first character code that is no control character: no path holds one below it. */
 const FIRST_PRINTABLE_CODE = 0x20;
 
@@ -178,6 +180,7 @@ const MESSAGE = {
     "This npm launcher requires Node on your login-shell PATH. Install Node or choose a native CLI installation.",
   Ready: "External CLI detected. Authentication is checked separately. Install and update it outside Studio.",
   UnknownProvider: "Unknown coding provider",
+  SavedPathsTooLong: `it is longer than ${SAVED_PATHS_MAX_CHARS} characters`,
   SavedPathsNotAnObject: "it is not a JSON object of provider names and paths",
   SavedPathsUnread: (file: string, reason: string) =>
     `Genex could not read the saved CLI paths in ${file} (${reason}), so it looks for each CLI itself. Fix or delete that file, then check again.`,
@@ -341,6 +344,7 @@ function pathLiteral(literal: string): string {
 }
 /** The saved paths a file's text holds; throws with the reason when it holds none Genex can read. */
 function parseSavedPaths(text: string): Partial<Record<CodingProvider, string>> {
+  if (text.length > SAVED_PATHS_MAX_CHARS) throw new Error(MESSAGE.SavedPathsTooLong);
   const saved: unknown = JSON.parse(text.replace(BYTE_ORDER_MARK, "").replace(TEXT_LITERAL, pathLiteral));
   if (typeof saved !== "object" || saved === null || Array.isArray(saved))
     throw new Error(MESSAGE.SavedPathsNotAnObject);
@@ -913,6 +917,19 @@ function openCodeVersionMessage(problem: OpenCodeVersionProblem, major: number |
   if (problem === OpenCodeVersionProblem.TooOld) return MESSAGE.OpenCodeTooOld;
   return MESSAGE.OpenCodeUnreadable;
 }
+/**
+ * What one kept diagnostic answers for. An unreadable saved-paths file is part of the answer (its
+ * detail says so), so of its key too: a mended file does not keep the notice, a damaged one shows it.
+ */
+function diagnosticKey(
+  provider: CodingProvider,
+  override: string | undefined,
+  selected: string | undefined,
+  problem: string | undefined,
+): string {
+  const saved = problem === undefined ? "saved" : "saved-unread";
+  return `${provider}:${override === undefined ? saved : "explicit"}:${selected ?? "automatic"}`;
+}
 /** Brief cache for UI/model-list reads only. Sessions and explicit Recheck bypass it. */
 export async function resolveCodingCli(
   provider: CodingProvider,
@@ -925,7 +942,7 @@ export async function resolveCodingCli(
   const generation = discoveryGeneration(provider);
   const saved = override === undefined ? await savedPaths() : undefined;
   const selected = override ?? saved?.paths[provider];
-  const key = `${provider}:${override === undefined ? "saved" : "explicit"}:${selected ?? "automatic"}`;
+  const key = diagnosticKey(provider, override, selected, saved?.problem);
   const cached = diagnostics.get(key);
   const cacheFresh = cached !== undefined && Date.now() - cached.at < DIAGNOSTIC_CACHE_MS;
   const current = generation === discoveryGeneration(provider);
