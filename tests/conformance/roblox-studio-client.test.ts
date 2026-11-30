@@ -512,7 +512,8 @@ const VINEGAR_DATA = "/home/ann/.var/app/org.vinegarhq.Vinegar/data/vinegar";
 const LINUX_MCP = `${VINEGAR_DATA}/versions/version-4e0d6381db804162/StudioMCP.exe`;
 const VINEGAR: Vinegar = {
   data: VINEGAR_DATA,
-  flatpak: "/usr/bin/flatpak",
+  flatpak: true,
+  program: "/usr/bin/flatpak",
   prefix: `${VINEGAR_DATA}/prefixes/studio`,
   wine: `${VINEGAR_DATA}/kombucha/bin/wine`,
 };
@@ -555,7 +556,7 @@ test("on Linux, StudioMCP.exe starts with Vinegar's Wine inside the Flatpak's ru
 
 test("on Linux, nothing starts without Vinegar's Wine, or from a StudioMCP.exe that is a link", async () => {
   const fake = standIn();
-  const lost: Vinegar = { data: VINEGAR_DATA, prefix: VINEGAR.prefix };
+  const lost: Vinegar = { data: VINEGAR_DATA, flatpak: true, prefix: VINEGAR.prefix };
   for (const vinegar of [undefined, lost]) {
     const client = createStudioClient(linuxDeps(fake.run, vinegar));
     await assert.rejects(client.studios(), failure(StudioClientFailure.NoWine));

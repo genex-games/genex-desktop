@@ -31,6 +31,7 @@ import {
   openPlaceLaunch,
   type PlaceTarget,
   quitStudio,
+  StudioLaunchError,
 } from "./studio-launch.ts";
 import { locateStudio, type StudioInstall, studioRunning } from "./studio-locate.ts";
 import { MESSAGE } from "./words.ts";
@@ -241,7 +242,13 @@ async function bringForward(deps: PlaceActionDeps, install: StudioInstall, name:
 /** Opens Studio alone, unless it is already open. */
 async function openStudioAlone(deps: PlaceActionDeps, install: StudioInstall): Promise<OpenAnswer> {
   if (await studioRunning(deps)) return { opened: false, message: MESSAGE.Open.AlreadyOpen() };
-  await deps.open(openLaunch(deps.platform, install));
+  try {
+    await deps.open(openLaunch(deps.platform, install));
+  } catch (error) {
+    // Linux with no Vinegar program found: said in words, as a place that can't open is.
+    if (error instanceof StudioLaunchError) return { opened: false, message: error.message };
+    throw error;
+  }
   return { opened: true, message: MESSAGE.Open.Opening() };
 }
 

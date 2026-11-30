@@ -226,7 +226,7 @@ export function windowsBaseEnv(
 }
 
 /**
- * Where a Linux desktop session is: its display, its runtime folder and its session bus. A program
+ * Where a Linux desktop session is: its display, its runtime and data folders and its session bus. A program
  * that opens a window or talks to the desktop (an editor a plugin starts, Flatpak) finds none of
  * them by itself; none is a credential. Only asked for on Linux.
  */
@@ -238,6 +238,7 @@ const LINUX_SESSION = [
   "XDG_SESSION_TYPE",
   "XDG_CURRENT_DESKTOP",
   "XDG_DATA_DIRS",
+  "XDG_DATA_HOME",
   "DBUS_SESSION_BUS_ADDRESS",
 ] as const;
 

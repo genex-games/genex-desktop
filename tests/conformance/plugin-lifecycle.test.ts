@@ -64,6 +64,7 @@ test("a plugin backend starts with the basics and nothing else of Studio's envir
     DISPLAY: ":0",
     WAYLAND_DISPLAY: "wayland-0",
     XDG_RUNTIME_DIR: "/run/user/1000",
+    XDG_DATA_HOME: "/data/share",
     DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/1000/bus",
   };
   const linux = pluginBackendEnv({ ...parent, ...session }, "linux");

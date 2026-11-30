@@ -50,9 +50,9 @@ const WINE_QUIET = ["WINEDEBUG=-all", "WINEDLLOVERRIDES=mscoree,mshtml=", "DISPL
 export interface Vinegar {
   /** Vinegar's data folder. */
   data: string;
-  /** The Flatpak program, when this Vinegar is the Flatpak. */
-  flatpak?: string;
-  /** The `vinegar` program, when this Vinegar is installed on the system; missing when it isn't found. */
+  /** Whether this Vinegar is the Flatpak, which runs everything in its own sandbox. */
+  flatpak: boolean;
+  /** The program that starts it: `flatpak` for the Flatpak, else `vinegar`; missing when it isn't found. */
   program?: string;
   /** Studio's Wine prefix. */
   prefix: string;
@@ -95,13 +95,15 @@ export function winePath(file: string): string {
 
 /**
  * A Windows program run with Vinegar's Wine in Studio's prefix, or undefined when Vinegar's Wine
- * isn't found. The Flatpak's runs inside its running sandbox, so it needs Studio (or Vinegar) open.
+ * isn't found. The Flatpak's runs inside its running sandbox, so it needs Studio (or Vinegar) open,
+ * and never outside it: with no `flatpak` program found there is nothing to run.
  */
 export function wineLaunch(vinegar: Vinegar, program: string, args: readonly string[]): ProgramLaunch | undefined {
   if (!vinegar.wine) return undefined;
   const line = [`WINEPREFIX=${vinegar.prefix}`, ...WINE_QUIET, vinegar.wine, program, ...args];
-  if (vinegar.flatpak) return { file: vinegar.flatpak, args: ["enter", VINEGAR_FLATPAK_ID, ENV_PROGRAM, ...line] };
-  return { file: ENV_PROGRAM, args: line };
+  if (!vinegar.flatpak) return { file: ENV_PROGRAM, args: line };
+  if (!vinegar.program) return undefined;
+  return { file: vinegar.program, args: ["enter", VINEGAR_FLATPAK_ID, ENV_PROGRAM, ...line] };
 }
 
 /** Wine's normal quit for every Studio window: taskkill without /F, as on Windows. */
@@ -119,9 +121,8 @@ export function vinegarStudioLaunch(
   args: readonly string[],
   shown?: string,
 ): ProgramLaunch | undefined {
-  if (vinegar.flatpak) {
-    const show = shown && !FLATPAK_PATH_UNSAFE.test(shown) ? [`--filesystem=${shown}`] : [];
-    return { file: vinegar.flatpak, args: ["run", ...show, VINEGAR_FLATPAK_ID, VINEGAR_RUN, ...args] };
-  }
-  return vinegar.program ? { file: vinegar.program, args: [VINEGAR_RUN, ...args] } : undefined;
+  if (!vinegar.program) return undefined;
+  if (!vinegar.flatpak) return { file: vinegar.program, args: [VINEGAR_RUN, ...args] };
+  const show = shown && !FLATPAK_PATH_UNSAFE.test(shown) ? [`--filesystem=${shown}`] : [];
+  return { file: vinegar.program, args: ["run", ...show, VINEGAR_FLATPAK_ID, VINEGAR_RUN, ...args] };
 }

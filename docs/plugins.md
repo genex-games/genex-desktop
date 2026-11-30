@@ -2006,7 +2006,7 @@ answer only during an active invocation: work that outlives the call (an upload,
 must finish detached and be polled through another tool or action, because a detached task's
 `host(...)` call has no invocation to answer it.
 
-A backend starts with `PATH`, `HOME`, `TMPDIR`, on Linux the desktop session (`DISPLAY`, `WAYLAND_DISPLAY`, `XAUTHORITY`, `XDG_RUNTIME_DIR`, `XDG_SESSION_TYPE`, `XDG_CURRENT_DESKTOP`, `XDG_DATA_DIRS`, `DBUS_SESSION_BUS_ADDRESS`: an editor it starts needs a display) and nothing else of Studio's (`pluginBackendEnv`).
+A backend starts with `PATH`, `HOME`, `TMPDIR`, on Linux the desktop session (`DISPLAY`, `WAYLAND_DISPLAY`, `XAUTHORITY`, `XDG_RUNTIME_DIR`, `XDG_SESSION_TYPE`, `XDG_CURRENT_DESKTOP`, `XDG_DATA_DIRS`, `XDG_DATA_HOME`, `DBUS_SESSION_BUS_ADDRESS`: an editor it starts needs a display) and nothing else of Studio's (`pluginBackendEnv`).
 Its `PATH` is the user's login-shell PATH Studio resolves for builds (`toolchain()`), else Studio's
 own: an app started from the Finder has only `/usr/bin:/bin:/usr/sbin:/sbin`, where a backend
 finds none of the user's tools (Genex's publish found no Homebrew `git-lfs` there).

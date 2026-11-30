@@ -28,6 +28,8 @@ import {
   startingNow,
   systemOpener,
 } from "../../src/plugins/roblox/studio-launch.ts";
+import type { PluginContext } from "../../src/plugin-sdk/index.d.ts";
+import { openStudio, type PlaceActionDeps } from "../../src/plugins/roblox/place-actions.ts";
 import type { StudioInstall } from "../../src/plugins/roblox/studio-locate.ts";
 import { type Vinegar, vinegarQuitLaunch, wineLaunch, winePath } from "../../src/plugins/roblox/studio-vinegar.ts";
 import { tmpDir } from "../helpers/tmp.ts";
@@ -46,13 +48,15 @@ const FLATPAK_DATA = "/home/maker/.var/app/org.vinegarhq.Vinegar/data/vinegar";
 const LINUX_EXE = `${FLATPAK_DATA}/versions/version-4e0d6381db804162/RobloxStudioBeta.exe`;
 const FLATPAK_VINEGAR: Vinegar = {
   data: FLATPAK_DATA,
-  flatpak: "/usr/bin/flatpak",
+  flatpak: true,
+  program: "/usr/bin/flatpak",
   prefix: `${FLATPAK_DATA}/prefixes/studio`,
   wine: `${FLATPAK_DATA}/kombucha/bin/wine`,
 };
 const SYSTEM_DATA = "/home/maker/.local/share/vinegar";
 const SYSTEM_VINEGAR: Vinegar = {
   data: SYSTEM_DATA,
+  flatpak: false,
   program: "/usr/bin/vinegar",
   prefix: `${SYSTEM_DATA}/prefixes/studio`,
   wine: `${SYSTEM_DATA}/kombucha/bin/wine`,
@@ -107,7 +111,7 @@ describe("Roblox Studio on Linux, through Vinegar", () => {
   });
 
   it("refuses to open with no Vinegar program, and a place path that isn't Linux's", () => {
-    const lost: Vinegar = { data: SYSTEM_DATA, prefix: `${SYSTEM_DATA}/prefixes/studio` };
+    const lost: Vinegar = { data: SYSTEM_DATA, flatpak: false, prefix: `${SYSTEM_DATA}/prefixes/studio` };
     for (const install of [linuxInstall(lost), linuxInstall()])
       assert.throws(
         () => openLaunch("linux", install),
@@ -139,13 +143,49 @@ describe("Roblox Studio on Linux, through Vinegar", () => {
         mcp,
       ],
     });
-    assert.equal(wineLaunch({ data: SYSTEM_DATA, prefix: SYSTEM_VINEGAR.prefix }, mcp, []), undefined, "no Wine");
+    assert.equal(
+      wineLaunch({ data: SYSTEM_DATA, flatpak: false, prefix: SYSTEM_VINEGAR.prefix }, mcp, []),
+      undefined,
+      "no Wine",
+    );
+    const { program: _lost, ...noFlatpak } = FLATPAK_VINEGAR;
+    assert.equal(wineLaunch(noFlatpak, mcp, []), undefined, "the Flatpak's Wine never runs outside its sandbox");
   });
 
   it("quits with Wine's own taskkill, never forced", () => {
     const quit = vinegarQuitLaunch(SYSTEM_VINEGAR);
     assert.deepEqual(quit?.args.slice(-3), ["taskkill", "/IM", "RobloxStudioBeta.exe"]);
     assert.ok(!quit?.args.some((arg) => /^\/[FT]$/i.test(arg)), "never /F or /T");
+  });
+
+  it("says in words that Studio can't open when Vinegar's program isn't found, and starts nothing", async () => {
+    const version = `${SYSTEM_DATA}/versions/version-4e0d6381db804162`;
+    const folders = new Set([SYSTEM_DATA, `${SYSTEM_DATA}/versions`, version]);
+    const opened: string[] = [];
+    const deps: PlaceActionDeps = {
+      platform: "linux",
+      env: {},
+      home: "/home/maker",
+      fs: {
+        lstat: async (file) => {
+          if (folders.has(file)) return { file: false, directory: true, link: false, mtimeMs: 0 };
+          const studio = file === `${version}/RobloxStudioBeta.exe`;
+          return studio ? { file: true, directory: false, link: false, mtimeMs: 1 } : undefined;
+        },
+        realpath: async (file) => file,
+        readdir: async (dir) => (dir === `${SYSTEM_DATA}/versions` ? ["version-4e0d6381db804162"] : []),
+      },
+      run: async () => ({ code: 1, stdout: "" }),
+      open: async (launch) => {
+        opened.push(launch.file);
+      },
+      sleep: async () => undefined,
+      now: () => 0,
+    };
+    const answer = await openStudio(deps, { host: async () => undefined } as unknown as PluginContext);
+    assert.equal(answer.opened, false);
+    assert.match(answer.message, /Vinegar/);
+    assert.deepEqual(opened, []);
   });
 
   it("asks the Studio found on this computer to quit, and waits until it has closed", async () => {

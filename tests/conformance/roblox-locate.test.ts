@@ -376,7 +376,8 @@ describe("Roblox Studio on Linux, under Vinegar", () => {
         plugins: `${FLATPAK_DATA}/appdata/Roblox/Plugins`,
         vinegar: {
           data: FLATPAK_DATA,
-          flatpak: "/usr/bin/flatpak",
+          flatpak: true,
+          program: "/usr/bin/flatpak",
           prefix: `${FLATPAK_DATA}/prefixes/studio`,
           wine: `${FLATPAK_DATA}/kombucha/bin/wine`,
           roblox: `${FLATPAK_DATA}/appdata/Roblox`,
@@ -395,7 +396,7 @@ describe("Roblox Studio on Linux, under Vinegar", () => {
     };
     const found = await locateStudio(linux(disk).deps);
     assert.equal(found.installed && found.install.vinegar?.program, "/usr/local/bin/vinegar");
-    assert.equal(found.installed && found.install.vinegar?.flatpak, undefined);
+    assert.equal(found.installed && found.install.vinegar?.flatpak, false);
     const moved = "/data/share/vinegar";
     const elsewhere = { ...vinegarData(moved), "/data/share": { kind: "dir" } as Entry };
     const byXdg = await locateStudio(linux(elsewhere, { XDG_DATA_HOME: "/data/share" }).deps);
@@ -437,7 +438,11 @@ describe("Roblox Studio on Linux, under Vinegar", () => {
     assert.equal(found.installed, true);
     if (!found.installed) return;
     assert.equal(found.install.mcp, undefined);
-    assert.deepEqual(found.install.vinegar, { data: SYSTEM_DATA, prefix: `${SYSTEM_DATA}/prefixes/studio` });
+    assert.deepEqual(found.install.vinegar, {
+      data: SYSTEM_DATA,
+      flatpak: false,
+      prefix: `${SYSTEM_DATA}/prefixes/studio`,
+    });
     assert.equal(found.install.plugins, `${SYSTEM_DATA}/appdata/Roblox/Plugins`, "named before Studio's first run");
   });
 

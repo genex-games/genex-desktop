@@ -269,12 +269,11 @@ async function studioInVinegar(
   const at = (await fs.lstat(studio))?.mtimeMs ?? 0;
   const [realData, realStudio] = await Promise.all([fs.realpath(home.data), fs.realpath(studio)]);
   if (!within(path.posix, realData, realStudio)) return { location: missing(StudioMiss.Refused), at };
-  const vinegar: Vinegar = { data: home.data, prefix: folders.prefix };
+  const vinegar: Vinegar = { data: home.data, flatpak: home.flatpak, prefix: folders.prefix };
   const program = home.flatpak
     ? await firstProgram(fs, FLATPAK_PROGRAMS)
     : await firstProgram(fs, [...VINEGAR_PROGRAMS, path.posix.join(deps.home, ".local", "bin", "vinegar")]);
-  if (program && home.flatpak) vinegar.flatpak = program;
-  if (program && !home.flatpak) vinegar.program = program;
+  if (program) vinegar.program = program;
   // Vinegar's Wine is its own link to the build it downloaded: followed, and a file at its end.
   const wine = await fs.realpath(folders.wine).catch(() => undefined);
   if (wine && (await plainFile(fs, wine))) vinegar.wine = folders.wine;
