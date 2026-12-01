@@ -1,8 +1,8 @@
 {
   "source": "me-ai-org/genex-demo",
   "path": "sdks/unreal/GenexMultiplayer",
-  "commit": "5cdf019cbf07e4939c257a94ab3db612496685f4",
-  "tree": "9cc27c956ea783634a563a2ac8d37a151555f408",
+  "commit": "cff16be62fcce29d4fc4096d4506cfb1d7b857ce",
+  "tree": "f6e44bdaca998947321040c02a7d0a408cab1bd3",
   "executables": [
     "Source/ThirdParty/GenexPhysicsNative/lib/Linux/libgenex_physics_capi.so",
     "Source/ThirdParty/GenexPhysicsNative/lib/Mac/libgenex_physics_capi.dylib",

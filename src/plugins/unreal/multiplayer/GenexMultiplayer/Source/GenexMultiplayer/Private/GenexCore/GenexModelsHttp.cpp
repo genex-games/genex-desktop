@@ -713,8 +713,9 @@ void HttpBridge::Request(std::string method, std::string path, std::optional<Jso
       onReply(std::move(answer));
     };
     if (!piece) return http_->Send(std::move(request), std::move(answered));
-    http_->SendStreamed(std::move(request), [alive, piece](std::string_view bytes) {
-      if (!alive.expired()) piece(bytes);
+    // Not `bytes`: that is this request's own recording above, and GCC refuses a name that hides it.
+    http_->SendStreamed(std::move(request), [alive, piece](std::string_view part) {
+      if (!alive.expired()) piece(part);
     }, std::move(answered));
   };
   if (!options_.token) {
