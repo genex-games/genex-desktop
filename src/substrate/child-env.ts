@@ -226,6 +226,40 @@ export function windowsBaseEnv(
 }
 
 /**
+ * Where a Linux desktop session is: its display, its runtime and data folders and its session bus. A program
+ * that opens a window or talks to the desktop (an editor a plugin starts, Flatpak) finds none of
+ * them by itself; none is a credential. Only asked for on Linux.
+ */
+const LINUX_SESSION = [
+  "DISPLAY",
+  "WAYLAND_DISPLAY",
+  "XAUTHORITY",
+  "XDG_RUNTIME_DIR",
+  "XDG_SESSION_TYPE",
+  "XDG_CURRENT_DESKTOP",
+  "XDG_DATA_DIRS",
+  "XDG_DATA_HOME",
+  "DBUS_SESSION_BUS_ADDRESS",
+] as const;
+
+/**
+ * The desktop session a child built from scratch must still get on Linux to open a window there
+ * (`LINUX_SESSION`), read from `parent`. Empty on macOS and Windows, where a program needs none.
+ */
+export function linuxSessionEnv(
+  parent: Record<string, string | undefined>,
+  platform: NodeJS.Platform = process.platform,
+): Record<string, string> {
+  if (platform !== StudioPlatform.Linux) return {};
+  const env: Record<string, string> = {};
+  for (const name of LINUX_SESSION) {
+    const value = parent[name];
+    if (value) env[name] = value;
+  }
+  return env;
+}
+
+/**
  * The profile folders a child given its own `home` must see inside it on Windows, where
  * `os.homedir()` reads USERPROFILE rather than HOME. Empty on macOS and Linux.
  */

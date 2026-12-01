@@ -5,13 +5,15 @@
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { type BootGate, createBootGate, startStepAfter } from "../../src/main/boot-gate.ts";
+import { agentsStartTracker, type BootGate, createBootGate, startStepAfter } from "../../src/main/boot-gate.ts";
 import { createIpcHandle, type IpcResult, type IpcSender } from "../../src/main/ipc-handle.ts";
 import { registerBootIpc } from "../../src/main/ipc/boot.ts";
 import {
+  AgentsStartStage,
   BootFailure,
   BootPhase,
   SandboxProblemCode,
+  SandboxSetupFailure,
   SandboxSetupOutcome,
   SandboxTool,
   StartStep,
@@ -21,7 +23,7 @@ import {
 } from "../../src/shared/boot.ts";
 import { FEEDBACK_TEXT_MAX_CHARS, type FeedbackDraft, FeedbackScreen } from "../../src/shared/feedback.ts";
 import type { WindowControls } from "../../src/shared/studio-api.ts";
-import { SandboxUnavailableError } from "../../src/substrate/sandbox-unavailable.ts";
+import { SandboxSetupError, SandboxUnavailableError } from "../../src/substrate/sandbox-unavailable.ts";
 
 const PROBLEM: SandboxProblem = {
   code: SandboxProblemCode.MissingTools,
@@ -128,6 +130,23 @@ describe("starting and a studio that would not start", () => {
     assert.equal(startStepAfter("core:seed"), StartStep.Games);
     assert.equal(startStepAfter("core:games"), StartStep.Workspace);
     assert.equal(startStepAfter("core:sandbox"), StartStep.Studio);
+  });
+
+  it("follows the agents' start through the harness's marks, and starts over on each try", () => {
+    const tracker = agentsStartTracker();
+    assert.equal(tracker.stage, AgentsStartStage.Prepare);
+    tracker.mark("core:start-journal");
+    assert.equal(tracker.stage, AgentsStartStage.Sandbox);
+    tracker.mark("core:start-sandbox");
+    tracker.mark("core:start-code");
+    tracker.mark("core:harness-spawned");
+    assert.equal(tracker.stage, AgentsStartStage.HarnessReady);
+    tracker.mark("core:plugins-done");
+    assert.equal(tracker.stage, AgentsStartStage.HarnessReady, "a mark of no stage leaves it");
+    tracker.mark("core:harness-ready");
+    assert.equal(tracker.stage, AgentsStartStage.Settle);
+    tracker.begin();
+    assert.equal(tracker.stage, AgentsStartStage.Prepare);
   });
 
   it("says which step a starting core is on, and only while it is starting", () => {
@@ -386,6 +405,29 @@ describe("Set up (Windows)", () => {
     ]);
   });
 
+  it("keeps why a Set up failed among the start's facts, when the sandbox knows, for analytics", async () => {
+    let install = async (): Promise<{ cancelled: boolean }> => {
+      throw new Error("srt-win install: WFP filter install failed");
+    };
+    const gate = createBootGate(StudioPlatform.Windows, { installSandbox: () => install() });
+    gate.hold(NOT_PROVISIONED, async () => {});
+    await assert.rejects(gate.setUp());
+    assert.equal(gate.started().failure, null, "a failure Genex has no code for says nothing");
+    install = async () => {
+      throw new SandboxSetupError(SandboxSetupFailure.UserNotCreated, 1783, "NetUserAdd(srt-sandbox): 1783");
+    };
+    await assert.rejects(gate.setUp(), /Windows did not let Genex create the local account/);
+    assert.equal(gate.started().failure, SandboxSetupFailure.UserNotCreated);
+    install = async () => ({ cancelled: false });
+    await gate.setUp();
+    assert.equal(gate.state().phase, BootPhase.Ready);
+    assert.equal(
+      gate.started().failure,
+      SandboxSetupFailure.UserNotCreated,
+      "the start that opened says what it got past",
+    );
+  });
+
   it("after an install that went through, a Set up whose startup failed only starts again", async () => {
     let attempts = 0;
     const counts = { installs: 0 };
@@ -504,12 +546,17 @@ function bootIpc(fixture: boolean, platform: string = StudioPlatform.Linux) {
     },
   });
   const painted: WindowControls[] = [];
+  const beside: boolean[] = [];
   const reports: FeedbackDraft[] = [];
   const quits: string[] = [];
   registerBootIpc(handle, {
     gate,
     report: async (draft) => void reports.push(draft),
     setWindowControls: (colors) => void painted.push(colors),
+    setWindowBeside: (on) => {
+      beside.push(on);
+      return on;
+    },
     quit: () => void quits.push("quit"),
   });
   const invoke = (channel: string, payload?: unknown) => {
@@ -517,7 +564,7 @@ function bootIpc(fixture: boolean, platform: string = StudioPlatform.Linux) {
     assert.ok(listener, `${channel} is not registered`);
     return listener({ sender: "studio", senderFrame: "main" }, payload);
   };
-  return { gate, painted, reports, invoke, installs, quits };
+  return { gate, painted, beside, reports, invoke, installs, quits };
 }
 
 describe("boot IPC", () => {
@@ -628,5 +675,21 @@ describe("boot IPC", () => {
       assert.equal(result.ok, false, JSON.stringify(payload));
     }
     assert.deepEqual(painted, []);
+  });
+
+  it("makes the window the small chat beside an editor, or full again, and says which it is", async () => {
+    const { beside, invoke } = bootIpc(true);
+    assert.deepEqual(await invoke("studio:window.beside", true), { ok: true, value: true });
+    assert.deepEqual(await invoke("studio:window.beside", false), { ok: true, value: false });
+    assert.deepEqual(beside, [true, false]);
+  });
+
+  it("refuses anything but true or false for the small chat, and leaves the window alone", async () => {
+    const { beside, invoke } = bootIpc(false);
+    for (const payload of [undefined, null, 1, 0, "true", "", {}, { on: true }, [true]]) {
+      const result = await invoke("studio:window.beside", payload);
+      assert.equal(result.ok, false, JSON.stringify(payload));
+    }
+    assert.deepEqual(beside, []);
   });
 });

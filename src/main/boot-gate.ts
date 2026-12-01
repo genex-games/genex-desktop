@@ -15,6 +15,7 @@
  * takes it, so the studio returns instead of the setup screen staying.
  */
 import {
+  AgentsStartStage,
   BootFailure,
   type BootFailureCode,
   BootPhase,
@@ -30,7 +31,8 @@ import {
 import type { DataMoveProgress } from "../shared/data-folder.ts";
 import { errorMessage } from "../shared/errors.ts";
 import { t } from "../shared/i18n.ts";
-import { SandboxUnavailableError } from "../substrate/sandbox-unavailable.ts";
+import { HarnessBootStep } from "../substrate/harness-host.ts";
+import { SandboxUnavailableError, sandboxStartFailureCode } from "../substrate/sandbox-unavailable.ts";
 
 /** What installing the sandbox answered: `cancelled` when the administrator prompt was dismissed. */
 export interface SandboxInstall {
@@ -109,6 +111,41 @@ export function startStepAfter(mark: string): StartStep | null {
   return STEP_AFTER_MARK[mark] ?? null;
 }
 
+/** The stage an agents' start moves on to once it passes each of the core's boot marks (`StudioCore.start`). */
+const AGENTS_STAGE_AFTER_MARK: Readonly<Record<string, AgentsStartStage>> = {
+  "core:start-journal": AgentsStartStage.Sandbox,
+  "core:start-sandbox": AgentsStartStage.HarnessCode,
+  "core:start-code": AgentsStartStage.HarnessSpawn,
+  [`core:harness-${HarnessBootStep.Spawned}`]: AgentsStartStage.HarnessReady,
+  [`core:harness-${HarnessBootStep.Ready}`]: AgentsStartStage.Settle,
+};
+
+/** How far the agents' start has got, as the core's boot marks pass. */
+export interface AgentsStartTracker {
+  /** A boot mark the core passed; one that starts no stage leaves it. */
+  mark(mark: string): void;
+  /** A new start (the first, or a Try again): back to the beginning. */
+  begin(): void;
+  /** The stage the start is on, which is where it was when it failed. */
+  readonly stage: AgentsStartStage;
+}
+
+/** Follows the core's boot marks so a start that fails can say where it was (`agents_start_failed`). */
+export function agentsStartTracker(): AgentsStartTracker {
+  let stage: AgentsStartStage = AgentsStartStage.Prepare;
+  return {
+    mark: (mark) => {
+      stage = AGENTS_STAGE_AFTER_MARK[mark] ?? stage;
+    },
+    begin: () => {
+      stage = AgentsStartStage.Prepare;
+    },
+    get stage() {
+      return stage;
+    },
+  };
+}
+
 /** What a Set up runs instead of the install once one has gone through this launch. */
 const ALREADY_INSTALLED = async (): Promise<SandboxInstall> => ({ cancelled: false });
 
@@ -155,11 +192,15 @@ function startLog() {
   };
 }
 
-/** What Set up reads of its gate: the state now, the retry, and the held screen's way back to an open studio. */
+/**
+ * What Set up reads of its gate: the state now, the retry, the held screen's way back to an open
+ * studio, and where it says why it failed, when the sandbox knows (`SandboxSetupError`).
+ */
 interface SetUpGate {
   state(): BootState;
   retry(): Promise<BootState>;
   leave(): SetupLeave | null;
+  failed(code: BootFailureCode): void;
 }
 
 /** A gate's Set up: the install behind the administrator prompt, then the gate's retry. */
@@ -200,6 +241,9 @@ function setUpRunner(options: BootGateOptions, gate: SetUpGate) {
     installing = install(problem, () => installSandbox(problem), left)
       .catch((error: unknown) => {
         options.setUpFailed?.(error);
+        // The start's facts carry it, so analytics hears why Set up failed once the studio opens.
+        const code = sandboxStartFailureCode(error);
+        if (code) gate.failed(code);
         if (!left) throw error;
         return notSetUp(left, error);
       })
@@ -266,7 +310,7 @@ export function createBootGate(platform: string, options: BootGateOptions = {}):
     return running;
   };
 
-  const setUp = setUpRunner(options, { state: () => state, retry, leave: () => leave });
+  const setUp = setUpRunner(options, { state: () => state, retry, leave: () => leave, failed: start.failed });
   return {
     state: () => (setUp.tried() ? { ...state, setupTried: true } : state),
     starting(step) {

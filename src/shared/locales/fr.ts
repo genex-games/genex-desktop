@@ -48,6 +48,7 @@ export default {
   "A castle siege where you defend with catapults and bad jokes":
     "Un siège de château où tu te défends avec des catapultes et de mauvaises blagues",
   "A cave diving game where your light slowly runs out": "Un jeu de plongée souterraine où ta lampe s’éteint peu à peu",
+  "A change here applies from the next Play in Unreal.": "Un changement ici s’applique au prochain Play dans Unreal.",
   "A chess variant where pieces level up after each capture":
     "Une variante des échecs où les pièces montent de niveau après chaque prise",
   "A city builder on the back of a giant walking turtle": "Un city builder sur le dos d’une tortue géante qui marche",
@@ -150,7 +151,13 @@ export default {
     "Un modèle est en cours de téléchargement. Supprime celui-ci une fois le téléchargement terminé.",
   "A mountain rescue game with a dog and a sled": "Un jeu de sauvetage en montagne avec un chien et un traîneau",
   "A museum guard game where the exhibits come alive": "Un jeu de gardien de musée où les œuvres prennent vie",
+  "AI is off in this game": "L’IA est désactivée dans ce jeu",
+  "AI is on": "L’IA est activée",
+  "AI is paused: not enough Genex credits": "IA en pause : pas assez de crédits Genex",
   "Agents get Unreal {to}’s tools.": "Les agents ont les outils d’Unreal {to}.",
+  "Allow {n, plural, one {{shown} credit} other {{shown} credits}}":
+    "Autoriser {n, plural, one {{shown} crédit} other {{shown} crédits}}",
+  "Allowing…": "Autorisation…",
   "An arcade shooter where your bullets bounce off the walls":
     "Un shooter d'arcade où tes balles rebondissent sur les murs",
   "A new build is ready to play.": "Un nouveau build est prêt à jouer.",
@@ -569,9 +576,11 @@ export default {
   "Build with the Cursor plan you already have.": "Crée avec le forfait Cursor que tu as déjà.",
   "Build with the Google AI plan you already have.": "Crée avec le forfait Google AI que tu as déjà.",
   "Build with the Grok account you already have.": "Crée avec le compte Grok que tu as déjà.",
+  "Change limit": "Changer la limite",
   "Changes Harness made to its own instructions. Undo any of them.":
     "Les changements que Harness a faits dans ses propres instructions. Tu peux annuler n’importe lequel.",
   "Checking that Microsoft signed the installer…": "On vérifie que Microsoft a signé l’installeur…",
+  "Couldn’t turn AI off. Try again.": "Impossible de désactiver l’IA. Réessaie.",
   "Downloading the Visual Studio Build Tools installer from Microsoft…":
     "Téléchargement de l’installeur de Visual Studio Build Tools depuis Microsoft…",
   "Genex keeps a copy of the project file first. What Unreal {to} saves won’t open in {from}.":
@@ -586,6 +595,13 @@ export default {
     "Installe Visual Studio Build Tools 2022 de Microsoft avec « Développement Desktop en C++ » et le SDK .NET Framework 4.8.",
   "Installing Visual Studio Build Tools. Choose Yes when Windows asks; Microsoft's installer shows its progress.":
     "Installation de Visual Studio Build Tools. Choisis Oui quand Windows le demande ; l’installeur de Microsoft affiche sa progression.",
+  "Keep it on": "La laisser activée",
+  Left: "Reste",
+  "Let {game} use AI?": "Autoriser {game} à utiliser l’IA ?",
+  "Limit {limit, plural, one {{shown} credit} other {{shown} credits}}":
+    "Limite {limit, plural, one {{shown} crédit} other {{shown} crédits}}",
+  "Limit {limit, plural, one {{shown} credit} other {{shown} credits}} · {held} on hold for requests still running":
+    "Limite {limit, plural, one {{shown} crédit} other {{shown} crédits}} · {held} réservés pour les requêtes en cours",
   "Microsoft's download led somewhere other than Microsoft, so Genex stopped.":
     "Le téléchargement de Microsoft menait ailleurs que chez Microsoft, alors Genex s’est arrêté.",
   "Microsoft's download link wasn't secure, so Genex didn't download it.":
@@ -603,14 +619,29 @@ export default {
   "Move {project} to Unreal {to}": "Passer {project} à Unreal {to}",
   "Play in browser": "Jouer dans le navigateur",
   "Play {title} in the browser": "Jouer à {title} dans le navigateur",
+  "Press Play in Unreal: AI gives practice answers (free, made up)":
+    "Appuie sur Play dans Unreal : l’IA donne des réponses d'entraînement (gratuites, inventées)",
+  "Real AI is on · used {spent} of {cap} credits": "Vraie IA activée · {spent} sur {cap} crédits utilisés",
+  "Real AI is on · used {spent} of {cap} credits · {held} on hold":
+    "Vraie IA activée · {spent} sur {cap} crédits utilisés · {held} réservés",
+  "Real models answer your next Play in Unreal, paid from your Genex credits: at most {cap} credits ({dollars}) for this play session.":
+    "De vrais modèles répondent à ton prochain Play dans Unreal, payés avec tes crédits Genex : au plus {cap} crédits ({dollars}) pour cette session de jeu.",
+  "Real models answer your next Play in Unreal, paid from your Genex credits: at most {cap} credits ({dollars}) for this play session. The game is added to your Genex account as a private draft; none of its files are uploaded.":
+    "De vrais modèles répondent à ton prochain Play dans Unreal, payés avec tes crédits Genex : au plus {cap} crédits ({dollars}) pour cette session de jeu. Le jeu est ajouté à ton compte Genex comme brouillon privé ; aucun de ses fichiers n'est envoyé.",
   "Recommended. Microsoft's free C++ tools: with them the agent writes your game's logic in C++, and Unreal packages a game or plugin with C++. About 7 GB. Do it for me installs them: choose Yes when Windows asks.":
     "Recommandé. Les outils C++ gratuits de Microsoft : avec eux, l'agent écrit la logique de ton jeu en C++, et Unreal empaquette un jeu ou un plugin en C++. Environ 7 Go. « Fais-le pour moi » les installe : choisis Oui quand Windows le demande.",
   "Recommended. Microsoft's free C++ tools: with them the agent writes your game's logic in C++, and Unreal packages a game or plugin with C++. Install Visual Studio Build Tools with Desktop development with C++ and the .NET Framework 4.8 SDK.":
     "Recommandé. Les outils C++ gratuits de Microsoft : avec eux, l'agent écrit la logique de ton jeu en C++, et Unreal empaquette un jeu ou un plugin en C++. Installe Visual Studio Build Tools avec « Développement Desktop en C++ » et le SDK .NET Framework 4.8.",
+  "Replaces the budget running now": "Remplace le budget en cours",
   "Self-improvement is off. Harness keeps its own instructions as they are.":
     "L’auto-amélioration est désactivée. Harness garde ses instructions telles quelles.",
+  "Sign in to Genex to turn AI on.": "Connecte-toi à Genex pour activer l’IA.",
   "This project isn't on an older Unreal that Genex moves to {version}.":
     "Ce projet n’est pas sur un Unreal plus ancien que Genex passe à {version}.",
+  "Turn AI off": "Désactiver l’IA",
+  "Turn AI off in this game?": "Désactiver l’IA dans ce jeu ?",
+  "Turn AI on": "Activer l’IA",
+  "Turning AI off…": "Désactivation de l’IA…",
   "Unreal can build C++ on this PC.": "Unreal peut compiler du C++ sur ce PC.",
   "Unreal {engine} doesn't build with the C++ tools on this PC. Do it for me updates them: choose Yes when Windows asks.":
     "Unreal {engine} ne compile pas avec les outils C++ de ce PC. « Fais-le pour moi » les met à jour : choisis Oui quand Windows le demande.",
@@ -619,6 +650,7 @@ export default {
   "Unreal {version} isn't on this computer yet. Install it first, then move the project.":
     "Unreal {version} n’est pas encore sur cet ordinateur. Installe-le d’abord, puis passe le projet.",
   "Update Visual Studio Build Tools": "Mettre à jour Visual Studio Build Tools",
+  Used: "Utilisés",
   "Visual Studio Build Tools are installed.": "Visual Studio Build Tools est installé.",
   "Visual Studio's C++ tools are ready": "Les outils C++ de Visual Studio sont prêts",
   "When off, Harness doesn’t change its own instructions. Changes it already made stay until you undo them.":
@@ -1469,6 +1501,10 @@ export default {
   "Fit everything": "Tout ajuster",
   "Tidy up": "Ranger",
   "Genex is drawing": "Genex dessine",
+  "You pay for what it uses from your Genex credits, up to this limit.":
+    "Tu paies ce qu’il utilise avec tes crédits Genex, jusqu’à cette limite.",
+  "Your own {plan} plan answers your next Play in Unreal, on this computer. No Genex credits are spent; your plan's limits apply, answers come slower, and voices stay practice.":
+    "Ton propre forfait {plan} répond à ton prochain Play dans Unreal, sur cet ordinateur. Aucun crédit Genex n'est dépensé ; les limites de ton forfait s'appliquent, les réponses arrivent plus lentement et les voix restent d'entraînement.",
   "{title} · next": "{title} · ensuite",
   "{count, plural, one {# new pick} other {# new picks}}":
     "{count, plural, one {# nouveau choix} other {# nouveaux choix}}",
@@ -3229,7 +3265,12 @@ export default {
   "Roblox Studio isn't on this computer. Press Get Roblox Studio first.":
     "Roblox Studio n’est pas sur cet ordinateur. Appuie d’abord sur « Installer Roblox Studio ».",
   "Roblox Studio isn't open.": "Roblox Studio n’est pas ouvert.",
-  "Roblox Studio runs on a Mac or on Windows only.": "Roblox Studio ne fonctionne que sur Mac ou Windows.",
+  "Roblox Studio runs on a Mac, on Windows, or on Linux through Vinegar.":
+    "Roblox Studio fonctionne sur Mac, sur Windows, ou sur Linux avec Vinegar.",
+  "On Linux, Roblox Studio runs through Vinegar. Install Vinegar, open Roblox Studio from it once and sign in, then come back here.":
+    "Sur Linux, Roblox Studio fonctionne avec Vinegar. Installe Vinegar, ouvre Roblox Studio une fois depuis Vinegar, connecte-toi, puis reviens ici.",
+  "Genex can't find Vinegar, which runs Roblox Studio on Linux. Open Roblox Studio from Vinegar yourself.":
+    "Genex ne trouve pas Vinegar, qui lance Roblox Studio sur Linux. Ouvre Roblox Studio toi-même depuis Vinegar.",
   "Roblox Studio setup": "Configuration de Roblox Studio",
   "Roblox Studio {version} is already on this computer.": "Roblox Studio {version} est déjà sur cet ordinateur.",
   "Roblox Studio {version} is on this computer": "Roblox Studio {version} est sur cet ordinateur",
@@ -6601,6 +6642,675 @@ export default {
   "Sees images": "Voit les images",
   "Step {n} of {total} · {name}": "Étape {n} sur {total} · {name}",
   "Version {version} is in your game": "La version {version} est dans ton jeu",
+  "This game keeps no more of these. Remove one first.": "Ce jeu n’en garde pas davantage. Retires-en un d’abord.",
+  "New players": "Nouveaux joueurs",
+  "played this game for the first time": "ont joué à ce jeu pour la première fois",
+  "New visitors": "Nouveaux visiteurs",
+  "opened the game page for the first time": "ont ouvert la page du jeu pour la première fois",
+  "Visit-to-play rate": "Taux visite → partie",
+  "new visitors who got into the game": "des nouveaux visiteurs sont entrés dans le jeu",
+  "Genex click-through": "Taux de clics Genex",
+  "{count, plural, one {of {shown} time Genex showed the game} other {of {shown} times Genex showed the game}}":
+    "{count, plural, one {sur {shown} affichage du jeu par Genex} other {sur {shown} affichages du jeu par Genex}}",
+  "New players per day, by where they came from": "Nouveaux joueurs par jour, selon leur provenance",
+  "New players per day, stacked by where they came from": "Nouveaux joueurs par jour, empilés selon leur provenance",
+  "Campaigns take the lead": "Les campagnes passent en tête",
+  "Games feed": "Fil des jeux",
+  "Search on Genex": "Recherche sur Genex",
+  "Your profile": "Ton profil",
+  "Friends playing and invites": "Amis qui jouent et invitations",
+  "Remixes of this game": "Remixes de ce jeu",
+  "Elsewhere on Genex": "Ailleurs sur Genex",
+  "No referrer": "Sans site d’origine",
+  "From the game page to coming back": "De la page du jeu au retour",
+  "New visitors in this period": "Nouveaux visiteurs sur cette période",
+  "How far new visitors get, from the game page to coming back":
+    "Jusqu’où vont les nouveaux visiteurs, de la page du jeu au retour",
+  "{share} press Play": "{share} appuient sur Jouer",
+  "{share} see it load": "{share} voient le jeu se charger",
+  "{share} play {seconds} s or more": "{share} jouent {seconds} s ou plus",
+  "{share} come back": "{share} reviennent",
+  "{count, plural, one {{people} leaves} other {{people} leave}}":
+    "{count, plural, one {{people} part} other {{people} partent}}",
+  "{count, plural, one {{people} leaves while it loads} other {{people} leave while it loads}}":
+    "{count, plural, one {{people} part pendant le chargement} other {{people} partent pendant le chargement}}",
+  "{count, plural, one {{people} leaves sooner} other {{people} leave sooner}}":
+    "{count, plural, one {{people} part plus tôt} other {{people} partent plus tôt}}",
+  "{count, plural, one {{people} has not yet} other {{people} have not yet}}":
+    "{count, plural, one {{people} n’est pas encore revenu} other {{people} ne sont pas encore revenus}}",
+  "{share} of new visitors": "{share} des nouveaux visiteurs",
+  "Nobody opened the game page for the first time in this period.":
+    "Personne n’a ouvert la page du jeu pour la première fois sur cette période.",
+  Sources: "Sources",
+  "New visitors and players by source": "Nouveaux visiteurs et joueurs par source",
+  "Group sources by": "Grouper les sources par",
+  Channel: "Canal",
+  Referrer: "Site d’origine",
+  Country: "Pays",
+  Device: "Appareil",
+  "Credit goes to": "Crédit attribué à",
+  "First source": "Première source",
+  "Latest source": "Dernière source",
+  "Each player counts for the source that first brought them.":
+    "Chaque joueur compte pour la source qui l’a amené en premier.",
+  "Each player counts for the source of their latest play.":
+    "Chaque joueur compte pour la source de sa dernière partie.",
+  "All new players": "Tous les nouveaux joueurs",
+  Campaign: "Campagne",
+  Shown: "Affichages",
+  "Visit to play": "Visite → partie",
+  "Day 1": "J1",
+  "Day 7": "J7",
+  "Nex per player": "Nex par joueur",
+  Campaigns: "Campagnes",
+  "New visitors and players by campaign": "Nouveaux visiteurs et joueurs par campagne",
+  "Group campaigns by": "Grouper les campagnes par",
+  "{source} / {medium}": "{source} / {medium}",
+  "New campaign link": "Nouveau lien de campagne",
+  "A player keeps the first campaign that brought them, through sign-in and install. Links without utm_ tags are sorted by the site they came from.":
+    "Un joueur garde la première campagne qui l’a amené, même après la connexion et l’installation. Les liens sans tags utm_ sont classés selon le site d’où ils viennent.",
+  "No campaign brought new visitors in this period.":
+    "Aucune campagne n’a amené de nouveaux visiteurs sur cette période.",
+  "No new visitors came with {tag} in this period.": "Aucun nouveau visiteur n’est venu avec {tag} sur cette période.",
+  "A campaign link is your game’s link with utm_ tags on it. Use one for each post, video or ad, and this table shows what each one brought.":
+    "Un lien de campagne, c’est le lien de ton jeu avec des tags utm_. Utilises-en un pour chaque post, vidéo ou pub, et ce tableau montre ce que chacun a amené.",
+  "No plays in these days yet.": "Aucune partie sur cette période pour l’instant.",
+  "Plays per player a day": "Parties par joueur et par jour",
+  "Median play length": "Durée médiane d’une partie",
+  "Total play time": "Temps de jeu total",
+  "Play time per player a day": "Temps de jeu par joueur et par jour",
+  "Quick exits": "Départs rapides",
+  "Most playing at once": "Pic de joueurs simultanés",
+  "Daily share of monthly players": "Part quotidienne des joueurs du mois",
+  "counted once the game has loaded": "comptées une fois le jeu chargé",
+  "on the days they play": "les jours où ils jouent",
+  "9 in 10 plays end within {length}": "9 parties sur 10 se terminent en {length} ou moins",
+  "everyone’s plays added up": "les parties de tout le monde additionnées",
+  "plays that end within {length}": "parties qui se terminent en {length} ou moins",
+  "{when}, your time": "{when}, à ton heure",
+  "{daily} a day of {monthly} in {days, plural, one {# day} other {# days}}":
+    "{daily} par jour sur {monthly} en {days, plural, one {# jour} other {# jours}}",
+  "{points}, fewer": "{points}, en moins",
+  "{points}, more": "{points}, en plus",
+  "How long a play lasts": "Combien de temps dure une partie",
+  "Share of plays by length": "Part des parties selon leur durée",
+  "< 10 s": "< 10 s",
+  "10–60 s": "10–60 s",
+  "1–3 min": "1–3 min",
+  "3–10 min": "3–10 min",
+  "10–30 min": "10–30 min",
+  "30 min +": "30 min +",
+  "Half of all plays last under {median}. Plays under {quick} count as quick exits.":
+    "La moitié des parties durent moins de {median}. Les parties de moins de {quick} comptent comme des départs rapides.",
+  "Plays under {quick} count as quick exits.": "Les parties de moins de {quick} comptent comme des départs rapides.",
+  "How many days a week they play": "Combien de jours par semaine ils jouent",
+  "Share of weekly players by days played": "Part des joueurs de la semaine selon le nombre de jours joués",
+  "{days, plural, one {# day} other {# days}}": "{days, plural, one {# jour} other {# jours}}",
+  "Of everyone who played in a week. {share} play on {days, plural, one {# day} other {# days}} or more: your regulars.":
+    "Sur tous ceux qui ont joué dans la semaine, {share} jouent au moins {days, plural, one {# jour} other {# jours}} : ce sont tes joueurs réguliers.",
+  "No players in these days yet.": "Aucun joueur sur cette période pour l’instant.",
+  "When they play": "Quand ils jouent",
+  Weekday: "Jour de la semaine",
+  "My time": "Mon heure",
+  "Players’ time": "Heure des joueurs",
+  Clock: "Horloge",
+  "Plays by weekday and hour, on your clock": "Parties par jour de la semaine et par heure, à ton heure",
+  "Plays by weekday and hour, on each player’s own clock":
+    "Parties par jour de la semaine et par heure, à l’heure de chaque joueur",
+  "Busiest hour: {day} at {hour}": "Heure de pointe : {day} à {hour}",
+  "Fewer plays": "Moins de parties",
+  "How far players get": "Jusqu’où vont les joueurs",
+  "Share of the players who started the first level, by the level they finished":
+    "Part des joueurs qui ont commencé le premier niveau, selon le niveau terminé",
+  "Of {count, plural, one {{shown} player} other {{shown} players}} who started {level}":
+    "Sur {count, plural, one {{shown} joueur} other {{shown} joueurs}} ayant commencé {level}",
+  "From your events {events}": "D’après tes événements {events}",
+  "Tries to pass": "Essais pour réussir",
+  "Time to pass": "Temps pour réussir",
+  "Percent who finished each level.": "Pourcentage de joueurs qui ont terminé chaque niveau.",
+  "Percent who finished each level. {level} loses the most: {points, plural, one {{shownPoints} point} other {{shownPoints} points}}.":
+    "Pourcentage de joueurs qui ont terminé chaque niveau. {level} fait perdre le plus de joueurs : {points, plural, one {{shownPoints} point} other {{shownPoints} points}}.",
+  "Percent who finished each level. {level} loses the most: {points, plural, one {{shownPoints} point} other {{shownPoints} points}}, after {tries, plural, one {{shownTries} try} other {{shownTries} tries}}.":
+    "Pourcentage de joueurs qui ont terminé chaque niveau. {level} fait perdre le plus de joueurs : {points, plural, one {{shownPoints} point} other {{shownPoints} points}}, après {tries, plural, one {{shownTries} essai} other {{shownTries} essais}}.",
+  "This fills in once your game sends {start}, {complete} and {fail}.":
+    "Ça se remplit dès que ton jeu envoie {start}, {complete} et {fail}.",
+  "Open SDK": "Ouvrir le SDK",
+  "Nobody has played a level in these days yet.": "Personne n’a encore joué de niveau sur cette période.",
+  "How it runs": "Comment le jeu tourne",
+  "Load time, median": "Temps de chargement médian",
+  Loaded: "Chargé",
+  "Smooth plays": "Parties fluides",
+  "Plays without errors": "Parties sans erreur",
+  "9 in 10 load within {seconds}": "9 sur 10 se chargent en {seconds} ou moins",
+  "9 in 10 load within {seconds}. The change came with version {version}.":
+    "9 sur 10 se chargent en {seconds} ou moins. Le changement est arrivé avec la version {version}.",
+  "The change came with version {version}.": "Le changement est arrivé avec la version {version}.",
+  "of plays that were started": "des parties lancées",
+  "held {fps} frames a second or more": "ont tenu {fps} images par seconde ou plus",
+  "no script error, no crash": "ni erreur de script, ni plantage",
+  "By device": "Par appareil",
+  "How the game runs by device": "Comment le jeu tourne selon l’appareil",
+  "Nothing has run in these days yet.": "Rien n’a encore tourné sur cette période.",
+  "Share of plays": "Part des parties",
+  "Load time": "Temps de chargement",
+  "Frames a second": "Images par seconde",
+  "Without errors": "Sans erreur",
+  slow: "lent",
+  low: "faible",
+  "Counted when a play starts.": "Compté quand une partie commence.",
+  "Counted when the game has finished loading.": "Compté quand le jeu a fini de se charger.",
+  "Counted when a play ends.": "Compté quand une partie se termine.",
+  "Counted when a player buys something with Nex.": "Compté quand un joueur achète quelque chose avec des Nex.",
+  "Counted when a player shares the game.": "Compté quand un joueur partage le jeu.",
+  "Counted when someone installs the app build.": "Compté quand quelqu’un installe le build de l’app.",
+  "Counted the first time an installed game opens.": "Compté la première fois qu’un jeu installé s’ouvre.",
+  "Sent when a player starts a level.": "Envoyé quand un joueur commence un niveau.",
+  "Sent when a player finishes a level.": "Envoyé quand un joueur termine un niveau.",
+  "Sent when a player fails a level.": "Envoyé quand un joueur rate un niveau.",
+  "Sent when a player finishes the tutorial.": "Envoyé quand un joueur termine le tutoriel.",
+  "Sent when a match starts.": "Envoyé quand un match commence.",
+  "Sent when a match ends.": "Envoyé quand un match se termine.",
+  "Receiving your events": "Tes événements arrivent",
+  "No event in a while": "Aucun événement depuis un moment",
+  "Your game sends no events yet": "Ton jeu n’envoie pas encore d’événements",
+  "Last one {ago}": "Dernier : {ago}",
+  "{count, plural, one {{shown} event} other {{shown} events}} in this period, under {names, plural, one {{namesShown} name} other {{namesShown} names}}":
+    "{count, plural, one {{shown} événement} other {{shown} événements}} sur cette période, sous {names, plural, one {{namesShown} nom} other {{namesShown} noms}}",
+  "Watch events arrive": "Voir les événements arriver",
+  Events: "Événements",
+  "Press one to see it in full.": "Appuie sur l’un d’eux pour le voir en entier.",
+  "Search events": "Chercher un événement",
+  Event: "Événement",
+  "Your events": "Tes événements",
+  "Counted by Genex, no code": "Comptés par Genex, sans code",
+  Count: "Nombre",
+  "Per player": "Par joueur",
+  "No event has that name.": "Aucun événement ne porte ce nom.",
+  "Your game has not sent an event yet. Events tell you what players do, like finishing a level.":
+    "Ton jeu n’a pas encore envoyé d’événement. Les événements te disent ce que font les joueurs, comme terminer un niveau.",
+  "See how to add events": "Voir comment ajouter des événements",
+  "The SDK in your published game is too old to send events.":
+    "Le SDK de ton jeu publié est trop ancien pour envoyer des événements.",
+  "See how to update it": "Voir comment le mettre à jour",
+  "First seen {day}.": "Vu pour la première fois le {day}.",
+  "Players who sent it": "Joueurs qui l’ont envoyé",
+  "of {everyone, plural, one {{shown} player} other {{shown} players}}":
+    "sur {everyone, plural, one {{shown} joueur} other {{shown} joueurs}}",
+  "Per day": "Par jour",
+  "{name} per day": "{name} par jour",
+  "Split by": "Répartir par",
+  "The property the event is split by": "La propriété selon laquelle l’événement est réparti",
+  "Events by {property}": "Événements par {property}",
+  "Nothing to split in these days.": "Rien à répartir sur cette période.",
+  "{players, plural, one {{shown} player} other {{shown} players}}":
+    "{players, plural, one {{shown} joueur} other {{shown} joueurs}}",
+  "What comes with it": "Ce qui l’accompagne",
+  "Properties of {name}": "Propriétés de {name}",
+  Property: "Propriété",
+  "What arrived": "Ce qui est arrivé",
+  "This event carries no properties.": "Cet événement ne porte aucune propriété.",
+  Number: "Nombre",
+  "True or false": "Vrai ou faux",
+  "{min} to {max}, median {median}, 9 in 10 under {p90}": "de {min} à {max}, médiane {median}, 9 sur 10 sous {p90}",
+  "{value} {share}": "{value} {share}",
+  "{more, plural, one {{values}, and {shown} more} other {{values}, and {shown} more}}":
+    "{more, plural, one {{values} et {shown} de plus} other {{values} et {shown} de plus}}",
+  "True in {share} of events": "Vrai dans {share} des événements",
+  Funnels: "Entonnoirs",
+  "Where players drop off between events.": "Où les joueurs abandonnent entre les événements.",
+  "New funnel": "Nouvel entonnoir",
+  "Saved funnels": "Entonnoirs enregistrés",
+  "No funnels yet. A funnel follows players through events, in order, and shows where they stop.":
+    "Pas encore d’entonnoir. Un entonnoir suit les joueurs d’événement en événement, dans l’ordre, et montre où ils s’arrêtent.",
+  "Players who did every step in order within {days, plural, one {{shown} day} other {{shown} days}}.":
+    "Joueurs qui ont fait chaque étape dans l’ordre en {days, plural, one {{shown} jour} other {{shown} jours}} au plus.",
+  "Steps of {name}": "Étapes de {name}",
+  "Nobody has done the first step in these days.": "Personne n’a fait la première étape sur cette période.",
+  "{share} reach the end.": "{share} arrivent au bout.",
+  "{share} reach the end, typically on day {shown}.": "{share} arrivent au bout, en général le jour {shown}.",
+  "{share} reach the end, typically the same day.": "{share} arrivent au bout, en général le jour même.",
+  "Remove this funnel?": "Retirer cet entonnoir ?",
+  "Remove funnel": "Retirer l’entonnoir",
+  "Couldn’t remove it. Try again.": "Impossible de le retirer. Réessaie.",
+  "A game keeps up to {max, plural, one {{shown} funnel} other {{shown} funnels}}. Remove one to make another.":
+    "Un jeu garde jusqu’à {max, plural, one {{shown} entonnoir} other {{shown} entonnoirs}}. Retires-en un pour en créer un autre.",
+  "First purchase": "Premier achat",
+  "Within how many days": "En combien de jours au maximum",
+  Steps: "Étapes",
+  "Players have to do these in order.": "Les joueurs doivent les faire dans l’ordre.",
+  "Step {n}": "Étape {n}",
+  "Property (optional)": "Propriété (facultative)",
+  "Add a step": "Ajouter une étape",
+  "Remove step {n}": "Retirer l’étape {n}",
+  "Save funnel": "Enregistrer l’entonnoir",
+  "Genex couldn’t save this funnel. Check the steps and try again.":
+    "Genex n’a pas pu enregistrer cet entonnoir. Vérifie les étapes et réessaie.",
+  "Fill this in.": "Remplis ce champ.",
+  "This can be up to {max, plural, one {{shown} character} other {{shown} characters}}.":
+    "Ça peut faire {max, plural, one {{shown} caractère} other {{shown} caractères}} au maximum.",
+  "Remove the special characters.": "Retire les caractères spéciaux.",
+  "Use a whole number.": "Utilise un nombre entier.",
+  "Pick from 1 to {max, plural, one {{shown} day} other {{shown} days}}.":
+    "Choisis de 1 à {max, plural, one {{shown} jour} other {{shown} jours}}.",
+  "Add both a property and its value, or leave both empty.":
+    "Ajoute une propriété et sa valeur, ou laisse les deux vides.",
+  "Pick an event from the list.": "Choisis un événement dans la liste.",
+  Installs: "Installations",
+  "downloaded and ready to open": "téléchargées et prêtes à ouvrir",
+  "Opened after installing": "Ouvertes après l’installation",
+  "{count, plural, one {{shown} opened it at least once} other {{shown} opened it at least once}}":
+    "{count, plural, one {{shown} l’a ouvert au moins une fois} other {{shown} l’ont ouvert au moins une fois}}",
+  "Installed now": "Installées en ce moment",
+  "{count, plural, one {{shown} removed it in this period} other {{shown} removed it in this period}}":
+    "{count, plural, one {{shown} l’a retiré sur cette période} other {{shown} l’ont retiré sur cette période}}",
+  "On the latest version": "Sur la dernière version",
+  "{version}, published {day}": "{version}, publiée le {day}",
+  "{days, plural, one {half update within {shown} day} other {half update within {shown} days}}":
+    "{days, plural, one {la moitié met à jour en {shown} jour} other {la moitié met à jour en {shown} jours}}",
+  "From pressing Install to opening the game": "De l’appui sur Installer à l’ouverture du jeu",
+  "{count, plural, =0 {Nobody saw Install on a computer that can run it.} one {{shown} visitor on a computer that can run it saw Install.} other {{shown} visitors on a computer that can run it saw Install.}}":
+    "{count, plural, =0 {Personne n’a vu Installer sur un ordinateur qui peut le lancer.} one {{shown} visiteur sur un ordinateur qui peut le lancer a vu Installer.} other {{shown} visiteurs sur un ordinateur qui peut le lancer ont vu Installer.}}",
+  "{count, plural, one {{shown} visitor on a computer that can run it saw Install. {share} pressed it.} other {{shown} visitors on a computer that can run it saw Install. {share} pressed it.}}":
+    "{count, plural, one {{shown} visiteur sur un ordinateur qui peut le lancer a vu Installer. {share} ont appuyé dessus.} other {{shown} visiteurs sur un ordinateur qui peut le lancer ont vu Installer. {share} ont appuyé dessus.}}",
+  "Pressed Install": "A appuyé sur Installer",
+  "Download finished": "Téléchargement terminé",
+  "Opened the game": "A ouvert le jeu",
+  "{share} finish the download": "{share} terminent le téléchargement",
+  "{share} install": "{share} installent",
+  "{share} open it": "{share} l’ouvrent",
+  "{share} of those who pressed Install": "{share} de ceux qui ont appuyé sur Installer",
+  "{count, plural, one {{shown} stopped or failed} other {{shown} stopped or failed}}":
+    "{count, plural, one {{shown} s’est arrêté ou a échoué} other {{shown} se sont arrêtés ou ont échoué}}",
+  "{count, plural, one {{shown} could not be unpacked} other {{shown} could not be unpacked}}":
+    "{count, plural, one {{shown} n’a pas pu être décompressé} other {{shown} n’ont pas pu être décompressés}}",
+  "{count, plural, one {{shown} has not opened it} other {{shown} have not opened it}}":
+    "{count, plural, one {{shown} ne l’a pas ouvert} other {{shown} ne l’ont pas ouvert}}",
+  "Nobody pressed Install in this period.": "Personne n’a appuyé sur Installer sur cette période.",
+  "{count, plural, one {{shown} visitor wanted it and could not install, because there is no build for their computer.} other {{shown} visitors wanted it and could not install, because there is no build for their computer.}}":
+    "{count, plural, one {{shown} visiteur le voulait mais n’a pas pu l’installer, faute de build pour son ordinateur.} other {{shown} visiteurs le voulaient mais n’ont pas pu l’installer, faute de build pour leur ordinateur.}}",
+  "Why they could not install": "Pourquoi ils n’ont pas pu installer",
+  "Mac with an Intel chip and no Rosetta": "Mac avec puce Intel et sans Rosetta",
+  "A system that is too old": "Un système trop ancien",
+  "Linux on ARM": "Linux sur ARM",
+  "Another reason": "Une autre raison",
+  "Installs per day": "Installations par jour",
+  "Installs per day, by system": "Installations par jour, par système",
+  "No installs in this period.": "Aucune installation sur cette période.",
+  "By system": "Par système",
+  "Installs by system": "Installations par système",
+  "Download time": "Temps de téléchargement",
+  "All systems": "Tous les systèmes",
+  Windows: "Windows",
+  "Mac, Apple silicon": "Mac, Apple silicon",
+  "Mac, Intel": "Mac, Intel",
+  Linux: "Linux",
+  "Nothing to split by system yet.": "Rien à répartir par système pour l’instant.",
+  "Players who install against players in the browser": "Joueurs qui installent et joueurs dans le navigateur",
+  "Installed players compared with browser players":
+    "Joueurs avec l’app installée comparés aux joueurs dans le navigateur",
+  "{installed, plural, one {{installedShown} new player installed} other {{installedShown} new players installed}}, {browser, plural, one {{browserShown} played in the browser} other {{browserShown} played in the browser}}":
+    "{installed, plural, one {{installedShown} nouveau joueur a installé} other {{installedShown} nouveaux joueurs ont installé}}, {browser, plural, one {{browserShown} a joué dans le navigateur} other {{browserShown} ont joué dans le navigateur}}",
+  Browser: "Navigateur",
+  "Still playing on day 1": "Jouent encore au jour 1",
+  "Still playing on day 7": "Jouent encore au jour 7",
+  "Versions on players’ computers": "Versions sur les ordinateurs des joueurs",
+  "Installed versions": "Versions installées",
+  "{version} and older": "{version} et plus anciennes",
+  "Nobody has it installed right now.": "Personne ne l’a installé pour le moment.",
+  "Where installs came from": "D’où viennent les installations",
+  "Installs by where the players came from": "Installations selon la provenance des joueurs",
+  "Search and other sites": "Recherche et autres sites",
+  "A campaign link keeps its credit for {days, plural, one {# day} other {# days}} between the click and the install.":
+    "Un lien de campagne garde son crédit pendant {days, plural, one {# jour} other {# jours}} entre le clic et l’installation.",
+  "No installs to trace yet.": "Aucune installation à retracer pour l’instant.",
+  "{points} pts": "{points} pts",
+  "{seconds} s": "{seconds} s",
+  "Campaign {name}": "Campagne {name}",
+  Day: "Jour",
+  Marks: "Repères",
+  Total: "Total",
+  "{share} go on": "{share} continuent",
+  "{count} leave": "Départs : {count}",
+  "{share} of the first step": "{share} de la première étape",
+  "Show what is inside {name}": "Afficher le contenu de {name}",
+  "Hide what is inside {name}": "Masquer le contenu de {name}",
+  "Post this link instead of the plain one and every visit, player, install and purchase from it is counted under its name.":
+    "Publie ce lien à la place du lien normal et chaque visite, joueur, installation et achat qui en vient est compté sous son nom.",
+  "where you post it": "où tu le publies",
+  Medium: "Support",
+  "what kind of post": "quel type de publication",
+  "what you are promoting": "ce que tu mets en avant",
+  Content: "Contenu",
+  "optional, tells two links in one campaign apart": "facultatif, pour distinguer deux liens d’une même campagne",
+  "Sources you have used": "Sources déjà utilisées",
+  "Your link": "Ton lien",
+  "Short link, for places that cut long links or strip the tags":
+    "Lien court, pour les endroits qui coupent les liens longs ou retirent les tags",
+  "Copy your link": "Copier ton lien",
+  "Copy the short link": "Copier le lien court",
+  "Save link": "Enregistrer le lien",
+  "{max, plural, one {This game already keeps # saved link, the most it can. Remove one to save another.} other {This game already keeps # saved links, the most it can. Remove one to save another.}}":
+    "{max, plural, one {Ce jeu garde déjà # lien enregistré, le maximum. Retire-en un pour en enregistrer un autre.} other {Ce jeu garde déjà # liens enregistrés, le maximum. Retire-en un pour en enregistrer un autre.}}",
+  "{max, plural, one {A tag can be up to # character.} other {A tag can be up to # characters.}}":
+    "{max, plural, one {Un tag peut faire # caractère au maximum.} other {Un tag peut faire # caractères au maximum.}}",
+  "Tags are saved in lower case with spaces as underscores, so TikTok and tiktok count as one source.":
+    "Les tags sont enregistrés en minuscules, avec des tirets bas à la place des espaces : TikTok et tiktok comptent donc pour une seule source.",
+  "Couldn’t save this link. Try again.": "Impossible d’enregistrer ce lien. Réessaie.",
+  "How a visit is credited": "Comment une visite est attribuée",
+  "Tags come first.": "Les tags passent en premier.",
+  "A visit that carries utm_ tags is a campaign visit, whatever site it came from.":
+    "Une visite qui porte des tags utm_ est une visite de campagne, peu importe le site d’où elle vient.",
+  "No tags, Genex reads the site.": "Sans tags, Genex regarde le site.",
+  "It lands in Social, Search engines or Other sites. No site at all is Direct. An ad click with gclid, fbclid or ttclid counts as a campaign.":
+    "Elle est classée dans Réseaux sociaux, Moteurs de recherche ou Autres sites. Sans aucun site, c’est Direct. Un clic sur une pub avec gclid, fbclid ou ttclid compte comme une campagne.",
+  "Inside Genex, the place is the source.": "Dans Genex, l’endroit est la source.",
+  "The feed, Featured, search, your profile, a friend playing, a remix.":
+    "Le fil, À la une, la recherche, ton profil, un ami qui joue, un remix.",
+  "The first source sticks.": "La première source reste.",
+  "{days, plural, one {A player keeps the source that first brought them to this game, through sign-in and for # day up to an install. Retention and revenue use it.} other {A player keeps the source that first brought them to this game, through sign-in and for # days up to an install. Retention and revenue use it.}}":
+    "{days, plural, one {Un joueur garde la source qui l’a amené en premier dans ce jeu, même après sa connexion, et jusqu’à # jour avant une installation. La rétention et les revenus l’utilisent.} other {Un joueur garde la source qui l’a amené en premier dans ce jeu, même après sa connexion, et jusqu’à # jours avant une installation. La rétention et les revenus l’utilisent.}}",
+  "The latest source is kept on every play.": "La dernière source est gardée à chaque partie.",
+  "Use it to see what is bringing people back this week.":
+    "Utilise-la pour voir ce qui fait revenir les gens cette semaine.",
+  "Your own plays and plays in Studio preview are never counted.":
+    "Tes propres parties et celles dans l’aperçu de Studio ne sont jamais comptées.",
+  "Saved links": "Liens enregistrés",
+  "{days, plural, one {Numbers for the last # day.} other {Numbers for the last # days.}}":
+    "{days, plural, one {Chiffres du dernier # jour.} other {Chiffres des # derniers jours.}}",
+  "Saved campaign links": "Liens de campagne enregistrés",
+  "Campaign and content": "Campagne et contenu",
+  "Source and medium": "Source et support",
+  Created: "Créé",
+  "{campaign}, {content}": "{campaign}, {content}",
+  "Copy the link for {name}": "Copier le lien de {name}",
+  "Remove the link for {name}": "Retirer le lien de {name}",
+  "Keep the link for {name}": "Garder le lien de {name}",
+  "Couldn’t remove that link. Try again.": "Impossible de retirer ce lien. Réessaie.",
+  "No saved links yet. Save one to get a short link for it, and to see here how many visitors and players it brings.":
+    "Aucun lien enregistré pour l’instant. Enregistres-en un pour avoir un lien court et voir ici combien de visiteurs et de joueurs il amène.",
+  "Day 1 retention": "Rétention J1",
+  "Day 7 retention": "Rétention J7",
+  "Nex spent": "Nex dépensés",
+  "Players per day": "Joueurs par jour",
+  "New players per day": "Nouveaux joueurs par jour",
+  "Median play length by day": "Durée médiane d’une partie par jour",
+  "Day 1 retention by first-play day": "Rétention J1 par jour de première partie",
+  "Day 7 retention by first-play day": "Rétention J7 par jour de première partie",
+  "Nex spent per day": "Nex dépensés par jour",
+  "Too early for this number. It fills in as the days pass.":
+    "Trop tôt pour ce chiffre. Il se remplit au fil des jours.",
+  "No numbers for these days yet.": "Pas encore de chiffres pour cette période.",
+  "Worth a look": "À regarder",
+  Performance: "Performances",
+  "{level} loses more players than the levels around it": "{level} fait perdre plus de joueurs que les niveaux autour",
+  "{before} of players reach the level before it, {reached} reach this one.":
+    "{before} des joueurs atteignent le niveau d’avant, {reached} atteignent celui-ci.",
+  "{before} of players reach the level before it, {reached} reach this one. It takes {tries, plural, one {{shown} try} other {{shown} tries}} to pass.":
+    "{before} des joueurs atteignent le niveau d’avant, {reached} atteignent celui-ci. Il faut {tries, plural, one {{shown} essai} other {{shown} essais}} pour le réussir.",
+  "{name} brought {count, plural, one {{shown} new player} other {{shown} new players}}, and fewer of them stay":
+    "{name} a amené {count, plural, one {{shown} nouveau joueur} other {{shown} nouveaux joueurs}}, et moins d’entre eux restent",
+  "{name} brought {count, plural, one {{shown} new player} other {{shown} new players}}, and more of them stay":
+    "{name} a amené {count, plural, one {{shown} nouveau joueur} other {{shown} nouveaux joueurs}}, et plus d’entre eux restent",
+  "{day7} still play a week later, against {everyone} for everyone.":
+    "{day7} jouent encore une semaine plus tard, contre {everyone} pour tout le monde.",
+  "Computers load the game {times}× slower": "Les ordinateurs chargent le jeu {times}× plus lentement",
+  "{seconds} on computers, {others} on other devices. {left} of computer players leave before it loads.":
+    "{seconds} sur ordinateur, {others} sur les autres appareils. {left} des joueurs sur ordinateur partent avant le chargement.",
+  "Phones load the game {times}× slower": "Les téléphones chargent le jeu {times}× plus lentement",
+  "{seconds} on phones, {others} on other devices. {left} of phone players leave before it loads.":
+    "{seconds} sur téléphone, {others} sur les autres appareils. {left} des joueurs sur téléphone partent avant le chargement.",
+  "Tablets load the game {times}× slower": "Les tablettes chargent le jeu {times}× plus lentement",
+  "{seconds} on tablets, {others} on other devices. {left} of tablet players leave before it loads.":
+    "{seconds} sur tablette, {others} sur les autres appareils. {left} des joueurs sur tablette partent avant le chargement.",
+  "Players who install the app stay longer": "Les joueurs qui installent l’app restent plus longtemps",
+  "{installed} still play a week later, against {browser} in the browser.":
+    "{installed} jouent encore une semaine plus tard, contre {browser} dans le navigateur.",
+  "Where new players came from": "D’où viennent les nouveaux joueurs",
+  "New players by where they came from": "Nouveaux joueurs selon leur provenance",
+  "Do new players come back": "Les nouveaux joueurs reviennent-ils ?",
+  "New players who play again, by days since their first play":
+    "Nouveaux joueurs qui rejouent, par nombre de jours depuis leur première partie",
+  "Similar games": "Jeux similaires",
+  "New visitors, step by step": "Nouveaux visiteurs, étape par étape",
+  "How far new visitors get": "Jusqu’où vont les nouveaux visiteurs",
+  "Game stats": "Stats du jeu",
+  "Copy the game link": "Copier le lien du jeu",
+  "Stats sections": "Sections des stats",
+  Overview: "Vue d’ensemble",
+  Acquisition: "Acquisition",
+  Retention: "Rétention",
+  Engagement: "Engagement",
+  Revenue: "Revenus",
+  "Campaign links": "Liens de campagne",
+  SDK: "SDK",
+  "Only you can see this": "Toi seul peux voir ça",
+  "{from} – {to}, days in UTC": "{from} – {to}, jours en UTC",
+  "changes are against the {days} days before": "variations comparées aux {days} jours d’avant",
+  "updated {ago}": "mis à jour {ago}",
+  "numbers are for {from} – {to}": "chiffres du {from} au {to}",
+  "the published game loads Genex SDK {version}": "le jeu publié charge le SDK Genex {version}",
+  "last event {ago}": "dernier événement {ago}",
+  "no events yet": "pas encore d’événements",
+  "last event in Studio preview {ago}": "dernier événement dans l’aperçu de Studio {ago}",
+  "no events in Studio preview yet": "pas encore d’événements dans l’aperçu de Studio",
+  "Loading stats": "Chargement des stats",
+  "genex.games doesn’t have these stats yet. They arrive with its next update.":
+    "genex.games n’a pas encore ces stats. Elles arrivent avec sa prochaine mise à jour.",
+  "This game isn’t on genex.games, or it isn’t yours.": "Ce jeu n’est pas sur genex.games, ou ce n’est pas le tien.",
+  "Installs shows up once this game has an app build.":
+    "Les installations apparaissent dès que ce jeu a un build d’app.",
+  "Revenue shows up once this game has a Store.": "Les revenus apparaissent dès que ce jeu a une Boutique.",
+  "This game doesn’t have this report.": "Ce jeu n’a pas ce rapport.",
+  "Open Overview": "Ouvrir la vue d’ensemble",
+  "Couldn’t load these stats.": "Impossible de charger ces stats.",
+  "These stats load as soon as you’re back online.": "Ces stats se chargent dès que tu es de nouveau en ligne.",
+  "Couldn’t refresh. These are the last stats that loaded.":
+    "Impossible d’actualiser. Voici les dernières stats chargées.",
+  Social: "Réseaux sociaux",
+  Direct: "Direct",
+  "Search engines": "Moteurs de recherche",
+  "Other sites": "Autres sites",
+  "Opened the game page": "A ouvert la page du jeu",
+  "Pressed Play": "A appuyé sur Jouer",
+  "Game loaded": "Jeu chargé",
+  "Played {seconds} s or more": "A joué {seconds} s ou plus",
+  "Came back another day": "Est revenu un autre jour",
+  Computer: "Ordinateur",
+  Phone: "Téléphone",
+  Tablet: "Tablette",
+  "No new players in these days.": "Aucun nouveau joueur sur cette période.",
+  "No new visitors in these days.": "Aucun nouveau visiteur sur cette période.",
+  "Too early to tell. This fills in a day after the first new players.":
+    "Trop tôt pour le dire. Ça se remplit un jour après les premiers nouveaux joueurs.",
+  "Days since the first play": "Jours depuis la première partie",
+  "Day {day}": "J{day}",
+  "{days} days before": "{days} jours avant",
+  "Level {level}": "Niveau {level}",
+  "Week {week}": "Semaine {week}",
+  "similar games {rate}": "jeux similaires {rate}",
+  "Came back": "Sont revenus",
+  "On that day": "Ce jour-là",
+  "That day or later": "Ce jour-là ou plus tard",
+  "Group first plays": "Grouper les premières parties",
+  "By day": "Par jour",
+  "By week": "Par semaine",
+  "New players who play again, by day since their first play":
+    "Nouveaux joueurs qui rejouent, par jour depuis leur première partie",
+  "Similar games on Genex": "Jeux similaires sur Genex",
+  "By first-play day": "Par jour de première partie",
+  "By first-play week": "Par semaine de première partie",
+  "Retention by first-play day": "Rétention par jour de première partie",
+  "Retention by first-play week": "Rétention par semaine de première partie",
+  "Percent of each day’s new players who played again that many days later. Empty cells have not happened yet.":
+    "Pourcentage des nouveaux joueurs de chaque jour qui ont rejoué ce nombre de jours plus tard. Les cases vides sont des jours pas encore arrivés.",
+  "Percent of each day’s new players who played again that many days later, or any day after. Empty cells have not happened yet.":
+    "Pourcentage des nouveaux joueurs de chaque jour qui ont rejoué ce nombre de jours plus tard, ou n’importe quel jour après. Les cases vides sont des jours pas encore arrivés.",
+  "Percent of each week’s new players who played again that many weeks later. Empty cells have not happened yet.":
+    "Pourcentage des nouveaux joueurs de chaque semaine qui ont rejoué ce nombre de semaines plus tard. Les cases vides sont des semaines pas encore arrivées.",
+  "Percent of each week’s new players who played again that many weeks later, or any week after. Empty cells have not happened yet.":
+    "Pourcentage des nouveaux joueurs de chaque semaine qui ont rejoué ce nombre de semaines plus tard, ou n’importe quelle semaine après. Les cases vides sont des semaines pas encore arrivées.",
+  "First play": "Première partie",
+  "The {campaign} campaign brought most of these new players":
+    "La campagne {campaign} a amené la plupart de ces nouveaux joueurs",
+  "Days when the {campaign} campaign brought most new players":
+    "Jours où la campagne {campaign} a amené le plus de nouveaux joueurs",
+  "Days when one campaign brought most new players: {campaigns}":
+    "Jours où une campagne a amené le plus de nouveaux joueurs : {campaigns}",
+  "Weeks when the {campaign} campaign brought most new players":
+    "Semaines où la campagne {campaign} a amené le plus de nouveaux joueurs",
+  "Weeks when one campaign brought most new players: {campaigns}":
+    "Semaines où une campagne a amené le plus de nouveaux joueurs : {campaigns}",
+  "Compare groups of new players": "Comparer des groupes de nouveaux joueurs",
+  "Compare by": "Comparer par",
+  "Where they play": "Où ils jouent",
+  "Retention by where new players play": "Rétention selon l’endroit où les nouveaux joueurs jouent",
+  "Retention by where new players came from": "Rétention selon la provenance des nouveaux joueurs",
+  "Retention by what new players play on": "Rétention selon l’appareil des nouveaux joueurs",
+  "Retention by new players’ country": "Rétention par pays des nouveaux joueurs",
+  "Retention by the version new players first played":
+    "Rétention selon la version de la première partie des nouveaux joueurs",
+  Group: "Groupe",
+  "No new players to compare in these days.": "Aucun nouveau joueur à comparer sur cette période.",
+  "Browser, on genex.games": "Navigateur, sur genex.games",
+  "Genex app, in Play": "App Genex, dans Jouer",
+  "Installed on their computer": "Installé sur leur ordinateur",
+  "Players each week: who is new, who stayed, who left":
+    "Joueurs de chaque semaine : qui est nouveau, qui est resté, qui est parti",
+  "Week of {day}: {count, plural, one {{shown} player} other {{shown} players}}":
+    "Semaine du {day} : {count, plural, one {{shown} joueur} other {{shown} joueurs}}",
+  "Week of": "Semaine du",
+  "Played the week before too": "Ont aussi joué la semaine d’avant",
+  "Back after 2 weeks or more": "Revenus après 2 semaines ou plus",
+  "Did not return this week": "Pas revenus cette semaine",
+  "This fills in after the game’s first whole week, Monday to Sunday.":
+    "Ça se remplit après la première semaine complète du jeu, du lundi au dimanche.",
+  "in {count, plural, one {# purchase} other {# purchases}}": "en {count, plural, one {# achat} other {# achats}}",
+  "Paying players": "Joueurs payants",
+  "{share} of everyone who played": "{share} de tous les joueurs",
+  "Nex per paying player": "Nex par joueur payant",
+  "{count} purchases each": "achats par joueur : {count}",
+  "Nex per player a day": "Nex par joueur et par jour",
+  "across everyone who played that day": "sur tous ceux qui ont joué ce jour-là",
+  "Nobody bought anything in these {days} days. Nex spent in this game’s Store or through the SDK’s purchases shows up here.":
+    "Personne n’a rien acheté ces {days} derniers jours. Les Nex dépensés dans la Boutique du jeu ou via les achats du SDK s’affichent ici.",
+  "What players buy": "Ce que les joueurs achètent",
+  "Items sold": "Objets vendus",
+  Buyers: "Acheteurs",
+  "Share of Nex": "Part des Nex",
+  "All items": "Tous les objets",
+  "No items to show yet.": "Aucun objet à afficher pour l’instant.",
+  "What a new player spends over time": "Ce qu’un nouveau joueur dépense avec le temps",
+  "Nex a new player has spent by each day since their first play":
+    "Nex qu’un nouveau joueur a dépensés au bout de chaque jour depuis sa première partie",
+  "Nex per new player": "Nex par nouveau joueur",
+  "By day {day}": "Jusqu’au jour {day}",
+  "First day": "Premier jour",
+  "No new players in these {days} days, so there’s nothing to follow yet.":
+    "Aucun nouveau joueur ces {days} derniers jours, donc rien à suivre pour l’instant.",
+  "Which sources bring players who pay": "Quelles sources amènent des joueurs qui paient",
+  "By the first source that brought each player": "Selon la première source qui a amené chaque joueur",
+  "Spending by first source": "Dépenses par première source",
+  Paying: "Payants",
+  "Share paying": "Part de payants",
+  "All players": "Tous les joueurs",
+  "No sources to show yet.": "Aucune source à afficher pour l’instant.",
+  "Counts Nex spent in this game through its Store and the SDK’s purchases. Refunded purchases are taken out.":
+    "Compte les Nex dépensés dans ce jeu via sa Boutique et les achats du SDK. Les achats remboursés sont retirés.",
+  "Counted for you, with no code": "Compté pour toi, sans code",
+  "Every game published from Genex carries the SDK. Plays, play length, retention, sources, installs and revenue come from these.":
+    "Chaque jeu publié depuis Genex embarque le SDK. Les parties, leur durée, la rétention, les sources, les installations et les revenus viennent de là.",
+  "A player pressed Play, with where they came from": "Un joueur a appuyé sur Jouer, avec sa provenance",
+  "The game finished loading, with how long it took": "Le jeu a fini de se charger, avec le temps que ça a pris",
+  "The play ended, with its length, frames a second and errors":
+    "La partie s’est terminée, avec sa durée, ses images par seconde et ses erreurs",
+  "Nex spent in the Store or through buy()": "Nex dépensés dans la Boutique ou via buy()",
+  "A player copied or posted the game’s link": "Un joueur a copié ou posté le lien du jeu",
+  "The app build was installed": "Le build de l’app a été installé",
+  "The installed app build was opened for the first time":
+    "Le build de l’app installé a été ouvert pour la première fois",
+  "Send your own events": "Envoie tes propres événements",
+  "Your own events show what Genex can’t see from outside, like where players give up or which power-up they like. Send them from your game with the Genex SDK and they show up in Events.":
+    "Tes propres événements montrent ce que Genex ne peut pas voir de l’extérieur, comme l’endroit où les joueurs abandonnent ou le bonus qu’ils préfèrent. Envoie-les depuis ton jeu avec le SDK Genex et ils apparaissent dans Événements.",
+  "This game’s published build can’t send its own events yet. They start arriving once you publish it again with a newer Genex SDK.":
+    "Le build publié de ce jeu ne peut pas encore envoyer ses propres événements. Ils commencent à arriver quand tu le publies de nouveau avec un SDK Genex plus récent.",
+  "Add this to your game": "Ajoute ça à ton jeu",
+  "Copy the code sample": "Copier l’exemple de code",
+  "when something worth counting happens": "quand il se passe quelque chose à compter",
+  "facts about the player, added to every later event": "des infos sur le joueur, ajoutées à chaque événement suivant",
+  "Names that fill in reports": "Noms qui alimentent les rapports",
+  "Any name works in Events. These ones also draw a report without setting anything up.":
+    "N’importe quel nom marche dans Événements. Ceux-ci remplissent aussi un rapport, sans rien configurer.",
+  "with {property}": "avec {property}",
+  "How far players get, and the tries and time each level takes, in {report}":
+    "Jusqu’où vont les joueurs, ainsi que les essais et le temps de chaque niveau, dans {report}",
+  "A step between loading the game and playing it for {seconds}, in {report}":
+    "Une étape entre le chargement du jeu et {seconds} de jeu, dans {report}",
+  "Match length and room size for multiplayer games, in {report}":
+    "Durée des matchs et taille des salons pour les jeux multijoueurs, dans {report}",
+  "Events arriving now": "Événements qui arrivent en ce moment",
+  "Where events come from": "D’où viennent les événements",
+  "Published game": "Jeu publié",
+  "Studio preview": "Aperçu de Studio",
+  "Latest events": "Derniers événements",
+  When: "Quand",
+  Properties: "Propriétés",
+  Player: "Joueur",
+  "No events yet. They show up here a few seconds after someone plays the published game.":
+    "Pas encore d’événements. Ils s’affichent ici quelques secondes après qu’on a joué au jeu publié.",
+  "Nothing arrived lately. The last event came {ago}.":
+    "Rien n’est arrivé récemment. Le dernier événement est arrivé {ago}.",
+  "No preview events yet. Run your game in Studio preview and its events show up here.":
+    "Pas encore d’événements d’aperçu. Lance ton jeu dans l’aperçu de Studio et ses événements s’affichent ici.",
+  "Events from Studio preview show under their own switch and are never counted, so you can test freely.":
+    "Les événements de l’aperçu de Studio s’affichent avec leur propre sélecteur et ne sont jamais comptés : tu peux tester en toute liberté.",
+  "Dropped in the last 24 hours": "Rejetés ces dernières 24 heures",
+  "Nothing was dropped. Every event your game sent got through.":
+    "Rien n’a été rejeté. Tous les événements envoyés par ton jeu sont passés.",
+  "Dropped events": "Événements rejetés",
+  "{count, plural, one {# event} other {# events}}": "{count, plural, one {# événement} other {# événements}}",
+  "last {ago}": "dernier {ago}",
+  "Names are lower case letters, digits and underscores. Send {suggestion}.":
+    "Les noms sont faits de lettres minuscules, de chiffres et de tirets bas. Envoie {suggestion}.",
+  "Names are lower case letters, digits and underscores, start with a letter, and run up to {max} characters. Send a name like that.":
+    "Les noms sont faits de lettres minuscules, de chiffres et de tirets bas, commencent par une lettre et font {max} caractères au plus. Envoie un nom comme ça.",
+  "Genex counts {name} itself. Send your event under another name.":
+    "Genex compte {name} lui-même. Envoie ton événement sous un autre nom.",
+  "The game already uses {max} names, the most it can. Send one of the names it has.":
+    "Le jeu utilise déjà {max} noms, le maximum possible. Envoie l’un des noms qu’il a déjà.",
+  "The event has more than {max} properties. Send {max} or fewer.":
+    "L’événement a plus de {max} propriétés. Envoies-en {max} ou moins.",
+  "The property {property} isn’t text, a number, or true or false. Send one of those.":
+    "La propriété {property} n’est ni du texte, ni un nombre, ni vrai ou faux. Envoie l’un de ces trois types.",
+  "A property isn’t text, a number, or true or false. Send one of those.":
+    "Une propriété n’est ni du texte, ni un nombre, ni vrai ou faux. Envoie l’un de ces trois types.",
+  "The property {property} is longer than {max} characters. Send a shorter text.":
+    "La propriété {property} dépasse {max} caractères. Envoie un texte plus court.",
+  "A text is longer than {max} characters. Send a shorter text.":
+    "Un texte dépasse {max} caractères. Envoie un texte plus court.",
+  "Events came faster than Genex takes them. Send one when something happens, not one every frame.":
+    "Les événements sont arrivés plus vite que Genex ne peut les prendre. Envoies-en un quand il se passe quelque chose, pas un à chaque image.",
+  Rules: "Règles",
+  Names: "Noms",
+  Delivery: "Envoi",
+  "Kept for": "Conservé pendant",
+  "Lower case letters, digits and underscores, starting with a letter, up to {length} characters. Up to {names} names in a game.":
+    "Lettres minuscules, chiffres et tirets bas, en commençant par une lettre, {length} caractères au plus. Jusqu’à {names} noms par jeu.",
+  "This game has used {used} of {names}.": "Ce jeu en a utilisé {used} sur {names}.",
+  "Up to {properties} on an event. Text up to {length} characters, numbers, true or false.":
+    "Jusqu’à {properties} par événement. Texte de {length} caractères au plus, nombres, vrai ou faux.",
+  "{seconds, plural, one {Sent together every # second and when the game closes. Kept and sent later if the player is offline.} other {Sent together every # seconds and when the game closes. Kept and sent later if the player is offline.}}":
+    "{seconds, plural, one {Envoyés ensemble toutes les # seconde et à la fermeture du jeu. Gardés puis envoyés plus tard si le joueur est hors ligne.} other {Envoyés ensemble toutes les # secondes et à la fermeture du jeu. Gardés puis envoyés plus tard si le joueur est hors ligne.}}",
+  "Genex adds who the player is. Never send a name, an email or anything else that points to a person.":
+    "Genex ajoute qui est le joueur. N’envoie jamais de nom, d’e-mail ni rien d’autre qui désigne une personne.",
+  "{days, plural, one {Every event for # day. Daily totals for as long as the game is published.} other {Every event for # days. Daily totals for as long as the game is published.}}":
+    "{days, plural, one {Chaque événement pendant # jour. Totaux par jour tant que le jeu est publié.} other {Chaque événement pendant # jours. Totaux par jour tant que le jeu est publié.}}",
+  "traffic\u0004Source": "Source",
+  "scale\u0004More": "Plus",
+  "players\u0004New": "Nouveaux",
+  "properties\u0004none": "aucune",
+  "column\u0004System": "Système",
+  "column\u0004Share": "Part",
+  "column\u0004Opened": "Ouvert",
   "Show all {count}": "Tout afficher ({count})",
   "{at} of {count}": "{at} sur {count}",
   "Add {cap} more": "Ajouter {cap} de plus",
@@ -6619,7 +7329,6 @@ export default {
   "Real AI needs you signed in to Genex. Sign in from Settings, then try again. Practice answers go on.":
     "La vraie IA demande que tu sois connecté à Genex. Connecte-toi dans les Réglages, puis réessaie. Les réponses d'entraînement continuent.",
   "Real AI stopped. Practice answers go on.": "La vraie IA s'est arrêtée. Les réponses d'entraînement continuent.",
-  "Real AI · {spent} of {cap} credits": "Vraie IA · {spent} sur {cap} crédits",
   "Real models answer in this preview, paid from your Genex credits: at most {cap} credits ({dollars}) for this play session.":
     "De vrais modèles répondent dans cet aperçu, payés avec tes crédits Genex : au plus {cap} crédits ({dollars}) pour cette session de jeu.",
   "Real models answer in this preview, paid from your Genex credits: at most {cap} credits ({dollars}) for this play session. The game is added to your Genex account as a private draft; none of its files are uploaded.":
@@ -6629,6 +7338,14 @@ export default {
   "The cap is used up": "Le plafond est atteint",
   "This game wants to hear you through your microphone.": "Ce jeu veut t'entendre avec ton micro.",
   "Use real AI": "Utiliser la vraie IA",
+  "Use my plan": "Utiliser mon forfait",
+  "Your own {plan} plan answers in this preview, on this computer. No Genex credits are spent; your plan's limits apply, answers come slower, and voices stay practice.":
+    "Ton propre forfait {plan} répond dans cet aperçu, sur cet ordinateur. Aucun crédit Genex n'est dépensé ; les limites de ton forfait s'appliquent, les réponses arrivent plus lentement et les voix restent d'entraînement.",
+  "The plan that answers": "Le forfait qui répond",
+  "Starting {plan}…": "Démarrage de {plan}…",
+  "{plan} answers · your own plan, no credits": "{plan} répond · ton propre forfait, sans crédits",
+  "That plan is not signed in or ready on this computer. Check it in Settings, then try again. Practice answers go on.":
+    "Ce forfait n'est pas connecté ou pas prêt sur cet ordinateur. Vérifie-le dans les Réglages, puis réessaie. Les réponses d'entraînement continuent.",
   "A local model is answering a chat or build. Delete the model when it finishes.":
     "Un modèle local répond dans un chat ou un build. Supprime le modèle quand il aura fini.",
   "Download Inkling 2 Mini in Settings › Local Models.": "Télécharge Inkling 2 Mini dans Réglages › Modèles locaux.",
@@ -6637,4 +7354,36 @@ export default {
   "Local models need an Apple Silicon Mac or a 64-bit Windows or Linux PC":
     "Les modèles locaux demandent un Mac avec Apple Silicon ou un PC 64 bits sous Windows ou Linux",
   "{model} can't run on this computer.": "{model} ne peut pas tourner sur cet ordinateur.",
+  "AI in games is paused right now. Try again later.":
+    "L’IA dans les jeux est en pause pour le moment. Réessaie plus tard.",
+  "Approving replaces the AI budget already running for this game.":
+    "Approuver remplace le budget IA déjà en cours pour ce jeu.",
+  "At most {n, plural, one {{shown} credit} other {{shown} credits}} for one call.":
+    "Au plus {n, plural, one {{shown} crédit} other {{shown} crédits}} par appel.",
+  "Couldn’t set the budget. Try again.": "Impossible de définir le budget. Réessaie.",
+  "It ends when you stop it, when you sign out of Genex, or after 24 hours.":
+    "Il prend fin quand tu l’arrêtes, quand tu te déconnectes de Genex ou après 24 heures.",
+  "It uses {models}.": "Il utilise {models}.",
+  "Keep it": "Le garder",
+  Limit: "Limite",
+  "Reading the AI budget…": "Lecture du budget IA…",
+  "That took too long, so the budget has to be read again.": "C’était trop long, il faut relire le budget.",
+  "The game estimates about {n, plural, one {{shown} credit} other {{shown} credits}} per hour.":
+    "Le jeu estime environ {n, plural, one {{shown} crédit} other {{shown} crédits}} par heure.",
+  "The game estimates about {n, plural, one {{shown} credit} other {{shown} credits}} per minute.":
+    "Le jeu estime environ {n, plural, one {{shown} crédit} other {{shown} crédits}} par minute.",
+  "The game estimates about {n, plural, one {{shown} credit} other {{shown} credits}} per session.":
+    "Le jeu estime environ {n, plural, one {{shown} crédit} other {{shown} crédits}} par session.",
+  "This game’s AI isn’t available right now.": "L’IA de ce jeu n’est pas disponible pour le moment.",
+  "This game’s voice AI isn’t available in the app yet.":
+    "L’IA vocale de ce jeu n’est pas encore disponible dans l’app.",
+  "Verify your Genex account’s email to pay with credits, then try again.":
+    "Vérifie l’e-mail de ton compte Genex pour payer avec des crédits, puis réessaie.",
+  "You don’t have enough Genex credits for this budget.": "Tu n’as pas assez de crédits Genex pour ce budget.",
+  "{n, plural, one {{shown} credit} other {{shown} credits}}":
+    "{n, plural, one {{shown} crédit} other {{shown} crédits}}",
+  "an AI judge": "un juge IA",
+  "Full window": "Fenêtre entière",
+  "Back to the full Genex window, with the game beside the chat":
+    "Reviens à la fenêtre entière de Genex, avec le jeu à côté du chat",
 } satisfies LocaleCatalog;

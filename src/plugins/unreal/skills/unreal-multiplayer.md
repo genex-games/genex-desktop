@@ -98,6 +98,19 @@ Never write a local room's address into the game.
 
 Say what you saw. Never report the game as online before a published draft of it passed.
 
+## In-game AI comes with this plugin
+
+`UGenexModelsSubsystem` (Blueprint category Genex|Models) is the plugin's way to call a model from
+the running game. Read `genex__skill {"name":"genex-llm-in-games"}`, section An Unreal game, before
+writing a call: a play in the editor is answered by Genex's practice helper while the game is made,
+and the published game answers under a budget each player approves on its Genex page.
+`GenerateStream` hands the answer over while it is being written (`OnDelta` per piece of text): show
+a character's words as they arrive, never a silent wait for the whole answer. `Speak` says one line
+in one of Genex's voices (`grantId`, `text`, `voice`, optional `tier` and `style`): play the
+`USoundWave` that `OnSpeechStarted` hands over on an audio component at the speaker, and declare
+speech in the game's AI budget, or every line is refused. `Transcribe` turns a WAV the game
+recorded from the microphone into the player's words.
+
 ## 5. Publish
 
 Players install an Unreal game as an app, so the person publishes it from the stage strip's

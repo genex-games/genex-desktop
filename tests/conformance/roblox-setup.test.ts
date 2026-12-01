@@ -164,6 +164,22 @@ describe("where Roblox keeps its plugins and settings", () => {
     });
   });
 
+  it("is Roblox's folder in Vinegar's Studio on Linux, as the locator names it", () => {
+    const roblox = "/home/maker/.local/share/vinegar/appdata/Roblox";
+    assert.deepEqual(setupPaths("linux", {}, "/home/maker", roblox), {
+      guarded: [roblox],
+      roblox,
+      plugins: `${roblox}/Plugins`,
+      settings: `${roblox}/AssistantSettings`,
+    });
+    for (const hostile of ["appdata/Roblox", "/home/maker/../x/Roblox", "C:\\Users\\maker\\Roblox"])
+      assert.throws(
+        () => setupPaths("linux", {}, "/home/maker", hostile),
+        (error: unknown) => error instanceof RobloxSetupError && error.code === SetupRefusal.OtherSystem,
+        hostile,
+      );
+  });
+
   const hostile: Array<[string, NodeJS.Platform, NodeJS.ProcessEnv, string]> = [
     ["a home that climbs with ..", "darwin", {}, "/Users/maker/../other"],
     ["a Windows home on a Mac", "darwin", {}, "C:\\Users\\maker"],
@@ -172,7 +188,7 @@ describe("where Roblox keeps its plugins and settings", () => {
     ["a LOCALAPPDATA that climbs with ..", "win32", { LOCALAPPDATA: "C:\\Users\\maker\\..\\x" }, "C:\\Users\\maker"],
     ["a Mac LOCALAPPDATA on Windows", "win32", { LOCALAPPDATA: "/Users/maker/Local" }, "C:\\Users\\maker"],
     ["a network share for LOCALAPPDATA", "win32", { LOCALAPPDATA: "\\\\server\\share\\Local" }, "C:\\Users\\maker"],
-    ["a system Studio doesn't run on", "linux", {}, "/home/maker"],
+    ["Linux with no Studio under Vinegar", "linux", {}, "/home/maker"],
   ];
   for (const [name, platform, env, home] of hostile)
     it(`refuses ${name}`, () => {

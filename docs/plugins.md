@@ -476,6 +476,10 @@ spelled: any case, whitespace or zero-width characters, the module or class alon
 or qualified in `tool_name` with no toolset. Only Genex's own queue calls it. Epic answers pictures
 (`CaptureEditorImage`, `CaptureViewport`, `CaptureAssetImage`) as base64 inside the JSON text,
 which Studio would truncate, so the bridge hands up to four per answer to the agent as MCP images.
+The helper also puts a **Genex** button on the level editor's toolbar at each editor start
+(`genex_chat/button.py`, Unreal's own comment icon: a picture of ours needs a compiled Slate
+style). A press asks the computer to open `genex://editor/<the project's folder>`, and Genex comes
+forward, or starts, on that game's chat ([play](play.md), Links).
 The Genex editor helper's build and play tools (below) answer a refusal or a failure as `{error}`
 inside a call Epic counts as done, so the bridge marks such an answer `isError` (the toolset named
 short or qualified, in any case): the agent and the chat read it as a failed call, in the helper's
@@ -1362,8 +1366,23 @@ plugin into Studio's Plugins folder. `studio-locate.ts` finds Studio on a Mac at
 `/Applications/RobloxStudio.app` (a link only while it stays inside /Applications; its version
 from Info.plist through `plutil`) with `Contents/MacOS/StudioMCP`, and on Windows as the newest
 `%LOCALAPPDATA%\Roblox\Versions\version-*\RobloxStudioBeta.exe` beside `mcp.bat`; it refuses
-links out of those folders and a home or LOCALAPPDATA of the other system. Whether Studio runs is
-`pgrep -x RobloxStudio`, or `tasklist` by its full path. The toolbar item `studio` ("Roblox"
+links out of those folders and a home or LOCALAPPDATA of the other system. On Linux Studio runs
+under Wine through Vinegar (`studio-vinegar.ts`): the newest
+`versions/version-*/RobloxStudioBeta.exe` in Vinegar's data folder, the Flatpak's
+(`~/.var/app/org.vinegarhq.Vinegar/data/vinegar`) or the system's (`$XDG_DATA_HOME/vinegar`,
+`~/.local/share/vinegar`), whichever holds the newer Studio, with `StudioMCP.exe` beside it,
+Vinegar's Wine (`kombucha/bin/wine`), Studio's prefix (`prefixes/studio`) and Roblox's folder in
+Studio's Local AppData (`<data>/appdata/Roblox` for a prefix Vinegar 1.9.2 or later made, else the
+prefix's one user's `AppData/Local/Roblox`), where the Plugins folder, `AssistantSettings` and the
+logs are. Studio opens through Vinegar (`vinegar run …`, or `flatpak run org.vinegarhq.Vinegar run
+…` with `--filesystem` for the place's folder, which the Flatpak doesn't see by itself; a Vinegar
+already running keeps the folders it started with) and a place file is named as Wine sees it
+(`Z:\home\…`). Get Roblox Studio installs nothing on Linux: it says to install Vinegar and open
+Studio from it once. Whether Studio runs is `pgrep -x RobloxStudio`, `tasklist` by its full path,
+or on Linux `pgrep -x RobloxStudioBet` (Wine names the process after the program, cut to 15
+characters). A quit on Linux is Wine's own `taskkill` without `/F` in Studio's prefix. Not on
+Linux yet: Add Luau checks, the cover pictures of a publish, and closing only the published
+game's Studio after a publish. The toolbar item `studio` ("Roblox"
 after the host's `roblox` mark in the chat header, aria-label "Roblox Studio", scoped to `roblox-project` games like every engine's button) opens the panel; its `toolbar-status` is a
 dot: Not installed and Not open `info`, Set up and Starting `warn`, Ready `ok`. Set up holds until
 Genex's setup record (`setup/record.json` in plugin storage) exists; Ready means Studio's own MCP
@@ -1463,7 +1482,11 @@ Its connection `studio` (connector `roblox-studio`; the plugin page names it "Ro
 system's user record (the host points HOME at the connection's own folder, and StudioMCP keeps its
 connection token in the real one, which Genex never reads); on Windows `%LOCALAPPDATA%\Roblox\mcp.bat`
 through `commandLaunch`'s cmd.exe line, from its real path inside that folder, refusing anything
-cmd.exe would rewrite. The host points the Windows profile folders at the connection's own folder
+cmd.exe would rewrite; on Linux `StudioMCP.exe` with Vinegar's Wine in Studio's prefix
+(`env WINEPREFIX=… WINEDEBUG=-all … wine StudioMCP.exe`), for the Flatpak inside its running
+sandbox (`flatpak enter org.vinegarhq.Vinegar …`, found through `XDG_RUNTIME_DIR`, which the
+bridge fills in as `/run/user/<uid>` when the host left it out), because a second sandbox would
+start a second Wine server on the same prefix. The host points the Windows profile folders at the connection's own folder
 too, so the bridge rebuilds them under the person's home from the same user record, at Windows'
 default `AppData` layout (`personEnv`). Neither runs in Genex's process sandbox: Studio's own connection and the
 person's sign-in must work. Studio joins a fresh StudioMCP a moment after it starts, so a call asks
@@ -1983,7 +2006,7 @@ answer only during an active invocation: work that outlives the call (an upload,
 must finish detached and be polled through another tool or action, because a detached task's
 `host(...)` call has no invocation to answer it.
 
-A backend starts with `PATH`, `HOME`, `TMPDIR` and nothing else of Studio's (`pluginBackendEnv`).
+A backend starts with `PATH`, `HOME`, `TMPDIR`, on Linux the desktop session (`DISPLAY`, `WAYLAND_DISPLAY`, `XAUTHORITY`, `XDG_RUNTIME_DIR`, `XDG_SESSION_TYPE`, `XDG_CURRENT_DESKTOP`, `XDG_DATA_DIRS`, `XDG_DATA_HOME`, `DBUS_SESSION_BUS_ADDRESS`: an editor it starts needs a display) and nothing else of Studio's (`pluginBackendEnv`).
 Its `PATH` is the user's login-shell PATH Studio resolves for builds (`toolchain()`), else Studio's
 own: an app started from the Finder has only `/usr/bin:/bin:/usr/sbin:/sbin`, where a backend
 finds none of the user's tools (Genex's publish found no Homebrew `git-lfs` there).
@@ -2842,9 +2865,56 @@ downloaded. A Mac places that Win64 core too, before its own (the two share `inc
 byte for byte the same release's), so a game made on a Mac can be built for Windows by Build on Genex,
 whose machine compiles the plugin as the project holds it; the answer's `windows` says whether it was
 placed. A core that isn't the pinned one, or a link in its way, is a note in `core.why` (or
-`windows.why`), never a refusal; a link anywhere on the plugin's way refuses the call before anything is written. The `unreal-multiplayer` skill takes the builder from there: the room module
+`windows.why`), never a refusal; a link anywhere on the plugin's way refuses the call before anything is written.
+The plugin is source that compiles with the game, so its descriptor names no `EngineVersion`. A copy an
+older Genex put in a game named 5.8.0, and any other Unreal then asks "Attempt to load it anyway?" before
+loading it (with nobody to ask, it skips it). Nothing refreshes a game's copy but another
+`unreal__multiplayer`, so every Open by Genex of a set-up project, a person's or the Loop's, first takes
+that one field out of the game's copy (`unpinMultiplayerEngine`): the line is cut and every other byte
+kept, with no game snapshot. A prebuilt plugin (`Installed`), a descriptor that doesn't read and one
+reached through a link stay as they are, and the project opens either way. The `unreal-multiplayer` skill takes the builder from there: the room module
 and `genex.json`'s `authority` block, the `Genex Authority Subsystem` client, `genex__room` with bots
 (Play joins it through `.studio/authority.json`) and publish, which stages the room as for any game.
+A game whose own work names the plugin's `GenexModelsSubsystem` (`unrealGameCallsPlayTimeModels`: a
+`.h` or `.cpp` under the project's `Source/`, or the bytes of a `.uasset` or `.umap` under its
+`Content/`, the project being `unreal/` or the game folder itself, no link followed) has its plays in the editor answered as a web game's page is in Live. Genex
+looks when the game's card is shown and, while it found no call, again every five seconds
+(reading only files that changed), so a first call an agent has just written is answered at its
+next play. While Live's
+view of the game is its Unreal card, Genex names Live's practice helper in the game's
+`.studio/llm-practice.json` (`{"key":"<port>.<token>"}`, `main/core/practice-handoff.ts`), written and
+removed as `authority.json` is and only in a folder that holds `studio.json`. The plugin's editor
+module (`GenexLocalPractice`) reads the file each time Play in the editor begins, takes only a key in
+a small plain file whose port answers, and hands it to the play, whose model calls then go to the
+helper on this computer, so Live's bar speaks for that play: practice answers, the person's own Claude
+Code or Codex plan (**Use my plan**, at no credits), or real AI for the cap the person approved. A choice in the bar rewrites the file and reaches the next Play, not one already
+running, which the bar's own line says. Genex removes the file when Live leaves the game, on Live's
+Stop, when no helper runs and when the app quits; a file left behind names a port that no longer
+answers and is ignored, and with no file a play asks Genex as a published game does. The plugin's
+`GenerateStream` reads an answer as it is written (an `OnDelta` per piece, in a published game and,
+with real AI, in a play in the editor) and its `Speak` says a line in one of Genex's voices, handing
+the game a sound that plays while it is still being made. Live has one
+helper, so a web game's page that ran in Live with a helper's key stops when an Unreal game takes
+the helper, and its Play loads it again. The packaged app the game's Play starts from
+its folder (`main/play/local-plays.ts`) is handed the same helper on a Mac and on Linux
+(`main/play/local-play-ai.ts`): while Live holds a helper for the game, the launcher of game
+folders' own apps sets the key in the app's environment (`GENEX_LLM_PRACTICE`) and opens the
+helper's port in its sandbox, and nothing else of Genex's (no API address, no sign-in), so the app
+reaches its helper and no more; a key that is not `<port>.<32 hex>` opens and tells nothing. The
+plugin takes a key from the environment in any build (since genex-demo's 2026-11-25 kit), so the
+game must be packaged with that plugin. A game a player installed goes through another launcher
+that has no such step and is never handed one. On Windows a game's AppContainer reaches no port on
+this computer: no key is handed, the log says so, and the game's AI is checked in the editor's
+play. Someone who starts a published game themselves with that variable set gets their own
+helper's answers in place of Genex's; no credits are spent or taken that way.
+A published game's call that Genex refuses or fails settles with the reason's code in `error` (and,
+when Genex says so beside it, which rule broke in `reason` and where in `at`), and the plugin's `GenerationErrorMessage` reads
+the code as the sentence a web game shows (the browser SDK's whole table, since genex-demo's
+2026-11-25 kit; two sentences before). The plugin also writes one line per failed call with the
+call, the code, the HTTP status and those two: to Unreal's log, and in a Shipping build, which
+keeps none, to `Genex.log` in the game's log folder. The owner's agent reads which admitted calls
+failed, by code, with `genex__cli {"command":"llm calls"}` or `{"command":"llm usage"}`
+([connections](connections-and-context.md)).
 Any Unreal game also gets `unreal__package-game {stop?, system?}` and `unreal__package-status {system?}`
 (`game-package.ts`): the app players install, for this computer's own system, on Windows a Linux
 one with `system: "linux"`, or the game's web version with `system: "web"` (`PackageSystem`, `HOST_SYSTEMS`; Unreal makes a Mac app only on a Mac and a
@@ -3872,7 +3942,10 @@ Genex:
   shows offline after two; signed out reads nothing; a game whose publish runs is skipped. Each
   change is one host-written `genex_review` record in the game's chat, then told keys go back to
   `review.json`, so a restart never repeats one and a decision made while Studio was closed is told
-  once. Genex does not check public games again: the sweep only asks what it already decided. A
+  once. A first read of a game tells only what needs the person, and what Genex did with the apps
+  this Studio's own publish just sent (`sent`): a check that answers before the first read is still
+  told as live, an app that was live before Studio read the game is not. Genex does not check public
+  games again: the sweep only asks what it already decided. A
   fixture profile reads nothing (`genexReviewReads: false`) and answers the kept record.
   The Publish dialog of a game with apps shows Prepare · Upload · Check · Go live with the check's
   clock from `sentAt` (slow line at 15 min), the chips In review, Not approved and Taken down, and the
@@ -4095,6 +4168,12 @@ working dot; none for a game Genex doesn't know) comes from
   ProcessSandbox in a fresh `<userData>/genex-cli/<id>` folder (also its `HOME`), never a game
   folder, so the CLI's skill sync and contract healing touch only that folder, which is removed
   afterwards. `main/core/genex-cli-policy.ts` allows doctor, budget, `llm models|status|cancel`,
+  `llm usage` (the owner's read of the published game's model calls and each failed call's code,
+  with `days` 1 to 90), `llm calls` (the same game's recent calls one by one, with `failed` and
+  `limit` 1 to 100; a pinned CLI older than 1.46.4 is refused in words),
+  `llm budget status` (and `llm budget set|clear` behind the card: they change what a native game's
+  page offers its players; the game's declaration is copied into the run folder,
+  `genex-game-declaration.ts`; a pinned CLI older than 1.46.2 is refused in words),
   `shop list`, `shop add` (a draft spends and sells nothing, so no card asks; it requires `image`,
   since no item is listed without its picture), `shop set|remove` on a
   local draft (`freeOnLocalDraft`) and `items list|search` free, and `llm bench`, `shop set|remove`
@@ -4200,7 +4279,7 @@ working dot; none for a game Genex doesn't know) comes from
   (a call starts at `maxCredits` 4, a budget's `perCallMaxCredits` is 16 so a call cut off as `provider_token_limit` can double its `maxCredits` up to 16, and `perCallEstimateCredits` stays 1, marked in the
   code) until a bench replaces them, a bench card left unapproved is asked once; Studio's previews
   answer with practice answers (`source: 'practice'`), which the game wires as real answers, and the
-  person can switch Live to real models ([Builds and Live](product/builds-live.md#the-two-views)), so
+  person can switch Live to real models, or to an AI plan of their own at no credits ([Builds and Live](product/builds-live.md#the-two-views)), so
   the final message says so and gives the draft's link; the game labels its written lines whenever
   they play instead; and a game that listens or speaks is built on Genex voice (the card's
   `references/voice.md`: `getVoiceCatalog`, `voice` on
@@ -4208,7 +4287,7 @@ working dot; none for a game Genex doesn't know) comes from
   browser's speech recognition, which hears nothing in Studio's preview. Such a game is whole
   where the catalog answers `enabled: false`: it takes typed input and shows its lines as text.
   It always declares `microphone` in its `package.json`, the line Live reads to ask the person
-  for it. The embed SDK Studio serves to games is 0.38.0, the first with those calls, and the
+  for it. The embed SDK Studio serves to games is 0.39.0 (0.38.0 was the first with those calls), and the
   pinned CLI (1.45.2) answers voice in the preview's practice helper: made-up words for a
   recording and a placeholder spoken voice, or real ones once the person presses Use real AI. That advice, reworded as optional, is the bundled
   `genex-recommendations` plugin (skills only: multiplayer patterns, cover craft, asset sources, shop
@@ -4448,8 +4527,28 @@ runs, naming Godot's Template Manager. Only a 206 answer naming the range asked 
 that sends the whole archive is refused, its body cancelled); each request has a deadline by its
 size and the call's stop, and is tried up to three times. `web-export` fits the fetch, the copy and
 Godot's export in its one call, and starts no export with less than a minute left. Windows's Do it for me fetches the Web template with Godot, and its Stop stops that fetch too.
-`export-templates {platforms}` (web, windows, mac, linux: Godot's 64-bit x86 `linux_release.x86_64`) does the same for an app export the agent runs
-with Godot's command line, puts them where the sandbox user's Godot reads them on Windows, and for
+`app-export {platform}` (mac, windows or linux, one a call; `app-export.ts`) exports the game as an
+app the same way, as a Godot job of Genex's rather than a command in the session's shell: a session
+Studio starts itself (Fix with agent, Build again, the cover step, a Loop's workers) runs in a
+sandbox that reaches neither Godot's settings folder nor macOS's own temporary folder, where
+Godot's export writes whatever `TMPDIR` says, so an export from that shell fails. The job has the
+web export's reach and, for a Mac app, one folder more: a private home with the person's templates
+linked in, writes to the project, the one settings file in the user's temporary folder, and `_lipo`
+there, where Godot's signing splits a universal program. It fetches the platform's
+templates when missing, sets ETC2/ASTC for a Mac app, adds Genex's own preset once (`Genex Mac`,
+`Genex Windows`, `Genex Linux`; its options are then the game's and are kept), and writes
+`Builds/Mac/<Game>.app`, `Builds/Windows/<Game>.exe` or `Builds/Linux/<Game>.x86_64` in the
+project, named from `config/name`, with `Builds/.gdignore` so Godot imports none of it. A Mac app is
+universal and signed ad hoc by Godot itself (`codesign/codesign=1`) with the entitlements file
+`Builds/genex-mac-entitlements.plist` (Godot's own for such an app, none; written when missing and
+named by the preset, because Godot otherwise writes that file in the temporary folder under the
+game's name, which the sandbox's plain-name rule cannot allow for a name with a space). It is
+exported on a Mac only: on Windows Godot makes a zip of one, which Publish does not send. An export
+is a failure naming Godot's errors when it wrote no program newer than its start, when Godot said
+the export failed, or when a Mac app came out unsigned; an app written and then given up on is
+removed, so Publish never sends it. Nothing is written through a link.
+`export-templates {platforms}` (web, windows, mac, linux: Godot's 64-bit x86 `linux_release.x86_64`) fetches templates for an export the agent runs
+with Godot's command line and a preset of its own, puts them where the sandbox user's Godot reads them on Windows, and for
 mac sets `textures/vram_compression/import_etc2_astc` (new games from either template have it).
 The tools that run Godot declare `timeoutMs` of nine minutes. `keep-web-build` at `turn.end` and `restore.after` makes it again
 whenever the project changed since the last build (its `.pck` older than the project's newest file,

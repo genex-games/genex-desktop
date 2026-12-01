@@ -43,6 +43,26 @@ export const StartStep = {
 } as const;
 export type StartStep = (typeof StartStep)[keyof typeof StartStep];
 
+/**
+ * Where an open studio's agents' start was when it failed (`agents_start_failed`'s `stage`), read
+ * from the core's boot marks (`main/boot-gate.ts`, `agentsStartTracker`).
+ */
+export const AgentsStartStage = {
+  /** Snapshots, repairs of interrupted work and the update journal, before the sandbox. */
+  Prepare: "prepare",
+  /** The sandbox's start: on Windows the sandbox user's grants and its network check. */
+  Sandbox: "sandbox",
+  /** The harness's code: its layout moved, or the self about to boot read. */
+  HarnessCode: "harness_code",
+  /** Starting the harness's process. */
+  HarnessSpawn: "harness_spawn",
+  /** The harness's process is running, and Genex waits for it to report ready. */
+  HarnessReady: "harness_ready",
+  /** The harness came up; the self-updates the last session left are being closed. */
+  Settle: "settle",
+} as const;
+export type AgentsStartStage = (typeof AgentsStartStage)[keyof typeof AgentsStartStage];
+
 /** Why the sandbox cannot start. */
 export const SandboxProblemCode = {
   /** Linux: bubblewrap, socat or ripgrep is not installed. */
@@ -89,6 +109,16 @@ export const SandboxLaunchCode = {
 } as const;
 export type SandboxLaunchCode = (typeof SandboxLaunchCode)[keyof typeof SandboxLaunchCode];
 
+/** Why Set up of the protected workspace failed, where Genex knows (`SandboxSetupError`). */
+export const SandboxSetupFailure = {
+  /**
+   * Windows: Windows refused to create the local account sandboxed commands run as (srt-win's
+   * `NetUserAdd` failed): a security program, a device-management policy or a password policy.
+   */
+  UserNotCreated: "sandbox-user-not-created",
+} as const;
+export type SandboxSetupFailure = (typeof SandboxSetupFailure)[keyof typeof SandboxSetupFailure];
+
 /** What a folder the Windows sandbox left out is to Genex (`UiEvent.SandboxFolderLeftOut`). */
 export const SandboxFolderKind = {
   /** A game's folder, or a folder inside the games folder. */
@@ -119,9 +149,10 @@ export type BootFailure = (typeof BootFailure)[keyof typeof BootFailure];
 
 /**
  * A held start's code: the boot's own, or the sandbox's when the sandbox is what stopped it (a setup
- * problem, or a start its commands could not make, such as Windows' reserved proxy ports).
+ * problem, a Set up that failed, or a start its commands could not make, such as Windows' reserved
+ * proxy ports).
  */
-export type BootFailureCode = BootFailure | SandboxProblemCode | SandboxLaunchCode;
+export type BootFailureCode = BootFailure | SandboxProblemCode | SandboxLaunchCode | SandboxSetupFailure;
 
 /** A step a launch's start passed through before the studio opened (`StartFacts.passed`). */
 export const StartPassage = {

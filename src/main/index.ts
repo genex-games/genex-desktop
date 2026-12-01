@@ -30,6 +30,7 @@ import {
   net,
   protocol,
   powerSaveBlocker,
+  screen,
   ShareMenu,
   shell,
   utilityProcess,
@@ -82,7 +83,7 @@ import {
   SESSION_MARKER_WAIT_MS,
   type SessionBegun,
 } from "./session-marker.ts";
-import { createBootGate, type SetupLeave, startStepAfter } from "./boot-gate.ts";
+import { agentsStartTracker, createBootGate, type SetupLeave, startStepAfter } from "./boot-gate.ts";
 import {
   activateChatFixture,
   DevProviders,
@@ -142,6 +143,7 @@ import { registerPluginsIpc } from "./ipc/plugins.ts";
 import { type PreviewBoundsRecord, registerPreviewIpc } from "./ipc/preview.ts";
 import { registerProjectsIpc } from "./ipc/projects.ts";
 import { type PlayIpcDeps, registerPlayIpc } from "./ipc/play.ts";
+import { registerAiBudgetIpc } from "./ipc/play-ai-budget.ts";
 import { registerStoreIpc, type StoreIpcDeps } from "./ipc/store.ts";
 import { registerGenexAccountIpc } from "./ipc/genex-account.ts";
 import {
@@ -167,6 +169,7 @@ import {
   refusingRequest,
 } from "./play/people.ts";
 import { type CreatorStats, creatorStats } from "./play/creator-stats.ts";
+import { type GameAnalytics, gameAnalytics } from "./play/game-analytics/read.ts";
 import { type GenexCredits, genexCredits } from "./play/credits.ts";
 import {
   type AssetLibrary,
@@ -193,16 +196,20 @@ import {
   TicketDelivery,
 } from "./play/gallery.ts";
 import { authorityHostsOf, fastHostsOf, relayHostsOf, startGenexGateway } from "./play/genex-gateway.ts";
+import { type BesideWindowHost, besideBounds, besideWindow } from "./beside-window.ts";
+import { gameHoldingFolder, unrealProjectFolder } from "./play/editor-game.ts";
 import { GAME_LINK_SCHEME, gameLinkIn, gameLinks } from "./play/game-links.ts";
 import { thisComputer } from "./play/native-host.ts";
 import { type InstallOutcome, type NativeInstaller, nativeInstalls } from "./play/native-installs.ts";
 import { checkNativeUpdates } from "./play/native-updates.ts";
 import { runTool } from "./play/native-unpack.ts";
 import { type GameGenex, type NativeSessions, type NativeSessionsDeps, nativeSessions } from "./play/native-launch.ts";
+import { type LocalPlayAiDeps, localPlayAi } from "./play/local-play-ai.ts";
 import { LocalPlays } from "./play/local-plays.ts";
 import { findNativeBuilds } from "./core/native-builds.ts";
 import { isStaleBuild, lastChange } from "./core/publish-platforms.ts";
-import { nativePlays } from "./play/native-plays.ts";
+import { computerIdOf, nativePlays } from "./play/native-plays.ts";
+import { type InstallReports, installReports } from "./play/install-reports.ts";
 import { hasGameWindow, showGameWindow } from "./play/native-windows.ts";
 import { linuxGameWindows } from "./play/native-windows-linux.ts";
 import { spawnNativeGame } from "../substrate/plugins/native-process.ts";
@@ -224,12 +231,14 @@ import { playMicStore } from "./play/mic-store.ts";
 import { microphoneAccess, playViewsOf, wirePlayViewer } from "./play/viewer-view.ts";
 import { purchaseConfirmOrigin } from "./play/purchase-window.ts";
 import { type PlayComments, playComments } from "./play/comments.ts";
+import { type PlayAiBudget, playAiBudget } from "./play/ai-budget.ts";
 import { type PlayCoin, playCoin } from "./play/coin.ts";
 import { playStore } from "./play/store.ts";
 import { followStudioWindow, type StoreSheetControl, storeSheet } from "./play/store-sheet.ts";
 import { devStand, websitePageOpener } from "./play/origins.ts";
 import { devGamesTrust } from "./play/dev-games-trust.ts";
-import { PLAY_ORIGIN, type PlayPoint } from "../shared/play.ts";
+import { PLAY_ORIGIN, type PlayGameDetail, type PlayPoint } from "../shared/play.ts";
+import { InstallMoment } from "../shared/game-analytics.ts";
 import { playCoinPageUrl } from "../shared/play-purchase.ts";
 import { registerRunsIpc } from "./ipc/runs.ts";
 import { registerSettingsIpc } from "./ipc/settings.ts";
@@ -575,6 +584,8 @@ configureCodingClis(
   isolatedCodingDiscovery
     ? { loginPath: "", home: testUserData ?? userDataRoot, env: { PATH: "" }, standardDirs: [] }
     : {},
+  // A saved-paths file that cannot be read falls back to automatic discovery: the log says why.
+  (problem) => studioLog.write("main", problem),
 );
 const fixtureNativePolicy = fixtureProviders || isSmoke;
 // A test or fixture launch reads the English its checks were written in, whatever the Mac speaks,
@@ -652,20 +663,32 @@ const runSharing = createRunSharing({
 /** Built with the core (it needs the plugins root and the app version); the Plugins dialog is its only caller. */
 let marketplace: PluginMarketplace | null = null;
 let window: BrowserWindow | null = null;
+/** Whether the studio window is the small chat beside an editor, and the shape it goes back to. */
+const studioBeside = besideWindow(MAIN_WINDOW);
 let preview: GamePreview | null = null;
 /** The Live game's full screen in the current window. */
 let gameScreen: GameFullScreen | null = null;
 /** Play's catalog, made with the core: the dashboard's reads and the viewer's likes and tickets. */
 let playCatalog: PlayGallery | null = null;
-let playAccount: { people: PlayPeople; creators: CreatorStats; credits: GenexCredits; library: AssetLibrary } | null =
-  null;
+let playAccount: {
+  people: PlayPeople;
+  creators: CreatorStats;
+  gameAnalytics: GameAnalytics;
+  credits: GenexCredits;
+  library: AssetLibrary;
+} | null = null;
 let gameLibrary: LibrarySharing | null = null;
 let playManage: PlayManage | null = null;
+let playBudget: PlayAiBudget | null = null;
 /** The store on the Genex account and its purchase sheet in the studio window, made on first use (`storeFor`). */
 let playStoreDeps: PlayStoreParts | null = null;
 /** Play's native installs and the games being played, made on first use (`playInstallsFor`, `playSessionsFor`). */
 let nativeInstaller: NativeInstaller | null = null;
 let nativeLauncher: NativeSessions | null = null;
+/** An app build's install moments for genex.games, made on first use (`installReportsFor`). */
+let installReporter: InstallReports | null = null;
+/** This computer's random id for the play and install reports, read or made once (`computerIdFor`). */
+let computerIds: (() => Promise<string>) | null = null;
 /** Play for the games being made: each one's own folder's app, made with the first core that plays one. */
 let localPlays: LocalPlays | null = null;
 /** The app's Genex account, made with the core: Play, Settings and Publish read it. */
@@ -684,6 +707,8 @@ const bootGate = createBootGate(
       }
     : {},
 );
+/** How far the agents' start has got, so one that fails says where (`agents_start_failed`). */
+const agentsStart = agentsStartTracker();
 /** The Windows and Linux window controls, in the theme's colours the renderer last sent. */
 const windowControls = windowControlsPainter(process.platform);
 // `keepAwake.held` doubles as the run-active signal for close/quit below.
@@ -1087,6 +1112,7 @@ async function createCore(userData: string): Promise<StudioCore> {
       studioLog.write("main", `start: ${step} at ${Math.round(performance.now())} ms`);
       const next = startStepAfter(step);
       if (next) bootGate.progress(next);
+      agentsStart.mark(step);
     },
     onUiEvent: pushUiEvent,
     onAutoResumePending: (pending) => (pending ? resumeAwake.hold() : resumeAwake.release()),
@@ -1349,7 +1375,8 @@ function genexAccountPort(studio: StudioCore): GenexAccountPort {
 
 /**
  * Play's native installs on this computer, or null where Genex launches no native game: genex.games'
- * build CDN over the network, or a fixture launch's own made-up build host.
+ * build CDN over the network, a development profile's stand's own build host, or a fixture launch's
+ * made-up one.
  */
 function playInstallsFor(studio: StudioCore): NativeInstaller | null {
   const host = thisComputer();
@@ -1357,7 +1384,7 @@ function playInstallsFor(studio: StudioCore): NativeInstaller | null {
   nativeInstaller ??= nativeInstalls({
     root: studio.layout.installedGames,
     host,
-    hosts: buildHostsFor(fixtureNativePolicy),
+    hosts: stand.buildHosts ?? buildHostsFor(fixtureNativePolicy),
     game: (slug) => playCatalogFor(studio).game(slug),
     // A fixture launch never reaches the network: its archives are the fixture's own files.
     fetch: fixtureNativePolicy ? fixtureNativeFetch : globalThis.fetch,
@@ -1372,8 +1399,45 @@ function playInstallsFor(studio: StudioCore): NativeInstaller | null {
     inUse: (slug) => nativeLauncher?.playing(slug) ?? false,
     // The notifications feed reads the log: how an install ended is written there (Studio's thread).
     outcome: (outcome) => void recordInstall(studio, outcome),
+    moment: (news) => void installReportsFor(studio)?.tell(news),
   });
   return nativeInstaller;
+}
+
+/** This computer's random id for the play and install reports: one, shared, kept beside the installed games. */
+function computerIdFor(studio: StudioCore): () => Promise<string> {
+  computerIds ??= computerIdOf(studio.layout.installedGames);
+  return computerIds;
+}
+
+/**
+ * An app build's install moments for genex.games (`main/play/install-reports.ts`), or null where this
+ * computer has no name; a fixture or smoke launch's sends nothing.
+ */
+function installReportsFor(studio: StudioCore): InstallReports | null {
+  const host = thisComputer();
+  if (!host) return null;
+  const account = genexAccountFor(studio);
+  installReporter ??= installReports({
+    request: fixtureNativePolicy ? fixturePlayRequest : networkRequest(globalThis.fetch, playOrigin.api),
+    token: account.token,
+    refused: account.refused,
+    playerId: computerIdFor(studio),
+    host,
+    now: Date.now,
+    log: (line) => studioLog.write("main", line),
+    silent: fixtureNativePolicy,
+  });
+  return installReporter;
+}
+
+/** A game's page on screen was read: whether it shows Install here, or why it cannot, for genex.games. */
+async function reportPageRead(studio: StudioCore, game: PlayGameDetail): Promise<void> {
+  const builds = game.native?.builds ?? [];
+  const reports = installReportsFor(studio);
+  if (!reports || builds.length === 0) return;
+  const here = (await playInstallsFor(studio)?.state()) ?? null;
+  await reports.pageRead(game.slug, builds, here);
 }
 
 /** An install's end in the log, for the notifications feed: ready to play, or why it failed. */
@@ -1448,7 +1512,7 @@ function playSessionsFor(studio: StudioCore): NativeSessions | null {
     log: (line) => studioLog.write("main", line),
     // A fixture launch has no Genex to reach: its games stay offline, and their plays uncounted.
     ...(offline ? {} : { genex: (slug: string) => openGameGenex(studio, slug) }),
-    ...(fixtureNativePolicy ? {} : { presence: playsFor(studio) }),
+    ...(fixtureNativePolicy ? {} : { presence: playsFor(studio, installs) }),
   });
   return nativeLauncher;
 }
@@ -1474,6 +1538,11 @@ function localPlaysFor(core: () => StudioCore): StudioCoreOptions["localPlays"] 
           root: path.join(studio.options.paths.userData, LOCAL_PLAYS_FOLDER),
           ...placing,
           ...gameLauncher(),
+          // A game being made is handed Live's practice helper; an installed game's launcher has no such step.
+          practice: async (slug) => {
+            const project = placing.project(slug);
+            return project === null ? null : localPlayAi(localPlayAiDeps(studio), project);
+          },
           killTree: (pid) => killProcessTree(pid),
           probe: psProbe(),
           clock: SYSTEM_CLOCK,
@@ -1488,17 +1557,40 @@ function localPlaysFor(core: () => StudioCore): StudioCoreOptions["localPlays"] 
   return { play: (project, engine) => plays().play(project, engine) };
 }
 
-/** Where a native game's plays go: genex.games, once its window is on screen (`main/play/native-plays.ts`). */
-function playsFor(studio: StudioCore): NonNullable<NativeSessionsDeps["presence"]> {
+/** What handing a game folder's own app its practice helper needs, from the running studio. */
+function localPlayAiDeps(studio: StudioCore): LocalPlayAiDeps {
+  return {
+    platform: process.platform,
+    heldKey: (project) => studio.editorPractice.keyOf(project),
+    log: (line) => studioLog.write("main", line),
+  };
+}
+
+/**
+ * Where a native game's plays go: genex.games, once its window is on screen, as a play
+ * (`main/play/native-plays.ts`) and as the installed build's Opened (`main/play/install-reports.ts`).
+ */
+function playsFor(studio: StudioCore, installs: NativeInstaller): NonNullable<NativeSessionsDeps["presence"]> {
   const account = genexAccountFor(studio);
   const plays = nativePlays({
     root: studio.layout.installedGames,
     request: apiRequest(),
     token: account.token,
     refused: account.refused,
+    playerId: computerIdFor(studio),
     log: (line) => studioLog.write("main", line),
   });
-  return { started: (slug) => void plays.report(slug), ended: () => undefined };
+  const opened = async (slug: string): Promise<void> => {
+    const version = (await installs.record(slug).catch(() => null))?.version ?? null;
+    await installReportsFor(studio)?.tell({ slug, moment: InstallMoment.Opened, version });
+  };
+  return {
+    started: (slug) => {
+      void plays.report(slug);
+      void opened(slug);
+    },
+    ended: () => undefined,
+  };
 }
 
 /**
@@ -1571,13 +1663,15 @@ function playCatalogFor(studio: StudioCore): PlayGallery {
     now: Date.now,
     localImages: fixtureNativePolicy,
     ...(host ? { host } : {}),
+    // A development profile's stand serves its native builds from its own host.
+    ...(stand.buildHosts ? { buildHosts: stand.buildHosts } : {}),
   });
   return playCatalog;
 }
 
 /**
- * Play's people, a creator's numbers and the Credits tab for this core, all on the Genex account:
- * genex.games over the network, or a fixture launch's own people and numbers.
+ * Play's people, a creator's numbers, their games' analytics and the Credits tab for this core, all
+ * on the Genex account: genex.games over the network, or a fixture launch's own people and numbers.
  */
 function playAccountFor(studio: StudioCore): NonNullable<typeof playAccount> {
   const account = genexAccountFor(studio);
@@ -1589,12 +1683,15 @@ function playAccountFor(studio: StudioCore): NonNullable<typeof playAccount> {
     upload: fixtureNativePolicy ? fixtureUpload : networkUpload(globalThis.fetch),
     refused: account.refused,
     web: playOrigin.web,
+    ...(stand.buildHosts ? { buildHosts: stand.buildHosts } : {}),
   };
-  // A 401 to a creator's numbers or the credits ends the sign-in as one to the account's own calls does.
+  // A 401 to a creator's numbers, a game's analytics or the credits ends the sign-in as one to the
+  // account's own calls does.
   const counted = { ...deps, request: refusingRequest(deps.request, deps.refused) };
   playAccount ??= {
     people: playPeople(deps),
     creators: creatorStats(counted),
+    gameAnalytics: gameAnalytics(counted),
     credits: genexCredits(counted),
     // Save sends whole game files, so its upload waits longer than an avatar's.
     library: assetLibrary({
@@ -1738,6 +1835,24 @@ function playCoinFor(studio: StudioCore): PlayCoin {
     localImages: fixtureNativePolicy,
     refused: account.refused,
   });
+}
+
+/**
+ * A native game's AI budget for its page in Play, as the Genex account (`play/ai-budget.ts`), made on
+ * first use: it keeps the quote an approval names. Only the page's read ends the sign-in on a refused
+ * token, as coin's does; an approval or a stop is sent once and never tried again.
+ */
+function playAiBudgetFor(studio: StudioCore): PlayAiBudget {
+  const account = genexAccountFor(studio);
+  playBudget ??= playAiBudget({
+    request: fixtureNativePolicy ? fixturePlayRequest : apiRequest(),
+    token: account.token,
+    now: Date.now,
+    refused: account.refused,
+    // Main finds the game's id in the catalog: the page names a game only by its address.
+    project: async (slug) => (await playCatalogFor(studio).world(slug)).id,
+  });
+  return playBudget;
 }
 
 /** The store's parts: its client, the purchase sheet, and the requests both make. */
@@ -2072,6 +2187,7 @@ function watchWindowLifecycle(win: BrowserWindow): void {
   });
   win.on("closed", () => {
     window = null;
+    studioBeside.forget();
     void codexLogin.dismiss();
     void claudeLogin.cancel();
     void terminals.dispose();
@@ -2353,6 +2469,9 @@ function playIpcDeps(studio: StudioCore): PlayIpcDeps {
     reveal: (file) => shell.showItemInFolder(file),
     gameLinks: gameLinkQueue,
     localGame: (slug) => studio.genexGameOfSlug(slug),
+    gameOfFolder: async (folder) => gameHoldingFolder(await studio.games.list(), folder),
+    projectFolder: unrealProjectFolder,
+    pageRead: (game) => void reportPageRead(studio, game),
   };
 }
 
@@ -2460,6 +2579,7 @@ function registerIpc(studio: StudioCore, engines: EngineBoot): void {
   registerDataFolderIpc(handle, dataFolderIpc(studio));
   registerGenexAccountIpc(handle, { account: genexAccountFor(studio), web: playOrigin.web });
   registerPlayIpc(handle, playIpcDeps(studio));
+  registerAiBudgetIpc(handle, { budget: playAiBudgetFor(studio) });
   registerStoreIpc(handle, { ...storeFor(studio), coin: plateCoinFor(studio), local: studio.localItems });
   const { library } = playAccountFor(studio);
   registerAssetLibraryIpc(handle, { library, sharing: librarySharingFor(studio), pictureFile: pictureFileFor() });
@@ -2497,6 +2617,7 @@ async function main(): Promise<void> {
     gate: bootGate,
     report: (draft) => sendFeedback(draft, bootFeedbackSources()),
     setWindowControls: (controls) => windowControls.paint(window, controls),
+    setWindowBeside: (on) => setStudioWindowBeside(on),
     quit: () => app.quit(),
   });
   registerUpdateIpc(bootHandle, {
@@ -2633,6 +2754,52 @@ function holdOnMissingData(dir: string): void {
     app.relaunch();
     app.exit(0);
   });
+}
+
+/** The studio window as going beside an editor moves it, with the screen it is on. */
+function besideHostOf(win: BrowserWindow): BesideWindowHost {
+  return {
+    getBounds: () => win.getBounds(),
+    setBounds: (bounds) => win.setBounds(bounds),
+    setMinimumSize: (width, height) => win.setMinimumSize(width, height),
+    // Above other apps' windows, the editor's included, as a floating panel is.
+    setAlwaysOnTop: (on) => win.setAlwaysOnTop(on, "floating"),
+    isMaximized: () => win.isMaximized(),
+    unmaximize: () => win.unmaximize(),
+    isFullScreen: () => win.isFullScreen(),
+    workArea: () => screen.getDisplayMatching(win.getBounds()).workArea,
+  };
+}
+
+/** Make the studio window the small chat beside an editor, or full again; answers whether it is small now. */
+function setStudioWindowBeside(on: boolean): boolean {
+  if (!window || window.isDestroyed()) {
+    studioBeside.forget();
+    return false;
+  }
+  const win = window;
+  studioBeside.set(besideHostOf(win), on);
+  if (studioBeside.on()) void keepBesidePlace(win);
+  return studioBeside.on();
+}
+
+/** How long a system may take to settle a window it was just told to move. */
+const BESIDE_SETTLE_MS = 150;
+
+/**
+ * Windows has left the small window short of the place it was asked to take (its first move after
+ * the size limits change): once the move has settled, a window still elsewhere is put there again,
+ * and the log says where it was.
+ */
+async function keepBesidePlace(win: BrowserWindow): Promise<void> {
+  const host = besideHostOf(win);
+  const asked = besideBounds(host.workArea());
+  await sleep(BESIDE_SETTLE_MS);
+  if (win.isDestroyed() || !studioBeside.on()) return;
+  const got = win.getBounds();
+  const placed = got.x === asked.x && got.y === asked.y && got.width === asked.width && got.height === asked.height;
+  studioLog.write("main", `small chat window asked ${JSON.stringify(asked)} got ${JSON.stringify(got)}`);
+  if (!placed) win.setBounds(asked);
 }
 
 /** Is `event` from the studio window's own top frame (not a plugin page or a game)? */
@@ -2832,18 +2999,28 @@ function claimTheMac(): boolean {
   return true;
 }
 
+/** The one link a fixture launch names (`STUDIO_FIXTURE_GAME_LINK`), handed to it as the system would. */
+const fixtureGameLink = fixtureProviders ? process.env.STUDIO_FIXTURE_GAME_LINK : undefined;
+
 /**
  * The real studio answers `genex://` links: the system starts it, or hands it, each one, and one it
- * was started with waits for the page. A developer or test launch leaves the system's handler alone.
+ * was started with waits for the page. A developer or test launch leaves the system's handler alone;
+ * a fixture launch takes only the link its launch names.
  */
 function answerGameLinks(): void {
-  if (isSmoke || dev) return;
-  // An unpackaged Mac build is Electron's own app, which declares no scheme: it would take the
-  // links from an installed Genex, so only Windows and Linux name it with this folder.
-  if (app.isPackaged) app.setAsDefaultProtocolClient(GAME_LINK_SCHEME);
-  else if (process.platform !== "darwin")
-    app.setAsDefaultProtocolClient(GAME_LINK_SCHEME, process.execPath, [path.resolve(process.argv[1] ?? ".")]);
-  gameLinkQueue.arrive(gameLinkIn(process.argv));
+  // A fixture launch may name one link (`STUDIO_FIXTURE_GAME_LINK`), so what a link opens can be
+  // checked through dev control on any system without touching the system's handler.
+  if (isSmoke || (dev && !fixtureGameLink)) return;
+  // A fixture's link arrives once its game is open: the page that would take
+  // it at start is replaced by the fixture's reload, and the link is handed over only once.
+  if (!dev) {
+    // An unpackaged Mac build is Electron's own app, which declares no scheme: it would take the
+    // links from an installed Genex, so only Windows and Linux name it with this folder.
+    if (app.isPackaged) app.setAsDefaultProtocolClient(GAME_LINK_SCHEME);
+    else if (process.platform !== "darwin")
+      app.setAsDefaultProtocolClient(GAME_LINK_SCHEME, process.execPath, [path.resolve(process.argv[1] ?? ".")]);
+    gameLinkQueue.arrive(gameLinkIn(process.argv));
+  }
   gameLinkQueue.listen({
     show: () => void showForLink(),
     announce: () => pushUiEvent({ type: UiEvent.PlayGameLink, payload: {} }),
@@ -3036,6 +3213,7 @@ async function launchStudio(studio: StudioCore): Promise<StartedStudio | null> {
     if (!booted) return null;
     if (fixture) await activateChatFixture(studio, fixture);
     if (fixture?.project) await openFixtureGame(studio, win, fixture.project);
+    gameLinkQueue.arrive(fixtureGameLink);
     announceReady(userData);
     showFixtureAgentsFailure(userData);
     const view = requirePreview();
@@ -3184,11 +3362,13 @@ async function openFixtureGame(studio: StudioCore, win: BrowserWindow, project: 
 async function startHarness(studio: StudioCore): Promise<boolean> {
   try {
     // start() already rewinds a self that cannot boot and retries; this is what is left after that.
+    agentsStart.begin();
     await studio.start();
     return true;
   } catch (err) {
     if (dev || isSmoke) throw err;
     await agentsNotStarted(err, async () => {
+      agentsStart.begin();
       await studio.start();
       announceReady(userDataRoot);
     });
@@ -3246,9 +3426,10 @@ function showAgentsFailure(
   retry: () => Promise<void>,
   failureCode: BootFailureCode = BootFailure.HarnessFailed,
 ): void {
-  studioLog.write("main", `harness would not start: ${failure}`);
+  const stage = agentsStart.stage;
+  studioLog.write("main", `harness would not start (${stage}): ${failure}`);
   bootGate.agentsFailed(failure, retry, failureCode);
-  pushUiEvent({ type: UiEvent.HarnessStartFailed, payload: { failure, failureCode } });
+  pushUiEvent({ type: UiEvent.HarnessStartFailed, payload: { failure, failureCode, stage } });
 }
 
 /** The developer runtime, once the renderer shows its threads. */

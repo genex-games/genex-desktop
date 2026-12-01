@@ -148,6 +148,7 @@ import { PluginServices } from "../substrate/plugins/services.ts";
 import { createEngineLinks, type EngineLinks } from "../substrate/plugins/engine-links.ts";
 import type { PreviewInputAction } from "../substrate/preview-input.ts";
 import { DEFAULT_POOL_MAX, LIVE_HANDLE } from "../substrate/preview-pool.ts";
+import { type UnrealFilesSeen, unrealGameCallsPlayTimeModels } from "../substrate/project-shape.ts";
 import type { PreviewConsoleEntry, PreviewPixelStats, PreviewPort } from "../substrate/preview-port.ts";
 import { SnapshotEngine, SnapshotIndex, HARNESS_WORKSPACE } from "../substrate/snapshots.ts";
 import { gitMissingProblem, SandboxUnavailableError } from "../substrate/sandbox-unavailable.ts";
@@ -166,6 +167,7 @@ import { DesignBoardService } from "./core/design-board.ts";
 import { ChatPermissionService } from "./core/chat-permissions.ts";
 import { ConnectionService } from "./core/connections.ts";
 import { ConversationService } from "./core/conversation.ts";
+import { settleWithin } from "./app-lifecycle.ts";
 import { DelegationService } from "./core/delegation.ts";
 import { GameFileService } from "./core/game-files.ts";
 import { nameFromIdea, nameGame } from "./core/game-naming.ts";
@@ -180,7 +182,9 @@ import {
   standCredentialFile,
 } from "./core/genex-cli.ts";
 import { GenexRoomService } from "./core/genex-room.ts";
+import { EditorPractice } from "./core/practice-handoff.ts";
 import { PreviewAiService } from "./core/preview-ai.ts";
+import { answerOnPlan, planModels, readyPlans } from "./core/preview-ai-plans.ts";
 import { PreviewMicService } from "./core/preview-mic.ts";
 import type { PreviewAiState } from "../shared/preview-ai.ts";
 import { isLocalDraft, type ListingRecord } from "../shared/item-draft.ts";
@@ -279,6 +283,11 @@ export type { PreviewConsoleEntry, PreviewPixelStats, PreviewPort };
 
 export { SUBSCRIPTION_ENGINES, layoutFor, type StudioLayout, type StudioSettings };
 
+/**
+ * How long a message or a Resume made while the agents start waits for them before it is refused:
+ * a Windows sandbox came up three minutes after the window in the field.
+ */
+const AGENTS_START_WAIT_MS = 5 * MINUTE_MS;
 /** A harness silent this long is wedged, and the watchdog restores it. */
 const HARNESS_HEARTBEAT_TIMEOUT_MS = 10 * MINUTE_MS;
 /** This many harness exits inside the window is a crash loop: the studio rewinds instead of restarting. */
@@ -302,6 +311,8 @@ const ENGINE_SCRATCH_PREFIX = "genex-play-";
 const ACTIVITY_WARMUP_DELAY_MS = 5 * SECOND_MS;
 /** The Publish dialog has a game's review read again at most this often. */
 const REVIEW_REFRESH_MS = 30 * SECOND_MS;
+/** How often a shown Unreal game that called no model is looked at again (`practice-handoff.ts`). */
+const EDITOR_MODELS_RECHECK_MS = 5 * SECOND_MS;
 
 /** Whether an appended record ends a chat's work: a turn, or a build that closed. */
 const endsWork = (event: EventEnvelope): boolean =>
@@ -602,6 +613,10 @@ export class StudioCore {
   readonly design: DesignBoardService = new DesignBoardService(this);
   /** Play-time models in the previews: practice helpers, and real models in Live once the person approved a cap. */
   readonly previewAi: PreviewAiService;
+  /** Live's helper named to the Unreal editor, for the game whose Unreal card Live shows. */
+  readonly editorPractice: EditorPractice;
+  /** What the model-call checks of the Unreal game Live shows have read (`#unrealFilesSeen`). */
+  #unrealSeen: { dir: string; files: UnrealFilesSeen } | null = null;
   /** The microphone in Live: for a game that declares it, once the person allowed it. */
   readonly previewMic: PreviewMicService;
   readonly journal: UpdateJournal;
@@ -780,6 +795,7 @@ export class StudioCore {
     });
     this.#previews = new PreviewService(this, this.#x);
     this.previewAi = this.#createPreviewAi();
+    this.editorPractice = this.#createEditorPractice();
     this.previewMic = new PreviewMicService({
       declares: (project) => declaresMicrophone(this.games.dirFor(project)),
       access: () => this.options.microphoneAccess?.() ?? Promise.resolve(false),
@@ -866,6 +882,8 @@ export class StudioCore {
         return core.planReviews;
       },
       assertHarnessRoot: (...args) => core.#assertHarnessRoot(...args),
+      afterTurnEnds: (threadId) => void core.#afterFixWork(threadId),
+      untilAgentsStarted: () => core.#untilAgentsStarted(),
       assertNoLinkBelow: (...args) => core.#assertNoLinkBelow(...args),
       cancelConnectorCalls: (...args) => core.#cancelConnectorCalls(...args),
       capabilityFacts: (...args) => core.#connections.capabilityFacts(...args),
@@ -885,9 +903,6 @@ export class StudioCore {
       },
       get started() {
         return core.#started;
-      },
-      get agentsStarting() {
-        return core.#agentsStarting;
       },
       get toolRegistryRevision() {
         return core.#connections.revision;
@@ -1436,17 +1451,67 @@ export class StudioCore {
     };
     return new PreviewAiService(
       {
-        launch: (project, live) => cli().practiceLaunch(project, live),
+        launch: (project, live, host) => cli().practiceLaunch(project, live, host),
         spawn: (request) => this.sandbox.spawnLongLived(request),
         signedIn: () => cli().signedIn(),
         hasDraft: (project) => cli().hasHostedProject(project),
         host: (project) => hostOnGenex(this, project),
+        // A plan answers only in the app's real launches (never a fixture or a test), and only
+        // where the pinned CLI's helper can ask for the words (`--host`).
+        plans: async () => {
+          const offered = this.options.previewAiLive === true && (await cli().practiceAsksHost());
+          return offered ? readyPlans(this.engines) : [];
+        },
+        planModels: (engine) => planModels(this.engines.get(engine)),
+        answer: (engine, ask, signal) => answerOnPlan(this.engines.get(engine), ask, signal),
         liveAllowed: () => this.options.previewAiLive === true,
-        emit: (state) => this.emit(UiEvent.PreviewAi, state),
-        reloadLive: (project) => this.#previews.reloadLiveFor(project),
+        emit: (state) => {
+          this.emit(UiEvent.PreviewAi, state);
+          this.editorPractice.heard(state);
+        },
+        // A web game's page loads again with the new helper's key; an Unreal game's handoff names it.
+        reloadLive: async (project) => {
+          await this.#previews.reloadLiveFor(project);
+          await this.editorPractice.rekey(project);
+        },
       },
       LIVE_HANDLE,
     );
+  }
+
+  /** Live's helper for the game whose Unreal card Live shows, named to the Unreal editor (`practice-handoff.ts`). */
+  #createEditorPractice(): EditorPractice {
+    return new EditorPractice({
+      ai: {
+        keyFor: (project) => this.previewAi.keyFor(LIVE_HANDLE, project),
+        noModels: (project) => this.previewAi.noModels(LIVE_HANDLE, project),
+        release: () => this.previewAi.release(LIVE_HANDLE),
+      },
+      gameDir: (project) => this.games.dirFor(project),
+      callsModels: (dir) => unrealGameCallsPlayTimeModels(dir, this.#unrealFilesSeen(dir)),
+      again: (check) => {
+        const timer = setInterval(check, EDITOR_MODELS_RECHECK_MS);
+        timer.unref();
+        return () => clearInterval(timer);
+      },
+      page: { keyed: () => this.#previews.liveKeyedGame(), stop: () => this.#previews.stopLivePage() },
+      serial: (op) => this.#previews.inLiveQueue(op),
+      log: (line) => this.options.onLog?.(line, "stderr"),
+    });
+  }
+
+  /** What the checks of the Unreal game in `dir` read so far; another game's is forgotten. */
+  #unrealFilesSeen(dir: string): UnrealFilesSeen {
+    if (this.#unrealSeen?.dir !== dir) this.#unrealSeen = { dir, files: new Map() };
+    return this.#unrealSeen.files;
+  }
+
+  /**
+   * Live shows this game's Unreal card (`shown`), or shows it no longer: while it does, a game whose
+   * Unreal project calls Genex's models has Live's practice helper named to the Unreal editor.
+   */
+  async showEditorGame(project: string, shown: boolean): Promise<void> {
+    await (shown ? this.editorPractice.show(project) : this.editorPractice.leave(project));
   }
 
   #genexCli(): GenexCliService {
@@ -1870,6 +1935,15 @@ export class StudioCore {
     }
   }
 
+  /**
+   * Wait for the agents' start in flight, up to `AGENTS_START_WAIT_MS`. A start that fails or runs
+   * past it leaves the caller's own refusal (harness_not_running).
+   */
+  async #untilAgentsStarted(): Promise<void> {
+    const starting = this.#agentsStarting;
+    if (starting) await settleWithin(starting, AGENTS_START_WAIT_MS, undefined);
+  }
+
   async #start(bootReason: BootReason, options: { resetHarness?: boolean }): Promise<void> {
     const mark = (step: string): void => this.options.markBoot?.(`core:start-${step}`);
     await this.snapshots.init();
@@ -1977,6 +2051,8 @@ export class StudioCore {
     this.#autoResume.dispose();
     // No practice helper outlives the app, started or not.
     await this.previewAi.stopAll().catch(() => {});
+    // Nor is a stopped helper left named in a game's folder.
+    await this.editorPractice.stopAll();
     // `init()` opened the sandbox and the job registry, so a core that never started still stops
     // the jobs it was handed and gives the sandbox back.
     if (!this.#started) {
@@ -2125,7 +2201,7 @@ export class StudioCore {
    * publish runs, then follows what it sent through Genex's check, the dialog open or not.
    */
   genexReviewFollow(project: unknown): void {
-    if (typeof project === "string" && project) this.#reviewWatch?.refresh(project);
+    if (typeof project === "string" && project) this.#reviewWatch?.sent(project);
   }
 
   /**
@@ -3375,6 +3451,8 @@ export class StudioCore {
   }
 
   async #resumeAutopilot(runId: string): Promise<void> {
+    // A Resume pressed as the app reopens on a paused build waits for the agents, as a send does.
+    await this.#untilAgentsStarted();
     const loopPredatesResume =
       this.host.state === HarnessState.Ready && !this.host.hasCapability(HarnessCapability.Autopilot);
     if (loopPredatesResume) throw new CodedError(ResumeRefusal.Unsupported, MESSAGE.resumeUnsupported());

@@ -46,8 +46,10 @@ stops recording, opts out and resets the id.
 
 - **Screens**: `$pageview` per screen from the app's vocabularies (`renderer/analytics/screens.ts`:
   `/welcome/<step>`, `/home`, `/game/<view>`, `/harness`, `/plugins`, `/items`, `/play/<page>`,
-  `/settings/<section>`, `/search`, `/open-folder`, `/feedback`). The page hash names the screen
-  and every URL becomes it under `https://studio.invalid`.
+  `/play/game-analytics/<tab>`, `/settings/<section>`, `/search`, `/open-folder`, `/feedback`). The
+  page hash names the screen and every URL becomes it under `https://studio.invalid`. A game's
+  analytics page is the screen of its tab (`AnalyticsTab`), never of the game: its link, title and
+  numbers stay out.
 - **Clicks**: autocapture without text or attributes, rage and dead clicks, heatmaps.
 - **Product events**: one vocabulary per part of the app in `renderer/analytics/events/`
   (`launch`, `welcome`, `workspace`, `chat`, `builds`, `plugins`), with that part's pure
@@ -92,6 +94,8 @@ stops recording, opts out and resets the id.
   `assets_inventory_failed` says it as `code`, at the 1st, 2nd, 4th… failure in a row of its
   ten-second poll and at once when the why changes. One file Unity or a scanner holds open is left
   out of the read instead of failing it.
+  A game analytics save of a campaign link or a funnel that genex.games refuses because the game
+  keeps no more crosses as `AnalyticsSaveRefusal.Limit`; its form says to remove one first.
   Live's status (`previewLive`) names why its page did not load (`loadFailure`, a
   `LiveLoadFailure`: Chromium's error by kind, a page still loading after a minute, or the game's own
   build that failed or fell back to the last one that worked) and why its renderer went away
@@ -118,7 +122,9 @@ stops recording, opts out and resets the id.
   (`update_background_failed`: the stage, what the feed answered Genex's own request, Chromium's
   network error code, whether Squirrel's Update.exe is there and whether a download was offered), agents that would not start as `harness.start-failed`'s
   `failureCode` (`agents_start_failed`: a `BootFailure`, the sandbox's setup problem, or a
-  `SandboxLaunchCode` such as Windows' reserved proxy ports), a folder Windows refused the sandbox's
+  `SandboxLaunchCode` such as Windows' reserved proxy ports, and the `AgentsStartStage` the start
+  was on, read from the core's boot marks: the sandbox, the harness's code, its process, or its
+  ready), a folder Windows refused the sandbox's
   write grant on as `sandbox.folder-left-out` (`sandbox_folder_left_out`: a `SandboxFolderKind` and
   whether it is on another drive than the profile, never its path), and Relaunch to update answers a `RestartAnswer`.
 - **The welcome** keeps the step an unfinished welcome stood on (`studio.analytics.welcomeScreen`),
@@ -133,7 +139,10 @@ stops recording, opts out and resets the id.
   the longest batch of new records and how many it held (`worst_batch_*`), the longest frame and
   its style and layout (`worst_frame_ms`, `worst_layout_ms`; the window is a `file:` page, so
   Chromium names none of its scripts), the window's JavaScript memory (`heap_used_mb`,
-  `heap_limit_mb`) and how long it was hidden behind another app or minimized (`hidden_ms`).
+  `heap_limit_mb`) and how long it was hidden behind another app or minimized (`hidden_ms`). A
+  long task that began while the window was hidden is not a stall: a computer that sleeps, or
+  naps a hidden app, stretches the task it stopped in by the time it was away, so such tasks add
+  up apart (`hidden_long_task_ms`).
 - **A dead Send** counts presses in a row (`message_send_blocked`'s `attempts_in_row`) until a
   message actually goes: a send refused for its model is noted first and still counts as dead.
   The composer holds a send whose model cannot take it (`model_unavailable`) and lights the model
@@ -154,7 +163,10 @@ messages, streaming replies, questions, plans, file links (`[data-file-path]`) a
 marked `data-analytics-mask`. A component that shows a person's work or a name they chose
 inside a control marks its wrapper `data-analytics-mask`; pictures `data-analytics-block`; an
 app heading outside a control may opt in with `data-analytics-visible`. Pictures, canvases,
-frames, terminals and the file viewer are blocked and input is masked. `before_send` rewrites any
+frames, terminals and the file viewer are blocked and input is masked. A Stats row's game
+title is masked, and on a game's analytics page the game's title and link and the names inside its
+controls that the creator, the game or another site chose (campaign tags, sources and referrers,
+events, properties, funnels, items, versions, a level an insight quotes). `before_send` rewrites any
 `file://` address or home folder left in events and replay batches. In the PostHog project, turn
 on "Discard client IP data".
 

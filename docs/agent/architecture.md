@@ -405,7 +405,7 @@ dependencies and packaged binaries are excluded. A persisted override that is no
 ready automatic installation, an explicit executable never. Diagnostics share a 15-second
 cache; sessions skip it but reuse the login PATH and unchanged binaries' probe answers (kept
 across launches) until Recheck. Running processes keep theirs. `main/index.ts` configures protected `engine-homes/coding-clis.json`, which no
-renderer or agent channel can write; a copy it cannot read (damaged, empty) saves no path, and a BOM is read past. Descriptors carry `account` (login source, variable, what
+renderer or agent channel can write; a BOM is read past and a Windows path typed with single backslashes is read as written; a copy it still cannot read (damaged, empty) saves no path, and the CLI's status detail and `studio.log` name the file and the reason. Descriptors carry `account` (login source, variable, what
 signing out leaves, CLI state and version). Fixture and smoke sessions search no paths or standard
 locations (`configureCodingClis`), so status checks never run a machine-installed provider or report
 fixtures as account readiness.
@@ -617,7 +617,7 @@ chat keeps the game folder from before and after each answered message the same 
 `refs/studio/chat/<thread>/before|after/<message>`, for rewinding
 ([conversation lifecycle](../conversation-lifecycle.md#sending-and-rewinding)). `.studio/` is
 gitignored. Adoption writes a real `.gitignore` before
-`git init`. `checkOutNewRepo` fast-imports the installed seed as the first harness repository; `ensureRepo` finishes an interrupted first commit. At a start, a game folder whose first commit fails (an earlier start's git still holds its index.lock) is logged and left for its next snapshot; only the harness's own failure stops the start. Snapshots commit to the checked-out branch, hooks off, never during a merge,
+`git init`. `checkOutNewRepo` fast-imports the installed seed as the first harness repository; `ensureRepo` finishes an interrupted first commit; a second call for a folder whose first commit is running joins it, and an index.lock is removed as a dead git's only once neither it nor the repository's objects changed for 30 seconds (a large folder's `add` holds it for minutes). At a start, a game folder whose first commit fails (an earlier start's git still holds its index.lock) is logged and left for its next snapshot; only the harness's own failure stops the start. Snapshots commit to the checked-out branch, hooks off, never during a merge,
 rebase, cherry-pick or revert. `SnapshotEngine.restore` checks everything before any reset and
 refuses (`branch-changed`, `history-changed`, `operation-in-progress`, `rescue-failed`), folder
 untouched; the mandatory rescue snapshot is named on

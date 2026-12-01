@@ -214,6 +214,10 @@ export const MESSAGE = {
   },
   Install: {
     Started: () => t("Getting Roblox Studio. Studio asks you to sign in when it opens."),
+    OnLinux: () =>
+      t(
+        "On Linux, Roblox Studio runs through Vinegar. Install Vinegar, open Roblox Studio from it once and sign in, then come back here.",
+      ),
     AlreadyInstalled: (version: string | undefined) =>
       version
         ? t("Roblox Studio {version} is already on this computer.", { version: shortVersion(version) })
@@ -235,7 +239,7 @@ export const MESSAGE = {
       failed: () => t("Genex couldn't get Roblox Studio."),
     },
     Refused: {
-      unsupported: () => t("Roblox Studio runs on a Mac or on Windows only."),
+      unsupported: () => t("Roblox Studio runs on a Mac, on Windows, or on Linux through Vinegar."),
       "not-https": () =>
         t("Genex downloads Roblox Studio only over a secure link, and this one isn't. Nothing was installed."),
       "other-host": () =>

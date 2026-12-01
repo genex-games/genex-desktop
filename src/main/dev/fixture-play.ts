@@ -6,12 +6,14 @@
  * (`fixture-manage.ts`) shows for the launch.
  */
 import { FEED_PAGE_SIZE, type GalleryAnswer, type GalleryRequest, PlayRoute } from "../play/gallery.ts";
+import { createFixtureAiBudget } from "./fixture-ai-budget.ts";
 import { fixtureLibraryAnswer } from "./fixture-asset-library.ts";
 import { createFixtureCoin, FIXTURE_BUY_STYLE, fixtureBuyScript } from "./fixture-coin.ts";
 import { fixtureCommentCount, fixtureCommentsAnswer } from "./fixture-comments.ts";
 import { categoriesShelf, PlayMobileSupport } from "../../shared/play-manage.ts";
 import { PlayShelf } from "../../shared/play.ts";
 import { fixtureCreatorAnswer } from "./fixture-creator.ts";
+import { createFixtureGameAnalytics } from "./fixture-game-analytics/index.ts";
 import { createFixtureManage } from "./fixture-manage.ts";
 import {
   type FixtureNative,
@@ -460,6 +462,12 @@ const coin = createFixtureCoin({
   },
 });
 
+/** The launch's AI budgets (`fixture-ai-budget.ts`), for the games still listed. */
+const aiBudget = createFixtureAiBudget({
+  now: Date.now,
+  slugOf: (projectId) => listed().find((candidate) => candidate.id === projectId)?.slug ?? null,
+});
+
 /** Get Nex in a fixture launch: no page opens, and the balance grows as though coin were bought on genex.games. */
 export const fixtureGetCoin = (): void => coin.topUp();
 
@@ -468,11 +476,19 @@ const catalog: FixtureCatalog = {
   games: (authorId) => listed().filter((game) => game.author.id === authorId),
 };
 
-/** The gallery's answers in a fixture launch, its people's (`fixture-people.ts`) and its numbers' (`fixture-creator.ts`). */
+/** The launch's game analytics: every analytics route of the account's own games, and what the launch saved. */
+const gameAnalytics = createFixtureGameAnalytics();
+
+/**
+ * The gallery's answers in a fixture launch, its people's (`fixture-people.ts`), its numbers'
+ * (`fixture-creator.ts`) and its games' analytics (`fixture-game-analytics/`).
+ */
 export const fixturePlayRequest: GalleryRequest = async (route, init) => {
   // The creator routes first: the account's stats live under `/api/users/me`, beside the people routes.
+  // A game's analytics before the card menu's routes, which sit under `/api/projects/` too.
   const people =
     fixtureCreatorAnswer(route, init, catalog) ??
+    gameAnalytics.answer(route, init, catalog) ??
     fixturePeopleAnswer(route, init, catalog) ??
     manage.answer(route, init);
   if (people) return people;
@@ -480,6 +496,8 @@ export const fixturePlayRequest: GalleryRequest = async (route, init) => {
   if (comments) return comments;
   const purchase = coin.answer(route, init);
   if (purchase) return purchase;
+  const budget = aiBudget.answer(route, init);
+  if (budget) return budget;
   if (route === PlayRoute.Referral && fixtureAccountOf(init.token)) return ok(fixtureReferral());
   const [pathname = "", search = ""] = route.split("?");
   const query = new URLSearchParams(search);

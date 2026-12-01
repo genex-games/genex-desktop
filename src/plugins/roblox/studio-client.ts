@@ -8,7 +8,10 @@
  *   sign-in must work. On a Mac it gets the person's real home (`home`), whatever HOME this
  *   process runs with: StudioMCP keeps its connection token there, which Genex never reads. On
  *   Windows, `mcp.bat` starts through `commandLaunch`'s cmd.exe line from its real path inside
- *   `%LOCALAPPDATA%\Roblox`, and anything cmd.exe would rewrite in that path is refused.
+ *   `%LOCALAPPDATA%\Roblox`, and anything cmd.exe would rewrite in that path is refused. On Linux
+ *   `StudioMCP.exe` runs with Vinegar's Wine in Studio's prefix (`wineLaunch`), inside the
+ *   Flatpak's running sandbox when Vinegar is the Flatpak: it reaches Studio over the computer's
+ *   own loopback, and a Wine server of its own on Studio's prefix would fight Studio's.
  * - Studio joins a fresh StudioMCP a moment after it starts, so `waitForStudio` asks
  *   `list_roblox_studios` until the wanted Studio is listed or the injected deadline passes; two
  *   Studios that both match are refused, never guessed between.
@@ -28,6 +31,7 @@ import { killProcessTree } from "../../substrate/process-tree.ts";
 import { envValue } from "../../substrate/toolchain.ts";
 import { type LocateFs, systemLocateFs } from "./studio-locate.ts";
 import { StudioTool } from "./studio-tools.ts";
+import { type Vinegar, wineLaunch } from "./studio-vinegar.ts";
 
 /** The MCP version StudioMCP 0.743 speaks. */
 const PROTOCOL_VERSION = "2025-06-18";
@@ -60,6 +64,8 @@ export const StudioClientFailure = {
   NotInstalled: "not-installed",
   /** A StudioMCP path Genex won't start. */
   Refused: "refused",
+  /** Linux: Vinegar's Wine, which runs StudioMCP.exe, isn't found. */
+  NoWine: "no-wine",
   /** The wanted Studio wasn't listed before the deadline. */
   NotListed: "not-listed",
   /** Two listed Studios match. */
@@ -77,6 +83,7 @@ export type StudioClientFailure = (typeof StudioClientFailure)[keyof typeof Stud
 const MESSAGE = {
   NotInstalled: "Roblox Studio isn't on this computer, or it has no MCP server.",
   Refused: (file: string) => `Genex won't start Roblox Studio's MCP server from ${file}.`,
+  NoWine: "Genex can't find Vinegar's Wine, which runs Roblox Studio's MCP server on Linux.",
   NotListed: "Roblox Studio didn't answer through its MCP server in time.",
   TwoStudios: (name: string) => `Two Roblox Studio windows have ${name} open.`,
   Crashed: "Roblox Studio's MCP server stopped before it answered.",
@@ -112,8 +119,10 @@ export interface StudioClientDeps {
   env: NodeJS.ProcessEnv;
   /** The person's real home folder. */
   home: string;
-  /** StudioMCP on a Mac, `mcp.bat` on Windows; undefined when Studio has none. */
+  /** StudioMCP on a Mac, `mcp.bat` on Windows, `StudioMCP.exe` on Linux; undefined when Studio has none. */
   mcp(): Promise<string | undefined>;
+  /** On Linux, the Vinegar whose Wine runs StudioMCP.exe; undefined when it isn't found. */
+  vinegar?(): Promise<Vinegar | undefined>;
   fs: Pick<LocateFs, "lstat" | "realpath">;
   spawn: SpawnStudioMcp;
   now(): number;
@@ -209,7 +218,11 @@ async function studioMcpLaunch(deps: StudioClientDeps): Promise<Launch> {
   if (!mcp) throw fail(StudioClientFailure.NotInstalled, MESSAGE.NotInstalled);
   if (deps.platform === "win32") return windowsLaunch(deps, mcp);
   if (!(await plainFile(deps.fs, mcp))) throw fail(StudioClientFailure.Refused, MESSAGE.Refused(mcp));
-  return { file: mcp, args: [], windowsVerbatimArguments: false };
+  if (deps.platform !== "linux") return { file: mcp, args: [], windowsVerbatimArguments: false };
+  const vinegar = await deps.vinegar?.();
+  const launch = vinegar ? wineLaunch(vinegar, mcp, []) : undefined;
+  if (!launch) throw fail(StudioClientFailure.NoWine, MESSAGE.NoWine);
+  return { ...launch, windowsVerbatimArguments: false };
 }
 
 /** StudioMCP's environment: this process's, with the person's real home on a Mac. */
@@ -468,19 +481,33 @@ export function personEnv(env: NodeJS.ProcessEnv, platform: NodeJS.Platform, hom
   return platform === "win32" ? { ...env, ...windowsHomeEnv(home, platform) } : env;
 }
 
+/** A Linux session's runtime folder, where Flatpak keeps its running sandboxes: systemd's, by user number. */
+const LINUX_RUNTIME_ROOT = "/run/user";
+
 /**
- * This computer: StudioMCP from `mcp` (the locator's answer), with the person's real home from the
+ * `env` with the session's runtime folder on Linux when the host left it out, as it does for a
+ * connection's server: Flatpak finds Vinegar's running sandbox there (`flatpak enter`).
+ */
+export function linuxRuntimeEnv(env: NodeJS.ProcessEnv, platform: NodeJS.Platform, uid: number): NodeJS.ProcessEnv {
+  if (platform !== "linux" || env.XDG_RUNTIME_DIR || uid < 0) return env;
+  return { ...env, XDG_RUNTIME_DIR: path.posix.join(LINUX_RUNTIME_ROOT, String(uid)) };
+}
+
+/**
+ * This computer: StudioMCP from `studio` (the locator's installed Studio), with the person's real home from the
  * system's user record, never from HOME, which the host points at the connection's own folder.
  */
 export function systemStudioClientDeps(
-  mcp: () => Promise<string | undefined>,
+  studio: () => Promise<{ mcp?: string; vinegar?: Vinegar } | undefined>,
   env: NodeJS.ProcessEnv = process.env,
 ): StudioClientDeps {
+  const person = os.userInfo();
   return {
     platform: process.platform,
-    env,
-    home: os.userInfo().homedir,
-    mcp,
+    env: linuxRuntimeEnv(env, process.platform, person.uid),
+    home: person.homedir,
+    mcp: async () => (await studio())?.mcp,
+    vinegar: async () => (await studio())?.vinegar,
     fs: systemLocateFs,
     spawn: (file, args, options) =>
       spawn(file, [...args], {

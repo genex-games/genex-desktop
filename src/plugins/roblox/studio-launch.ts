@@ -5,9 +5,10 @@
  *
  * - Quit is always a normal quit, so Studio asks to save an unsaved place as it does for the
  *   person: on a Mac each Studio process is asked on its own (an Apple event to Studio's app
- *   reaches only one of them) and nothing is started, on Windows `taskkill` without `/F`. Genex
- *   never force-quits Studio.
- * - Open starts Studio on its own: `open -a` on a Mac, the program detached on Windows.
+ *   reaches only one of them) and nothing is started, on Windows `taskkill` without `/F`, on Linux
+ *   Wine's own `taskkill` without `/F` in Studio's prefix. Genex never force-quits Studio.
+ * - Open starts Studio on its own: `open -a` on a Mac, the program detached on Windows, through
+ *   Vinegar on Linux (`studio-vinegar.ts`), where a place file is named as Wine sees it (`Z:\…`).
  * - A place opens through Studio's own command line: a local file with `--task EditFile
  *   --localPlaceFile`, a published place with `--task EditPlace --placeId --universeId`. Each
  *   starts a Studio of its own beside any already open, so a place that is already open is brought
@@ -20,14 +21,17 @@ import { t } from "../../shared/i18n.ts";
 import { atomicWriteJson, isJsonObject, readRegularFile } from "../../substrate/fsx.ts";
 import { envValue } from "../../substrate/toolchain.ts";
 import {
+  isLinuxPath,
   isMacPath,
   isWindowsPath,
   type LocateDeps,
+  locateStudio,
   STUDIO_WINDOWS_EXE,
   type StudioInstall,
   studioPids,
   studioRunning,
 } from "./studio-locate.ts";
+import { vinegarQuitLaunch, vinegarStudioLaunch, winePath } from "./studio-vinegar.ts";
 
 /** Studio's bundle id on a Mac. */
 export const STUDIO_MAC_BUNDLE = "com.Roblox.RobloxStudio";
@@ -65,6 +69,8 @@ export const LaunchRefusal = {
   BadFile: "bad-file",
   /** A published place's ids aren't digits. */
   BadIds: "bad-ids",
+  /** Linux: Studio is there, and the Vinegar program that starts it isn't found. */
+  NoVinegar: "no-vinegar",
 } as const;
 export type LaunchRefusal = (typeof LaunchRefusal)[keyof typeof LaunchRefusal];
 
@@ -180,8 +186,17 @@ export async function raiseLaunches(deps: LaunchDeps): Promise<Launch[]> {
   return [{ file: powerShell, args: ["-NoProfile", "-NonInteractive", "-EncodedCommand", encoded] }];
 }
 
-/** The quits that reach every open Studio: one per process on a Mac, one for all on Windows. */
+/** Linux's quit for every open Studio, through the Vinegar that holds it; none when that isn't found. */
+async function linuxQuitLaunches(deps: LaunchDeps): Promise<Launch[]> {
+  const location = await locateStudio(deps);
+  const vinegar = location.installed ? location.install.vinegar : undefined;
+  const quit = vinegar ? vinegarQuitLaunch(vinegar) : undefined;
+  return quit ? [quit] : [];
+}
+
+/** The quits that reach every open Studio: one per process on a Mac, one for all on Windows and Linux. */
 async function quitLaunches(deps: LaunchDeps): Promise<Launch[]> {
+  if (deps.platform === "linux") return linuxQuitLaunches(deps);
   if (deps.platform !== "darwin") return [quitLaunch(deps.platform, deps.env)];
   return (await studioPids(deps)).map((pid) => quitLaunch(deps.platform, deps.env, pid));
 }
@@ -189,7 +204,19 @@ async function quitLaunches(deps: LaunchDeps): Promise<Launch[]> {
 /** Whether `file` is a full place path of `platform`'s own spelling, with no control character. */
 function placePathOf(platform: NodeJS.Platform, file: string): boolean {
   if (CONTROL.test(file)) return false;
-  return platform === "win32" ? isWindowsPath(file) : isMacPath(file);
+  if (platform === "win32") return isWindowsPath(file);
+  return platform === "linux" ? isLinuxPath(file) : isMacPath(file);
+}
+
+/** Studio with `args` on Linux: through Vinegar, which is shown the folder `shown` when it is the Flatpak. */
+function vinegarLaunch(install: StudioInstall, args: readonly string[], shown?: string): Launch {
+  const launch = install.vinegar ? vinegarStudioLaunch(install.vinegar, args, shown) : undefined;
+  if (!launch)
+    throw new StudioLaunchError(
+      LaunchRefusal.NoVinegar,
+      t("Genex can't find Vinegar, which runs Roblox Studio on Linux. Open Roblox Studio from Vinegar yourself."),
+    );
+  return launch;
 }
 
 /** Studio's own command line for a place: its program with the task's arguments, never a shell. */
@@ -200,12 +227,16 @@ export function openPlaceLaunch(platform: NodeJS.Platform, install: StudioInstal
         LaunchRefusal.BadFile,
         t("{file} isn't a full place path on this computer.", { file: target.file }),
       );
+    if (platform === "linux") {
+      const args = ["--task", StudioTask.EditFile, "--localPlaceFile", winePath(target.file)];
+      return vinegarLaunch(install, args, path.posix.dirname(target.file));
+    }
     return { file: install.studio, args: ["--task", StudioTask.EditFile, "--localPlaceFile", target.file] };
   }
   if (!ROBLOX_ID.test(target.placeId) || !ROBLOX_ID.test(target.universeId))
     throw new StudioLaunchError(LaunchRefusal.BadIds, t("A published place's ids are whole numbers."));
-  const ids = ["--placeId", target.placeId, "--universeId", target.universeId];
-  return { file: install.studio, args: ["--task", StudioTask.EditPlace, ...ids] };
+  const args = ["--task", StudioTask.EditPlace, "--placeId", target.placeId, "--universeId", target.universeId];
+  return platform === "linux" ? vinegarLaunch(install, args) : { file: install.studio, args };
 }
 
 /** Brings the open Studio forward on a Mac without opening anything; Windows has no such step. */
@@ -236,6 +267,7 @@ export async function startingNow(storage: string, now: number): Promise<boolean
 /** How this system opens the installed Studio. */
 export function openLaunch(platform: NodeJS.Platform, install: StudioInstall): Launch {
   if (platform === "win32") return { file: install.studio, args: [] };
+  if (platform === "linux") return vinegarLaunch(install, []);
   return { file: MAC_OPEN, args: ["-a", install.app] };
 }
 

@@ -256,14 +256,16 @@ export interface CoreViews {
   readonly mcpSecrets: SecretPort | null;
   readonly settings: StudioSettings;
   readonly started: boolean;
-  /** The agents' start in flight (the sandbox, then the harness), settled either way; null when none runs. */
-  readonly agentsStarting: Promise<void> | null;
   readonly toolRegistryRevision: number;
 }
 
 /** The core's checks and actions the services share. */
 export interface CoreChecks {
+  /** A chat turn the harness ran ended: its end is written past `append`, so the core's step after a chat's work is told here. */
+  afterTurnEnds(threadId: string): void;
   assertHarnessRoot(project: string, root: string | null | undefined): Promise<string | null>;
+  /** Wait for the agents' start in flight, up to five minutes; a failed start leaves the caller's own refusal. */
+  untilAgentsStarted(): Promise<void>;
   assertNoLinkBelow(base: string, target: string): Promise<void>;
   /** Abort the connector calls in scope: a Stop's (`stop`, the default), or a turn's end (`turn`), which a lead's call outlives. */
   cancelConnectorCalls(binding?: { project?: string; threadId?: string }, by?: "stop" | "turn"): void;

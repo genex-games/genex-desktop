@@ -170,6 +170,18 @@ describe("a Studio-run Genex CLI command, through an injected sandbox", () => {
     assert.ok(sandbox.seen[0]?.request.command.includes("'llm' 'status'"));
   });
 
+  it("reads how the published game's players used its AI, for the days asked, as JSON", async () => {
+    const p = await profile();
+    await publishedDraft(p, "space-race");
+    const sandbox = fakeSandbox();
+    await service(p, sandbox).run({ command: "llm usage", options: { days: 1 } }, binding(p), { paid: false });
+    const command = sandbox.seen[0]?.request.command ?? "";
+    assert.ok(command.includes("'llm' 'usage' '--days' '1'"), command);
+    assert.ok(command.endsWith("--no-auth --json"), command);
+    assert.doesNotMatch(command, /--user-approved/);
+    assert.deepEqual(JSON.parse(sandbox.seen[0]?.mirrored ?? "null"), { id: "proj_1", slug: "space-race-x1" });
+  });
+
   it("runs a paid command only through the paid tool, with the approval flag Studio adds", async () => {
     const p = await profile();
     await publishedDraft(p, "space-race");
@@ -575,6 +587,17 @@ describe("what the user is asked about a host tool call", () => {
       package: "@genex-ai/embed-sdk",
       version: GENEX_GAME_PACKAGES["@genex-ai/embed-sdk"],
     });
+  });
+  it("asks about sending or withdrawing a game's AI budget by its command and action, never about reading it", () => {
+    for (const action of ["set", "clear"])
+      assert.deepEqual(
+        genexHostConsent("genex", PluginHostTool.GenexCliPaid, { command: "llm budget", args: action }),
+        { command: "llm budget", args: action },
+      );
+    assert.throws(
+      () => genexHostConsent("genex", PluginHostTool.GenexCliPaid, { command: "llm budget", args: "status" }),
+      GenexCliRefusal,
+    );
   });
   it("refuses, before anyone is asked, a call the host would refuse", () => {
     assert.throws(() => genexHostConsent("genex", PluginHostTool.GenexCliPaid, { command: "auth" }), GenexCliRefusal);

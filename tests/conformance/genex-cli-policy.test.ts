@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  GameDeclaration,
   GenexCliCommand,
   GenexCliRefusal,
   GenexCliRefusalCode,
@@ -635,4 +636,242 @@ describe("other creators' shared items (`genex items`)", () => {
       assert.equal(refusal({ command: "items add", args: id }, PAID).code, GenexCliRefusalCode.InvalidValue);
     });
   }
+});
+
+/**
+ * A native game (an Unreal game, a downloaded one) has no approval sheet of its own, so it declares
+ * the AI budget its players approve on its Genex page before Play. Reading what it declares asks
+ * nobody; sending or withdrawing it changes what that public page offers, so the person approves it,
+ * although it spends nothing.
+ */
+describe("the AI budget a native game declares (`genex llm budget`)", () => {
+  const budget = (action?: unknown, options?: Record<string, unknown>) => ({
+    command: "llm budget",
+    ...(action === undefined ? {} : { args: action }),
+    ...(options ? { options } : {}),
+  });
+
+  it("reads what the game declares through the free tool, with the game's declaration beside the call", () => {
+    assert.deepEqual(genexCliRequest(budget("status"), FREE), {
+      command: GenexCliCommand.LlmBudget,
+      argv: ["llm", "budget", "status"],
+      project: true,
+      paid: false,
+      declaration: GameDeclaration.ModelBudget,
+    });
+    const refused = refusal(budget("status"), PAID);
+    assert.equal(refused.code, GenexCliRefusalCode.FreeTool);
+    assert.match(refused.message, /`genex llm budget status`.*genex__cli\b/);
+    assert.throws(() => genexCliConsentArgs(budget("status"), PAID), GenexCliRefusal, "no card asks about a read");
+  });
+
+  for (const action of ["set", "clear"]) {
+    it(`runs ${action} only through the paid tool, which asks the person, and never adds --user-approved`, () => {
+      assert.deepEqual(genexCliRequest(budget(action), PAID), {
+        command: GenexCliCommand.LlmBudget,
+        argv: ["llm", "budget", action],
+        project: true,
+        paid: true,
+        declaration: GameDeclaration.ModelBudget,
+      });
+      const refused = refusal(budget(action), FREE);
+      assert.equal(refused.code, GenexCliRefusalCode.PaidTool);
+      assert.match(refused.message, new RegExp(`\`genex llm budget ${action}\`.*genex__cli-paid`));
+    });
+  }
+
+  const actions: Array<[string, unknown]> = [
+    ["no action", undefined],
+    ["an empty action", ""],
+    ["blank text", "  "],
+    ["an action in capitals", "SET"],
+    ["two actions", "status set"],
+    ["an action with a space after it", "set "],
+    ["an action with a line break", "set\n--env"],
+    ["a flag", "--help"],
+    ["a word of its own", "raise"],
+    ["a local draft's id, which is free on other rows", "local_abcdefghijkl"],
+    ["a number", 1],
+    ["a list", ["set"]],
+    ["an inherited name", "constructor"],
+  ];
+  for (const [name, action] of actions) {
+    it(`refuses ${name}, naming the three actions, whichever tool asked`, () => {
+      for (const tool of [FREE, PAID]) {
+        const refused = refusal(budget(action), tool);
+        assert.equal(refused.code, GenexCliRefusalCode.InvalidValue);
+        assert.match(refused.message, /status, set, clear/);
+      }
+    });
+  }
+
+  const options: Array<[string, Record<string, unknown>, GenexCliRefusalCode]> = [
+    ["the approval flag", { "user-approved": true }, GenexCliRefusalCode.ReservedFlag],
+    ["json", { json: true }, GenexCliRefusalCode.ReservedFlag],
+    ["a folder to read", { dir: "../elsewhere" }, GenexCliRefusalCode.ReservedFlag],
+    ["a model", { model: "genex/small" }, GenexCliRefusalCode.UnknownOption],
+    ["a ceiling", { "max-credits": 5 }, GenexCliRefusalCode.UnknownOption],
+    ["a file", { schema: "genex.json" }, GenexCliRefusalCode.UnknownOption],
+    ["an action as an option", { set: true }, GenexCliRefusalCode.UnknownOption],
+  ];
+  for (const [name, given, code] of options) {
+    it(`takes no options: ${name} is refused`, () => {
+      assert.equal(refusal(budget("status", given), FREE).code, code);
+      assert.equal(refusal(budget("set", given), PAID).code, code);
+    });
+  }
+
+  it("shows the person the command and the action it asks about", () => {
+    assert.deepEqual(genexCliConsentArgs(budget("set"), PAID), { command: "llm budget", args: "set" });
+    const card = consentAskWords({
+      pluginName: "Genex",
+      tool: "genex__cli-paid",
+      args: consentArgsDigest(genexCliConsentArgs(budget("clear"), PAID)),
+    });
+    assert.match(card, /\(command: llm budget, args: clear\)/);
+  });
+
+  it("tells an agent that asks for a command Studio does not run where the budget's commands are", () => {
+    const refused = refusal({ command: "llm budgets" }, FREE);
+    assert.equal(refused.code, GenexCliRefusalCode.Unavailable);
+    assert.match(refused.message, /llm budget status.*genex__cli;.*llm budget set\|clear.*genex__cli-paid/);
+  });
+});
+
+describe("how a game's players used its AI (`genex llm usage`)", () => {
+  it("is a free read of the game's hosted project", () => {
+    const request = genexCliRequest({ command: "llm usage" }, FREE);
+    assert.deepEqual(request.argv, ["llm", "usage"]);
+    assert.equal(request.project, true);
+    assert.equal(request.paid, false);
+  });
+  it("takes the window in days, 1 to 90", () => {
+    assert.deepEqual(genexCliRequest({ command: "llm usage", options: { days: 1 } }, FREE).argv, [
+      "llm",
+      "usage",
+      "--days",
+      "1",
+    ]);
+    assert.deepEqual(genexCliRequest({ command: "llm usage", options: { days: "90" } }, FREE).argv.slice(2), [
+      "--days",
+      "90",
+    ]);
+  });
+  const refused: [string, Record<string, unknown>, { paid: boolean }, GenexCliRefusalCode][] = [
+    ["no days", { command: "llm usage", options: { days: 0 } }, FREE, GenexCliRefusalCode.InvalidValue],
+    [
+      "more days than the CLI keeps",
+      { command: "llm usage", options: { days: 91 } },
+      FREE,
+      GenexCliRefusalCode.InvalidValue,
+    ],
+    [
+      "days that are not a number",
+      { command: "llm usage", options: { days: "week" } },
+      FREE,
+      GenexCliRefusalCode.InvalidValue,
+    ],
+    [
+      "a second flag hidden in the value",
+      { command: "llm usage", options: { days: "7 --all" } },
+      FREE,
+      GenexCliRefusalCode.InvalidValue,
+    ],
+    [
+      "an option it does not take",
+      { command: "llm usage", options: { project: "other" } },
+      FREE,
+      GenexCliRefusalCode.UnknownOption,
+    ],
+    [
+      "the output flag Studio adds itself",
+      { command: "llm usage", options: { json: true } },
+      FREE,
+      GenexCliRefusalCode.ReservedFlag,
+    ],
+    ["the paid tool", { command: "llm usage" }, PAID, GenexCliRefusalCode.FreeTool],
+  ];
+  for (const [name, args, tool, code] of refused) {
+    it(`refuses ${name}`, () => assert.equal(refusal(args, tool).code, code));
+  }
+  it("refuses words after the command, which it does not take", () => {
+    assert.throws(() => genexCliRequest({ command: "llm usage", args: "another-game" }, FREE), GenexCliRefusal);
+  });
+  it("is named among the commands when an agent asks for one Studio does not run", () => {
+    assert.match(refusal({ command: "llm usages" }, FREE).message, /Available:.* llm usage, /);
+  });
+});
+
+describe("a game's recent AI calls, one by one (`genex llm calls`)", () => {
+  it("is a free read of the game's hosted project", () => {
+    const request = genexCliRequest({ command: "llm calls" }, FREE);
+    assert.deepEqual(request.argv, ["llm", "calls"]);
+    assert.equal(request.project, true);
+    assert.equal(request.paid, false);
+  });
+  it("takes only the failed ones, and how many, 1 to 100", () => {
+    assert.deepEqual(genexCliRequest({ command: "llm calls", options: { failed: true, limit: 100 } }, FREE).argv, [
+      "llm",
+      "calls",
+      "--failed",
+      "--limit",
+      "100",
+    ]);
+    assert.deepEqual(genexCliRequest({ command: "llm calls", options: { failed: false, limit: "1" } }, FREE).argv, [
+      "llm",
+      "calls",
+      "--limit",
+      "1",
+    ]);
+  });
+  const refused: [string, Record<string, unknown>, { paid: boolean }, GenexCliRefusalCode][] = [
+    ["no calls", { command: "llm calls", options: { limit: 0 } }, FREE, GenexCliRefusalCode.InvalidValue],
+    [
+      "more calls than the CLI lists",
+      { command: "llm calls", options: { limit: 101 } },
+      FREE,
+      GenexCliRefusalCode.InvalidValue,
+    ],
+    [
+      "a count that is not a number",
+      { command: "llm calls", options: { limit: "all" } },
+      FREE,
+      GenexCliRefusalCode.InvalidValue,
+    ],
+    [
+      "a second flag hidden in the count",
+      { command: "llm calls", options: { limit: "5 --days 90" } },
+      FREE,
+      GenexCliRefusalCode.InvalidValue,
+    ],
+    [
+      "a failed flag that is not yes or no",
+      { command: "llm calls", options: { failed: "yes --json" } },
+      FREE,
+      GenexCliRefusalCode.InvalidValue,
+    ],
+    [
+      "an option it does not take",
+      { command: "llm calls", options: { days: 7 } },
+      FREE,
+      GenexCliRefusalCode.UnknownOption,
+    ],
+    [
+      "the output flag Studio adds itself",
+      { command: "llm calls", options: { json: true } },
+      FREE,
+      GenexCliRefusalCode.ReservedFlag,
+    ],
+    ["the paid tool", { command: "llm calls" }, PAID, GenexCliRefusalCode.FreeTool],
+  ];
+  for (const [name, args, tool, code] of refused) {
+    it(`refuses ${name}`, () => assert.equal(refusal(args, tool).code, code));
+  }
+  it("refuses words after the command, which it does not take", () => {
+    assert.equal(refusal({ command: "llm calls", args: "gen_1" }, FREE).code !== undefined, true);
+    assert.throws(() => genexCliRequest({ command: "llm calls", args: "gen_1" }, FREE), GenexCliRefusal);
+  });
+  it("is named among the commands when an agent asks for one Studio does not run", () => {
+    assert.match(refusal({ command: "llm callz" }, FREE).message, /Available:.* llm calls, /);
+  });
 });

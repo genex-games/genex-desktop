@@ -1,11 +1,15 @@
 /**
- * Where Roblox Studio is on this computer and whether it runs, on a Mac and on Windows.
+ * Where Roblox Studio is on this computer and whether it runs, on a Mac, on Windows and on Linux.
  *
  * - Mac: `/Applications/RobloxStudio.app` (a link only while it stays inside /Applications), its
  *   `Contents/MacOS/RobloxStudio` and `StudioMCP`, and the version from its Info.plist.
  * - Windows: the newest `%LOCALAPPDATA%\Roblox\Versions\version-*\RobloxStudioBeta.exe` (by the
  *   file's time), `%LOCALAPPDATA%\Roblox\mcp.bat`, and the Plugins folder beside them.
- * - Running: `pgrep -x RobloxStudio` on a Mac, `tasklist` by its full path on Windows.
+ * - Linux: Studio runs under Wine through Vinegar (`studio-vinegar.ts`): the newest
+ *   `versions/version-<hash>/RobloxStudioBeta.exe` in Vinegar's data folder, the Flatpak's or the
+ *   system's, with `StudioMCP.exe` beside it and the Plugins folder in Studio's Local AppData.
+ * - Running: `pgrep -x RobloxStudio` on a Mac, `tasklist` by its full path on Windows, and
+ *   `pgrep -x RobloxStudioBet` on Linux (Wine names the process after the program, cut to 15 characters).
  *
  * Nothing here reads the person's Documents folder: the Mac Plugins folder is only spelled out
  * (macOS asks the person before an app reads Documents, so that waits for their own press), and
@@ -17,11 +21,19 @@ import { lstat, readdir, realpath } from "node:fs/promises";
 import path from "node:path";
 import { SECOND_MS } from "../../shared/duration.ts";
 import { envValue } from "../../substrate/toolchain.ts";
+import {
+  FLATPAK_PROGRAMS,
+  VINEGAR_MCP_EXE,
+  VINEGAR_PROGRAMS,
+  STUDIO_WINDOWS_EXE,
+  type Vinegar,
+  vinegarDataFolders,
+  vinegarFolders,
+} from "./studio-vinegar.ts";
 
 /** Where Roblox's installer puts Studio on a Mac. */
 export const STUDIO_MAC_APP = "/Applications/RobloxStudio.app";
-/** Studio's program on Windows, in each version folder. */
-export const STUDIO_WINDOWS_EXE = "RobloxStudioBeta.exe";
+export { STUDIO_WINDOWS_EXE };
 /** Studio's process name on a Mac, as pgrep matches it exactly. */
 const STUDIO_MAC_PROCESS = "RobloxStudio";
 const MAC_APPLICATIONS = "/Applications";
@@ -33,7 +45,11 @@ const PLUTIL = "/usr/bin/plutil";
 const PGREP = "/usr/bin/pgrep";
 const WINDOWS_ROOT = "C:\\Windows";
 const WINDOWS_MCP_LAUNCHER = "mcp.bat";
-/** A version folder Roblox's installer writes: `version-` and a hex build hash. */
+/** Studio's process name on Linux: Wine names the process after the program, and Linux keeps 15 characters of it. */
+const LINUX_STUDIO_PROCESS = STUDIO_WINDOWS_EXE.slice(0, 15);
+/** The Wine prefix's users folder entry that belongs to nobody. */
+const WINE_PUBLIC_USER = "Public";
+/** A version folder Roblox's installer (and Vinegar) writes: `version-` and a hex build hash. */
 const WINDOWS_VERSION_FOLDER = /^version-[0-9a-f]{1,40}$/i;
 /** A version as Info.plist states it: two to four dotted numbers. */
 const VERSION_TEXT = /^\d{1,6}(\.\d{1,12}){1,3}$/;
@@ -97,11 +113,13 @@ export interface StudioInstall {
   /** The Mac app bundle, or the Windows program. */
   app: string;
   studio: string;
-  /** StudioMCP on a Mac, mcp.bat on Windows; missing on a Studio without one. */
+  /** StudioMCP on a Mac, mcp.bat on Windows, StudioMCP.exe on Linux; missing on a Studio without one. */
   mcp?: string;
   /** Studio's Plugins folder, spelled out only: nothing here reads it. */
   plugins: string;
   version?: string;
+  /** On Linux, the Vinegar that holds this Studio and runs it. */
+  vinegar?: Vinegar;
 }
 
 /** Where Studio is, or why it isn't found. */
@@ -116,6 +134,9 @@ const climbs = (segments: readonly string[]) => segments.includes("..");
 export function isMacPath(value: string): boolean {
   return path.posix.isAbsolute(value) && !value.includes("\\") && !climbs(value.split("/"));
 }
+
+/** A full Linux path: the same spelling as a Mac's. */
+export const isLinuxPath = isMacPath;
 
 /** A full Windows path on a drive with no step up. */
 export function isWindowsPath(value: string): boolean {
@@ -173,13 +194,13 @@ async function locateOnMac(deps: LocateDeps): Promise<StudioLocation> {
 }
 
 /** The newest version folder's Studio program, by the program file's time; links are passed over. */
-async function newestWindowsStudio(fs: LocateFs, versions: string): Promise<string | undefined> {
+async function newestStudio(fs: LocateFs, flavour: path.PlatformPath, versions: string): Promise<string | undefined> {
   let newest: { file: string; at: number } | undefined;
   for (const name of await fs.readdir(versions)) {
     if (!WINDOWS_VERSION_FOLDER.test(name)) continue;
-    const folder = path.win32.join(versions, name);
+    const folder = flavour.join(versions, name);
     if (!(await plainFolder(fs, folder))) continue;
-    const file = path.win32.join(folder, STUDIO_WINDOWS_EXE);
+    const file = flavour.join(folder, STUDIO_WINDOWS_EXE);
     const stat = await fs.lstat(file);
     if (!stat?.file || stat.link) continue;
     if (!newest || stat.mtimeMs > newest.at) newest = { file, at: stat.mtimeMs };
@@ -198,7 +219,7 @@ async function locateOnWindows(deps: LocateDeps): Promise<StudioLocation> {
   if (!folder?.directory) return missing(StudioMiss.NotInstalled);
   const versions = path.win32.join(roblox, "Versions");
   if (!(await plainFolder(fs, versions))) return missing(StudioMiss.NotInstalled);
-  const studio = await newestWindowsStudio(fs, versions);
+  const studio = await newestStudio(fs, path.win32, versions);
   if (!studio) return missing(StudioMiss.NotInstalled);
   const [realRoblox, realStudio] = await Promise.all([fs.realpath(roblox), fs.realpath(studio)]);
   if (!within(path.win32, realRoblox, realStudio)) return missing(StudioMiss.Refused);
@@ -208,11 +229,92 @@ async function locateOnWindows(deps: LocateDeps): Promise<StudioLocation> {
   return { installed: true, install };
 }
 
+/** The first of `programs` that is a file (a link to one counts: distributions link their programs). */
+async function firstProgram(fs: LocateFs, programs: readonly string[]): Promise<string | undefined> {
+  for (const program of programs) {
+    const stat = await fs.lstat(program);
+    if (stat?.file || stat?.link) return program;
+  }
+  return undefined;
+}
+
+/**
+ * Roblox's folder in Studio's Local AppData: under Vinegar's own `appdata` when it has one, else
+ * the one user of the prefix who has a Roblox folder. Undefined until Studio has run once, or when
+ * two users of the prefix have one (never guessed between).
+ */
+async function vinegarRoblox(fs: LocateFs, data: string): Promise<string | undefined> {
+  const folders = vinegarFolders(data);
+  if (await plainFolder(fs, folders.appData)) return path.posix.join(folders.appData, "Roblox");
+  if (!(await plainFolder(fs, folders.users))) return undefined;
+  const found: string[] = [];
+  for (const user of await fs.readdir(folders.users)) {
+    if (user === WINE_PUBLIC_USER) continue;
+    const roblox = path.posix.join(folders.users, user, "AppData", "Local", "Roblox");
+    if (await plainFolder(fs, roblox)) found.push(roblox);
+  }
+  return found.length === 1 ? found[0] : undefined;
+}
+
+/** Studio in one of Vinegar's data folders, with when its program was written; undefined when it holds none. */
+async function studioInVinegar(
+  deps: LocateDeps,
+  home: { data: string; flatpak: boolean },
+): Promise<{ location: StudioLocation; at: number } | undefined> {
+  const { fs } = deps;
+  const folders = vinegarFolders(home.data);
+  if (!(await plainFolder(fs, folders.versions))) return undefined;
+  const studio = await newestStudio(fs, path.posix, folders.versions);
+  if (!studio) return undefined;
+  const at = (await fs.lstat(studio))?.mtimeMs ?? 0;
+  const [realData, realStudio] = await Promise.all([fs.realpath(home.data), fs.realpath(studio)]);
+  if (!within(path.posix, realData, realStudio)) return { location: missing(StudioMiss.Refused), at };
+  const vinegar: Vinegar = { data: home.data, flatpak: home.flatpak, prefix: folders.prefix };
+  const program = home.flatpak
+    ? await firstProgram(fs, FLATPAK_PROGRAMS)
+    : await firstProgram(fs, [...VINEGAR_PROGRAMS, path.posix.join(deps.home, ".local", "bin", "vinegar")]);
+  if (program) vinegar.program = program;
+  // Vinegar's Wine is its own link to the build it downloaded: followed, and a file at its end.
+  const wine = await fs.realpath(folders.wine).catch(() => undefined);
+  if (wine && (await plainFile(fs, wine))) vinegar.wine = folders.wine;
+  const roblox = await vinegarRoblox(fs, home.data);
+  if (roblox) vinegar.roblox = roblox;
+  // Before Studio's first run there is no Roblox folder yet: the newer layout's is named all the same.
+  const plugins = path.posix.join(roblox ?? path.posix.join(folders.appData, "Roblox"), "Plugins");
+  const install: StudioInstall = { app: studio, studio, plugins, vinegar };
+  const mcp = path.posix.join(path.posix.dirname(studio), VINEGAR_MCP_EXE);
+  if (await plainFile(fs, mcp)) install.mcp = mcp;
+  return { location: { installed: true, install }, at };
+}
+
+/** Studio under Vinegar: the Flatpak's or the system's, whichever holds the newer Studio. */
+async function locateOnLinux(deps: LocateDeps): Promise<StudioLocation> {
+  if (!isLinuxPath(deps.home)) return missing(StudioMiss.OtherSystem);
+  const xdg = envValue(deps.env, "XDG_DATA_HOME");
+  let newest: { location: StudioLocation; at: number } | undefined;
+  for (const home of vinegarDataFolders(deps.home, xdg && isLinuxPath(xdg) ? xdg : undefined)) {
+    const found = await studioInVinegar(deps, home);
+    if (found && (!newest || found.at > newest.at)) newest = found;
+  }
+  return newest?.location ?? missing(StudioMiss.NotInstalled);
+}
+
 /** Where Roblox Studio is on this computer, or why it isn't found. */
 export async function locateStudio(deps: LocateDeps): Promise<StudioLocation> {
   if (deps.platform === "darwin") return locateOnMac(deps);
   if (deps.platform === "win32") return locateOnWindows(deps);
+  if (deps.platform === "linux") return locateOnLinux(deps);
   return missing(StudioMiss.Unsupported);
+}
+
+/**
+ * Roblox's folder in Studio's Local AppData on Linux, where its plugins, settings and logs are;
+ * undefined on another system or with no Studio under Vinegar.
+ */
+export async function linuxRobloxFolder(deps: LocateDeps): Promise<string | undefined> {
+  if (deps.platform !== "linux") return undefined;
+  const location = await locateStudio(deps);
+  return location.installed ? path.posix.dirname(location.install.plugins) : undefined;
 }
 
 /** Whether pgrep's answer lists a process: it exits 0 with one pid a line, and 1 with none. */
@@ -252,6 +354,10 @@ export async function studioRunning(deps: LocateDeps): Promise<boolean> {
     const args = ["/FI", `IMAGENAME eq ${STUDIO_WINDOWS_EXE}`, "/FO", "CSV", "/NH"];
     const answer = await deps.run(tasklistPath(deps.env), args).catch(() => undefined);
     return answer ? tasklistRunning(answer.stdout) : false;
+  }
+  if (deps.platform === "linux") {
+    const answer = await deps.run(PGREP, ["-x", LINUX_STUDIO_PROCESS]).catch(() => undefined);
+    return answer ? pgrepRunning(answer) : false;
   }
   if (deps.platform !== "darwin") return false;
   const answer = await deps.run(PGREP, ["-x", STUDIO_MAC_PROCESS]).catch(() => undefined);

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import type { FolderInspection } from "../../shared/game-project.ts";
 import { reportFirstScreen } from "../analytics/events/launch.ts";
 import { firstScreenReady, useAppLoaderDismissal } from "../app-loader.ts";
 import { firstAsksFromEvents } from "../chat-labels.ts";
@@ -14,6 +15,7 @@ import { useGameLinks } from "./use-game-links.ts";
 import { useNavigation } from "./use-navigation.ts";
 import { useShellChrome } from "./use-shell-chrome.ts";
 import { useShellNotices } from "./use-shell-notices.ts";
+import { usePublishAsksFollowWork } from "../panels/plugins/genex/use-publish-card.ts";
 import { useShellShortcuts } from "./use-shell-shortcuts.ts";
 import { useStageViews } from "./use-stage-views.ts";
 import { useUsageAnalytics } from "./use-usage-analytics.ts";
@@ -64,13 +66,19 @@ export function useShell() {
     chooseView: views.chooseStageView,
   });
   const firstAsks = useEventLog(useShallow((s) => firstAsksFromEvents(s.feed)));
+  usePublishAsksFollowWork();
   const notices = useShellNotices(
     app,
     { ready, dialogs, away: chrome.workspaceCovered, openPlay: chrome.setPlayOpen },
     navigation,
     views,
   );
-  useGameLinks(app, ready, chrome.setPlayOpen, navigation.selectGame);
+  const dispatchDialog = dialogs.dispatch;
+  const offerFolder = useCallback(
+    (inspection: FolderInspection) => dispatchDialog({ type: "picked", inspection }),
+    [dispatchDialog],
+  );
+  useGameLinks(app, ready, chrome.setPlayOpen, navigation.selectGame, offerFolder);
   // At home, the keyboard's composer is home's; the chat's stays mounted beneath it.
   const homeUp = room === Room.Home;
   useShellShortcuts(dialogs, chrome, navigation, homeUp ? handoff.homeComposer : handoff.composer);

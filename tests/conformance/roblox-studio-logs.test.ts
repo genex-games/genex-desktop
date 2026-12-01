@@ -43,6 +43,10 @@ describe("Studio's log folder", () => {
     );
     assert.equal(studioLogFolder("win32", { LOCALAPPDATA: "relative\\path" }, "C:\\Users\\maker"), undefined);
     assert.equal(studioLogFolder("linux", {}, "/home/maker"), undefined);
+    const roblox = "/home/maker/.var/app/org.vinegarhq.Vinegar/data/vinegar/appdata/Roblox";
+    assert.equal(studioLogFolder("linux", {}, "/home/maker", roblox), `${roblox}/logs`, "in Vinegar's Studio on Linux");
+    assert.equal(studioLogFolder("linux", {}, "/home/maker", "appdata/Roblox"), undefined);
+    assert.equal(studioLogFolder("darwin", {}, "/Users/maker", roblox), "/Users/maker/Library/Logs/Roblox");
   });
 });
 

@@ -169,6 +169,8 @@ const FIXTURE_SAFE = [
   "studio:boot.quit",
   // Recolours this window's own title-bar controls; nothing outside the window changes.
   "studio:window.controls",
+  // Resizes and moves this window, and keeps it above others; nothing outside the window changes.
+  "studio:window.beside",
   // Reads which update main holds; a fixture profile never downloads one (update-ready seeds a stand-in).
   "studio:update",
   // A studio:dev launch never checks (`autoUpdateDecision`): it answers off, or the update-ready stand-in.
@@ -269,11 +271,15 @@ const FIXTURE_SAFE = [
   "studio:preview.state",
   "studio:preview.live",
   // Live's play-time models: the state and practice answers reach only the app's own helper on this
-  // computer's loopback. Real models answer only where the core may spend (`previewAiLive`, never in
-  // a fixture launch): there the call answers the unavailable state and nothing starts.
+  // computer's loopback. Real models, and a plan of the person's own, answer only where the core may
+  // spend (`previewAiLive`, never in a fixture launch): there the call answers the unavailable state
+  // and nothing starts.
   "studio:preview-ai.state",
   "studio:preview-ai.real",
+  "studio:preview-ai.plan",
   "studio:preview-ai.practice",
+  // Names the same loopback helper to the Unreal editor, in a file in the game's own folder.
+  "studio:preview-ai.editor",
   // The answer to a game's microphone ask in Live; a fixture's preview has no microphone to open.
   "studio:preview-ai.mic",
   "studio:build.preview",
@@ -369,6 +375,13 @@ const FIXTURE_SAFE = [
   "studio:play.sessions",
   // A like from a game's page: a fixture launch's likes answer signed out (`dev/fixture-play.ts`).
   "studio:play.like",
+  // A native game's AI budget: a fixture launch answers the read, the quote, Approve and Stop from
+  // its own data (`dev/fixture-ai-budget.ts`), signed out unless it asks for its fixture account, so
+  // no socket opens and no credits are spent.
+  "studio:play.ai-budget",
+  "studio:play.ai-budget-open",
+  "studio:play.ai-budget-confirm",
+  "studio:play.ai-budget-stop",
   // The viewer header's controls: a fixture launch's likes, tickets and invites answer signed out, even with its account.
   "studio:play.control",
   // The bar's layer says what holds it up; no socket.
@@ -397,6 +410,18 @@ const FIXTURE_SAFE = [
   "studio:play.stats",
   "studio:play.creators",
   "studio:play.credits",
+  // A game's analytics, which only its creator sees: a fixture launch answers every report, the
+  // events as they arrive and the campaign links from its own made-up, self-consistent numbers
+  // (`dev/fixture-game-analytics/`), signed out unless it asks for its fixture account.
+  "studio:play.game-report",
+  "studio:play.game-events",
+  "studio:play.campaign-links",
+  // A saved or removed campaign link or funnel: a fixture launch keeps it in memory for the launch,
+  // so no socket opens.
+  "studio:play.campaign-link-save",
+  "studio:play.campaign-link-remove",
+  "studio:play.funnel-save",
+  "studio:play.funnel-remove",
   // The asset library and Save, Share and Add: a fixture launch answers from its own made-up
   // library (`dev/fixture-asset-library.ts`), signed out unless it asks for its fixture account;
   // a share or a save lasts the launch, and Add writes only into the fixture's own game.

@@ -658,6 +658,98 @@ test("a saved-paths file Genex cannot read hides no CLI: a BOM is read, anything
   }
 });
 
+/** A saved-paths file as a person types it on Windows: every backslash written once. */
+function typedByHand(paths: Record<string, string>): string {
+  return JSON.stringify(paths).replaceAll("\\\\", "\\");
+}
+
+test("a saved path typed with single backslashes is read as the path it spells", async () => {
+  // On Windows these are folders; elsewhere one folder whose name holds the backslashes.
+  const typed = [
+    { file: await cli("typed/a\\nvm4w\\@opencode/codex", "typed 4.0.0"), why: "\\@ is no JSON escape" },
+    {
+      file: await cli("typed/b\\nvm\\bin\\tools/codex", "typed 4.1.0"),
+      why: "\\n, \\b and \\t are escapes a path never means",
+    },
+    { file: await cli("typed/c\\users\\x41/codex", "typed 4.2.0"), why: "\\u and \\x start no escape here" },
+  ];
+  try {
+    for (const [index, { file, why }] of typed.entries()) {
+      const settings = path.join(root, `typed-saved-${index}/settings.json`);
+      await mkdir(path.dirname(settings), { recursive: true });
+      const text = typedByHand({ codex: file });
+      assert.ok(text.includes("\\") && !text.includes("\\\\"), "the fixture holds single backslashes");
+      await writeFile(settings, text);
+      const problems: string[] = [];
+      configureCodingClis(settings, [], options, (problem) => problems.push(problem));
+      const found = await resolveCodingCli("codex", undefined, undefined, true);
+      assert.equal(found.status.path, file, why);
+      assert.equal(found.status.selection, "manual", why);
+      assert.equal(problems.length, 0, why);
+    }
+  } finally {
+    configureCodingClis(path.join(root, "settings.json"), [], options);
+  }
+});
+
+test("a correctly escaped saved path keeps its meaning beside one typed by hand", async () => {
+  const escaped = await cli("mixed/a\\escaped/codex", "mixed 5.0.0");
+  const typed = await cli("mixed/b\\@typed/claude", "mixed 5.1.0");
+  const settings = path.join(root, "mixed-saved/settings.json");
+  await mkdir(path.dirname(settings), { recursive: true });
+  await writeFile(
+    settings,
+    `{"codex": ${JSON.stringify(escaped)}, "claude-code": ${typedByHand({ p: typed }).slice(5, -1)}}`,
+  );
+  try {
+    configureCodingClis(settings, [], options);
+    assert.equal((await resolveCodingCli("codex", undefined, undefined, true)).status.path, escaped);
+    assert.equal((await resolveCodingCli("claude-code", undefined, undefined, true)).status.path, typed);
+  } finally {
+    configureCodingClis(path.join(root, "settings.json"), [], options);
+  }
+});
+
+test("a saved-paths file Genex cannot read is reported once, by name, and said in the CLI's status", async () => {
+  const automatic = await cli("reported/auto/codex", "auto 6.0.0");
+  const settings = path.join(root, "reported-saved/settings.json");
+  await mkdir(path.dirname(settings), { recursive: true });
+  const problems: string[] = [];
+  const discovery = { ...options, loginPath: path.dirname(automatic) };
+  try {
+    configureCodingClis(settings, [], discovery, (problem) => problems.push(problem));
+    const none = await resolveCodingCli("codex", undefined, undefined, true);
+    assert.equal(problems.length, 0, "no file is no problem");
+    assert.ok(!none.status.detail.includes(settings));
+
+    await writeFile(settings, '{"codex": ');
+    const found = await resolveCodingCli("codex", undefined, undefined, true);
+    await resolveCodingCli("claude-code", undefined, undefined, true);
+    assert.equal(found.status.path, automatic, "the automatic CLI still serves");
+    assert.equal(problems.length, 1, "said once, not at every read");
+    assert.ok(problems.join().includes(settings), "names the file");
+    assert.ok(found.status.detail.includes(settings), "the status says which file");
+
+    await rm(settings);
+    const gone = await resolveCodingCli("codex");
+    assert.ok(!gone.status.detail.includes(settings), "a kept answer does not repeat a notice that no longer holds");
+    await writeFile(settings, `{"codex": "${'\\"'.repeat(20_000)}`);
+    const long = await resolveCodingCli("codex");
+    assert.ok(long.status.detail.includes(settings), "nor hide a new one; a very long file is refused, not searched");
+    assert.equal(problems.length, 2);
+
+    await writeFile(settings, JSON.stringify({ codex: automatic }));
+    const mended = await resolveCodingCli("codex", undefined, undefined, true);
+    assert.equal(mended.status.selection, "manual");
+    assert.ok(!mended.status.detail.includes(settings), "a mended file clears the notice");
+    await writeFile(settings, "[]");
+    await resolveCodingCli("codex", undefined, undefined, true);
+    assert.equal(problems.length, 3, "a file damaged again is said again");
+  } finally {
+    configureCodingClis(path.join(root, "settings.json"), [], options);
+  }
+});
+
 test("a saved path that stopped working yields to a working automatic installation", async () => {
   const settings = path.join(root, "fallback-host/settings.json");
   const automatic = await cli("fallback/auto/codex", "auto 2.0.0");

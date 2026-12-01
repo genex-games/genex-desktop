@@ -81,6 +81,8 @@ import type { HealthFinding } from "../shared/preview-contract.ts";
 import type { CommandState } from "./state/command-runs.ts";
 import type { JobState } from "./panels/plugins/genex/genex-view.ts";
 import { InstallLine, type InstallLineView } from "./play/native-model.ts";
+import { SheetFailure } from "./play/ai-budget-model.ts";
+import { AiBudgetPeriod } from "../shared/play-ai-budget.ts";
 import { formatList, intlLocale, t, tc } from "../shared/i18n.ts";
 import { JUDGE_PLAY_TOOL_NAME } from "../shared/chat-judge.ts";
 import {
@@ -6503,6 +6505,104 @@ export function notHereWords(
   }
 }
 
+/** An amount of credits as genex.games counted it, in the reader's digits. */
+const creditsShown = (credits: number): string =>
+  new Intl.NumberFormat(intlLocale(), { maximumFractionDigits: 2 }).format(credits);
+
+/** A native game's AI budget: the line under its page's primary block and the sheet that sets it (`play/AiBudget.tsx`). */
+export const AI_BUDGET_WORDS = {
+  /** The line: the game uses AI and no budget runs. The state, then the one thing to press. */
+  off: t("AI is off in this game"),
+  turnOn: t("Turn AI on"),
+  unavailable: t("This game’s AI isn’t available right now."),
+  voice: t("This game’s voice AI isn’t available in the app yet."),
+  /** The line while a budget runs: its state as words. */
+  on: t("AI is on"),
+  /** It runs, but the account has too few credits for the next call. */
+  paused: t("AI is paused: not enough Genex credits"),
+  /**
+   * A running budget's numbers are never a bare pair ("198 of 200" read as what one call cost):
+   * each stands under its own word, and credits set aside for calls still running are named.
+   */
+  used: t("Used"),
+  left: t("Left"),
+  amount: (credits: number) => creditsShown(credits),
+  limitLine: (limit: number, held: number) =>
+    held > 0
+      ? t(
+          "Limit {limit, plural, one {{shown} credit} other {{shown} credits}} · {held} on hold for requests still running",
+          { limit, shown: creditsShown(limit), held: creditsShown(held) },
+        )
+      : t("Limit {limit, plural, one {{shown} credit} other {{shown} credits}}", {
+          limit,
+          shown: creditsShown(limit),
+        }),
+  turnOff: t("Turn AI off"),
+  change: t("Change limit"),
+  /** Turn AI off asks once, on the line itself. */
+  stopAsk: t("Turn AI off in this game?"),
+  stopKeep: t("Keep it on"),
+  stopping: t("Turning AI off…"),
+  stopFailed: t("Couldn’t turn AI off. Try again."),
+  // The sheet.
+  /** The title is the question, the one sentence under it says who pays, and the limit is the largest thing. */
+  title: (game: string) => t("Let {game} use AI?", { game }),
+  what: t("You pay for what it uses from your Genex credits, up to this limit."),
+  details: t("Details"),
+  /** A short tag for the unusual fact; its whole sentence is under Details. */
+  replacesTag: t("Replaces the budget running now"),
+  /** What the game uses, by the names genex.games gave, an AI judge last; null with nothing to name. */
+  uses: (models: readonly string[], judge: boolean): string | null => {
+    const used = judge ? [...models, t("an AI judge")] : models;
+    return used.length > 0 ? t("It uses {models}.", { models: formatList(used) }) : null;
+  },
+  perCall: (credits: number) =>
+    t("At most {n, plural, one {{shown} credit} other {{shown} credits}} for one call.", {
+      n: credits,
+      shown: creditsShown(credits),
+    }),
+  estimate: {
+    [AiBudgetPeriod.Session]: (credits: number) =>
+      t("The game estimates about {n, plural, one {{shown} credit} other {{shown} credits}} per session.", {
+        n: credits,
+        shown: creditsShown(credits),
+      }),
+    [AiBudgetPeriod.Hour]: (credits: number) =>
+      t("The game estimates about {n, plural, one {{shown} credit} other {{shown} credits}} per hour.", {
+        n: credits,
+        shown: creditsShown(credits),
+      }),
+    [AiBudgetPeriod.Minute]: (credits: number) =>
+      t("The game estimates about {n, plural, one {{shown} credit} other {{shown} credits}} per minute.", {
+        n: credits,
+        shown: creditsShown(credits),
+      }),
+  } satisfies Record<AiBudgetPeriod, (credits: number) => string>,
+  limit: t("Limit"),
+  limitValue: (credits: number) =>
+    t("{n, plural, one {{shown} credit} other {{shown} credits}}", { n: credits, shown: creditsShown(credits) }),
+  replaces: t("Approving replaces the AI budget already running for this game."),
+  ends: t("It ends when you stop it, when you sign out of Genex, or after 24 hours."),
+  /** The button repeats what it allows, so the sheet is answerable from the button alone. */
+  allow: (credits: number) =>
+    t("Allow {n, plural, one {{shown} credit} other {{shown} credits}}", { n: credits, shown: creditsShown(credits) }),
+  allowing: t("Allowing…"),
+  notNow: t("Not now"),
+  loading: t("Reading the AI budget…"),
+  failure: {
+    [SheetFailure.Credits]: t("You don’t have enough Genex credits for this budget."),
+    [SheetFailure.Email]: t("Verify your Genex account’s email to pay with credits, then try again."),
+    [SheetFailure.Expired]: t("That took too long, so the budget has to be read again."),
+    [SheetFailure.Paused]: t("AI in games is paused right now. Try again later."),
+    [SheetFailure.Unavailable]: t("This game’s AI isn’t available right now."),
+    [SheetFailure.SignedOut]: t("Sign in to Genex to turn AI on."),
+    [SheetFailure.Other]: t("Couldn’t set the budget. Try again."),
+  } satisfies Record<SheetFailure, string>,
+  getCredits: t("Get credits"),
+  tryAgain: t("Try again"),
+  signIn: t("Sign in"),
+} as const;
+
 /** Who took a check, for the sources that played the build. */
 export const PLAYED_SOURCE_WORDS: Record<InteractionSource, string> = {
   [InteractionSource.IndependentPlaytester]: t("Independent playtester"),
@@ -6560,6 +6660,8 @@ export const GAME_PLAY_WORDS = {
 export const UNREAL_WORDS = {
   /** The Live tab's line under the project's name, in place of the web page. */
   stageStatus: t("Plays in the Unreal editor."),
+  /** Under Live's AI bar on the Unreal card: a play keeps the helper it began with. */
+  playAiNote: t("A change here applies from the next Play in Unreal."),
   open: t("Open in Unreal"),
   opening: t("Opening…"),
   /** The Live card for each step of the game's own project (`stage-status`). */

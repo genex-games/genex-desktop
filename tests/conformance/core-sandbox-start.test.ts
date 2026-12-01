@@ -4,8 +4,10 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { SendFailure } from "../../src/shared/composer.ts";
-import { errorCodeIn } from "../../src/shared/errors.ts";
+import { CodedError, errorCodeIn } from "../../src/shared/errors.ts";
 import { DispatchActionType } from "../../src/shared/protocol.ts";
+import { AgentsStartStage } from "../../src/shared/boot.ts";
+import { agentsStartTracker } from "../../src/main/boot-gate.ts";
 import { coreLite } from "../helpers/core-lite.ts";
 
 /** How long a message sent during the start gets to go on its own, if nothing holds it. */
@@ -113,6 +115,72 @@ describe("a message sent while the agents start", () => {
       sandboxFailed.reject(new Error("srt-win wfp verify failed"));
       await starting;
       await refused;
+    } finally {
+      await close();
+    }
+  });
+});
+
+describe("a Resume pressed while the agents start", () => {
+  // Field case (Windows, 0.2.11): the app reopened on a paused build and the person pressed its
+  // Resume six times in the 11 s before the harness was up; each was refused as harness_not_running,
+  // while a message they sent at the same time waited and went.
+  it("waits for the agents and resumes once they are up", async () => {
+    const { core, close } = await coreLite();
+    const sandboxUp = sandboxStart();
+    const runId = "run-paused";
+    const threadId = await core.store.createThread({ title: "paused build" });
+    await core.store.writeArtifact(threadId, `autopilot_${runId}`, { phase: "paused" });
+    let harnessUp = false;
+    const resumed: string[] = [];
+    core.sandbox.ensureReady = () => sandboxUp.promise;
+    core.host.start = async () => {
+      harnessUp = true;
+    };
+    core.host.dispatch = async (action) => {
+      if (!harnessUp) throw new CodedError(SendFailure.HarnessNotRunning, "the agents are not running");
+      if (action.type === DispatchActionType.AutopilotResume) resumed.push(action.runId);
+      return undefined;
+    };
+    try {
+      const starting = core.start();
+      const resume = core.resumeAutopilot(runId);
+      await Promise.race([resume.catch(() => undefined), sleep(UNHELD_SEND_MS)]);
+      sandboxUp.resolve();
+      await starting;
+      await resume;
+      assert.deepEqual(resumed, [runId]);
+    } finally {
+      await close();
+    }
+  });
+});
+
+describe("how far a failed start of the agents got", () => {
+  // Field case: 76 `agents_start_failed` in 30 days on 16 Windows installs all said only
+  // harness_failed, so nothing told a sandbox that would not start from a harness that would not.
+  it("names the sandbox when the sandbox's start is what failed", async () => {
+    const tracker = agentsStartTracker();
+    const { core, close } = await coreLite({ markBoot: (mark) => tracker.mark(mark) });
+    core.sandbox.ensureReady = () => Promise.reject(new Error("srt-win wfp verify failed"));
+    try {
+      tracker.begin();
+      await assert.rejects(core.start());
+      assert.equal(tracker.stage, AgentsStartStage.Sandbox);
+    } finally {
+      await close();
+    }
+  });
+
+  it("names the harness's process when the harness would not come up", async () => {
+    const tracker = agentsStartTracker();
+    const { core, close } = await coreLite({ markBoot: (mark) => tracker.mark(mark) });
+    core.sandbox.ensureReady = async () => undefined;
+    core.host.start = () => Promise.reject(new Error("harness did not report ready within timeout"));
+    try {
+      tracker.begin();
+      await assert.rejects(core.start());
+      assert.equal(tracker.stage, AgentsStartStage.HarnessSpawn);
     } finally {
       await close();
     }

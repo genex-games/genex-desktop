@@ -1,5 +1,5 @@
 /**
- * Where Roblox Studio is on a Mac and on Windows, and whether it runs, read through an injected
+ * Where Roblox Studio is on a Mac, on Windows and on Linux (under Vinegar), and whether it runs, read through an injected
  * file system and runner: what counts as installed, which version folder wins, what is refused
  * (a link out of /Applications, a path of the other system, `..`), and that nothing under the
  * person's Documents folder is ever touched.
@@ -11,6 +11,7 @@ import {
   type LocateDeps,
   type LocateFs,
   type LocateStat,
+  linuxRobloxFolder,
   locateStudio,
   pgrepRunning,
   type Run,
@@ -307,6 +308,178 @@ describe("Roblox Studio on Windows", () => {
   });
 });
 
+const LINUX_HOME = "/home/maker";
+const FLATPAK_DATA = `${LINUX_HOME}/.var/app/org.vinegarhq.Vinegar/data/vinegar`;
+const SYSTEM_DATA = `${LINUX_HOME}/.local/share/vinegar`;
+const VINEGAR_VERSION = "version-4e0d6381db804162";
+
+/** Vinegar's data folder with one Studio version, its MCP server, its Wine and its prefix. */
+function vinegarData(data: string, version = VINEGAR_VERSION, mtimeMs = 1_000): Record<string, Entry> {
+  return {
+    [data]: { kind: "dir" },
+    [`${data}/versions`]: { kind: "dir" },
+    [`${data}/versions/${version}`]: { kind: "dir" },
+    [`${data}/versions/${version}/RobloxStudioBeta.exe`]: { kind: "file", mtimeMs },
+    [`${data}/versions/${version}/StudioMCP.exe`]: { kind: "file" },
+    [`${data}/kombucha`]: { kind: "link", to: `${data}/kombucha-wine-11.6` },
+    [`${data}/kombucha-wine-11.6`]: { kind: "dir" },
+    [`${data}/kombucha-wine-11.6/bin`]: { kind: "dir" },
+    [`${data}/kombucha-wine-11.6/bin/wine`]: { kind: "file" },
+    [`${data}/prefixes`]: { kind: "dir" },
+    [`${data}/prefixes/studio`]: { kind: "dir" },
+  };
+}
+
+/** Local AppData as Vinegar 1.9.2 and later keeps it, with Studio's Roblox folder. */
+const newAppData = (data: string): Record<string, Entry> => ({
+  [`${data}/appdata`]: { kind: "dir" },
+  [`${data}/appdata/Roblox`]: { kind: "dir" },
+});
+
+/** Local AppData inside the prefix, as an older Vinegar's prefix keeps it, for each of `users`. */
+function prefixAppData(data: string, users: string[]): Record<string, Entry> {
+  const root = `${data}/prefixes/studio/drive_c/users`;
+  const entries: Record<string, Entry> = {
+    [`${data}/prefixes/studio/drive_c`]: { kind: "dir" },
+    [root]: { kind: "dir" },
+    [`${root}/Public`]: { kind: "dir" },
+  };
+  for (const user of users) {
+    entries[`${root}/${user}`] = { kind: "dir" };
+    entries[`${root}/${user}/AppData/Local/Roblox`] = { kind: "dir" };
+  }
+  return entries;
+}
+
+function linux(entries: Record<string, Entry>, env: NodeJS.ProcessEnv = {}, home = LINUX_HOME) {
+  const fs = fakeFs(entries, path.posix);
+  const { run, calls } = fakeRun({});
+  const deps: LocateDeps = { platform: "linux", env, home, fs, run };
+  return { deps, fs, calls };
+}
+
+describe("Roblox Studio on Linux, under Vinegar", () => {
+  it("is found in the Flatpak's data folder, with StudioMCP.exe, Vinegar's Wine and the Plugins folder", async () => {
+    const disk = {
+      ...vinegarData(FLATPAK_DATA),
+      ...newAppData(FLATPAK_DATA),
+      "/usr/bin/flatpak": { kind: "file" } as Entry,
+    };
+    const { deps, calls } = linux(disk);
+    const studio = `${FLATPAK_DATA}/versions/${VINEGAR_VERSION}/RobloxStudioBeta.exe`;
+    assert.deepEqual(await locateStudio(deps), {
+      installed: true,
+      install: {
+        app: studio,
+        studio,
+        mcp: `${FLATPAK_DATA}/versions/${VINEGAR_VERSION}/StudioMCP.exe`,
+        plugins: `${FLATPAK_DATA}/appdata/Roblox/Plugins`,
+        vinegar: {
+          data: FLATPAK_DATA,
+          flatpak: true,
+          program: "/usr/bin/flatpak",
+          prefix: `${FLATPAK_DATA}/prefixes/studio`,
+          wine: `${FLATPAK_DATA}/kombucha/bin/wine`,
+          roblox: `${FLATPAK_DATA}/appdata/Roblox`,
+        },
+      },
+    });
+    assert.deepEqual(calls, [], "no program is run to find it");
+    assert.equal(await linuxRobloxFolder(deps), `${FLATPAK_DATA}/appdata/Roblox`);
+  });
+
+  it("is found in a Vinegar installed on the system, by ~/.local/share and by XDG_DATA_HOME", async () => {
+    const disk = {
+      ...vinegarData(SYSTEM_DATA),
+      ...newAppData(SYSTEM_DATA),
+      "/usr/local/bin/vinegar": { kind: "file" } as Entry,
+    };
+    const found = await locateStudio(linux(disk).deps);
+    assert.equal(found.installed && found.install.vinegar?.program, "/usr/local/bin/vinegar");
+    assert.equal(found.installed && found.install.vinegar?.flatpak, false);
+    const moved = "/data/share/vinegar";
+    const elsewhere = { ...vinegarData(moved), "/data/share": { kind: "dir" } as Entry };
+    const byXdg = await locateStudio(linux(elsewhere, { XDG_DATA_HOME: "/data/share" }).deps);
+    assert.equal(byXdg.installed && byXdg.install.vinegar?.data, moved);
+    for (const hostile of ["relative/share", "/data/../etc", "C:\\Users\\maker"])
+      assert.deepEqual(
+        await locateStudio(linux(elsewhere, { XDG_DATA_HOME: hostile }).deps),
+        { installed: false, miss: StudioMiss.NotInstalled },
+        `XDG_DATA_HOME ${hostile} is not looked in`,
+      );
+  });
+
+  it("takes the Vinegar with the newer Studio when the Flatpak and the system both hold one", async () => {
+    const disk = {
+      ...vinegarData(FLATPAK_DATA, VINEGAR_VERSION, 1_000),
+      ...vinegarData(SYSTEM_DATA, "version-1122334455667788", 2_000),
+    };
+    const found = await locateStudio(linux(disk).deps);
+    assert.equal(found.installed && found.install.vinegar?.data, SYSTEM_DATA);
+  });
+
+  it("finds Roblox's folder inside an older prefix by its one user, and never guesses between two", async () => {
+    const old = { ...vinegarData(FLATPAK_DATA), ...prefixAppData(FLATPAK_DATA, ["maker"]) };
+    const roblox = `${FLATPAK_DATA}/prefixes/studio/drive_c/users/maker/AppData/Local/Roblox`;
+    const found = await locateStudio(linux(old).deps);
+    assert.equal(found.installed && found.install.plugins, `${roblox}/Plugins`);
+    assert.equal(found.installed && found.install.vinegar?.roblox, roblox);
+    const two = { ...vinegarData(FLATPAK_DATA), ...prefixAppData(FLATPAK_DATA, ["maker", "steamuser"]) };
+    const unsure = await locateStudio(linux(two).deps);
+    assert.equal(unsure.installed, true);
+    assert.equal(unsure.installed && unsure.install.vinegar?.roblox, undefined);
+  });
+
+  it("is installed without an MCP server, a Wine or a Vinegar program when those are missing", async () => {
+    const disk = vinegarData(SYSTEM_DATA);
+    delete disk[`${SYSTEM_DATA}/versions/${VINEGAR_VERSION}/StudioMCP.exe`];
+    delete disk[`${SYSTEM_DATA}/kombucha`];
+    const found = await locateStudio(linux(disk).deps);
+    assert.equal(found.installed, true);
+    if (!found.installed) return;
+    assert.equal(found.install.mcp, undefined);
+    assert.deepEqual(found.install.vinegar, {
+      data: SYSTEM_DATA,
+      flatpak: false,
+      prefix: `${SYSTEM_DATA}/prefixes/studio`,
+    });
+    assert.equal(found.install.plugins, `${SYSTEM_DATA}/appdata/Roblox/Plugins`, "named before Studio's first run");
+  });
+
+  it("is missing with no Vinegar, an empty versions folder, or a version folder or program that is a link", async () => {
+    const none = { installed: false, miss: StudioMiss.NotInstalled };
+    assert.deepEqual(await locateStudio(linux({}).deps), none);
+    assert.deepEqual(
+      await locateStudio(
+        linux({ [FLATPAK_DATA]: { kind: "dir" }, [`${FLATPAK_DATA}/versions`]: { kind: "dir" } }).deps,
+      ),
+      none,
+    );
+    const linkedFolder = vinegarData(FLATPAK_DATA);
+    linkedFolder[`${FLATPAK_DATA}/versions/${VINEGAR_VERSION}`] = { kind: "link", to: "/tmp/elsewhere" };
+    assert.deepEqual(await locateStudio(linux(linkedFolder).deps), none);
+    const linkedProgram = vinegarData(FLATPAK_DATA);
+    linkedProgram[`${FLATPAK_DATA}/versions/${VINEGAR_VERSION}/RobloxStudioBeta.exe`] = {
+      kind: "link",
+      to: "/tmp/evil.exe",
+    };
+    assert.deepEqual(await locateStudio(linux(linkedProgram).deps), none);
+  });
+
+  it("refuses a home that isn't a Linux path, and reads nothing", async () => {
+    for (const home of ["C:\\Users\\maker", "home/maker", "/home/maker/../other"]) {
+      const { deps, fs } = linux(vinegarData(FLATPAK_DATA), {}, home);
+      assert.deepEqual(await locateStudio(deps), { installed: false, miss: StudioMiss.OtherSystem });
+      assert.deepEqual(fs.touched, []);
+    }
+  });
+
+  it("has no Roblox folder to name on another system or with no Studio", async () => {
+    assert.equal(await linuxRobloxFolder(linux({}).deps), undefined);
+    assert.equal(await linuxRobloxFolder(mac(MAC_INSTALLED).deps), undefined);
+  });
+});
+
 describe("whether Roblox Studio runs", () => {
   it("parses pgrep: pids mean running, exit 1 means not", () => {
     assert.equal(pgrepRunning({ code: 0, stdout: "4530\n" }), true);
@@ -332,6 +505,12 @@ describe("whether Roblox Studio runs", () => {
       true,
     );
     assert.deepEqual(onMac.calls, [{ file: "/usr/bin/pgrep", args: ["-x", "RobloxStudio"] }]);
+
+    const onLinux = fakeRun({ "/usr/bin/pgrep": { code: 0, stdout: "20114\n" } });
+    const linuxDeps = { platform: "linux" as const, env: {}, home: LINUX_HOME, fs: fakeFs({}, path.posix) };
+    assert.equal(await studioRunning({ ...linuxDeps, run: onLinux.run }), true);
+    assert.deepEqual(onLinux.calls, [{ file: "/usr/bin/pgrep", args: ["-x", "RobloxStudioBet"] }]);
+    assert.equal(await studioRunning({ ...linuxDeps, run: fakeRun({}).run }), false, "no pgrep reads as not running");
 
     const tasklist = "D:\\Windows\\System32\\tasklist.exe";
     const onWindows = fakeRun({ [tasklist]: { code: 0, stdout: '"RobloxStudioBeta.exe","1","Console","1","1 K"' } });

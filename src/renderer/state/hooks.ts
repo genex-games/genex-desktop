@@ -11,6 +11,7 @@ import type { BootStore, BootStoreState } from "./boot.ts";
 import type { CommandRunsState } from "./command-runs.ts";
 import type { EnginesState } from "./engines.ts";
 import type { EventLogState } from "./event-log.ts";
+import type { GameAnalyticsState } from "./game-analytics.ts";
 import type { LaunchState } from "./launch.ts";
 import type { LayoutState } from "./layout.ts";
 import type { LibraryState } from "./library.ts";
@@ -19,6 +20,7 @@ import type { PeopleState } from "./people.ts";
 import type { ItemsState } from "./items.ts";
 import type { GenexReviewState } from "./genex-review.ts";
 import type { PreviewAiStoreState } from "./preview-ai.ts";
+import type { AiBudgetState } from "./ai-budget.ts";
 import type { PlayState } from "./play.ts";
 import type { PluginsState } from "./plugins.ts";
 import type { ProviderUsageState } from "./provider-usage.ts";
@@ -42,12 +44,17 @@ export const useEngines = <T>(select: Selector<EnginesState, T>): T => useStore(
 export const usePlugins = <T>(select: Selector<PluginsState, T>): T => useStore(studio().plugins, select);
 export const usePlay = <T>(select: Selector<PlayState, T>): T => useStore(studio().play, select);
 export const usePeople = <T>(select: Selector<PeopleState, T>): T => useStore(studio().people, select);
+/** The analytics of the account's games as last read (`game-analytics.ts`). */
+export const useGameAnalytics = <T>(select: Selector<GameAnalyticsState, T>): T =>
+  useStore(studio().gameAnalytics, select);
 export const useItems = <T>(select: Selector<ItemsState, T>): T => useStore(studio().items, select);
 /** The sidebar's line under each game on Genex (`genex-review.ts`). */
 export const useGenexReviewLines = <T>(select: Selector<GenexReviewState, T>): T =>
   useStore(studio().genexReview, select);
 /** Live's play-time models and microphone ask per game (`preview-ai.ts`). */
 export const usePreviewAi = <T>(select: Selector<PreviewAiStoreState, T>): T => useStore(studio().previewAi, select);
+/** Native games' AI budgets, by the game's address (`ai-budget.ts`). */
+export const useAiBudget = <T>(select: Selector<AiBudgetState, T>): T => useStore(studio().aiBudget, select);
 export const useSharing = <T>(select: Selector<SharingState, T>): T => useStore(studio().sharing, select);
 export const useAgentScreens = <T>(select: Selector<AgentScreensState, T>): T =>
   useStore(studio().agentScreens, select);

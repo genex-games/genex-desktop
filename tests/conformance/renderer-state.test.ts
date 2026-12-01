@@ -36,6 +36,7 @@ import {
 import {
   busyThreadIds,
   gameRemovedFromThreads,
+  gamesWorking,
   harnessDown,
   initialThreads,
   personFirstLabel,
@@ -370,6 +371,16 @@ describe("the threads store: the open game is derived from the open chat", () =>
       ],
       ["b"],
     );
+  });
+
+  it("names the games whose chat is working, each once and in order", () => {
+    const two = statusReported(loaded, {
+      "rift-chat": { status: "director", since: 2 },
+      "pond-chat": { status: "building", since: 1 },
+      studio: { status: "working", since: 1 },
+    });
+    assert.equal(gamesWorking(two), "pond\nrift", "the Studio chat has no game");
+    assert.equal(gamesWorking(statusReported(two, { "pond-chat": { status: "idle", since: 3 } })), "");
   });
 
   it("removing the stage's game opens home and forgets the return to it", () => {
@@ -707,7 +718,7 @@ describe("agent screens, toasts and layout", () => {
     const layout = createLayoutStore(storage);
     assert.deepEqual(
       { ...layout.getState() },
-      { sidebarOpen: false, chatWidth: 500, stageView: "assets", chatDragWidth: null },
+      { sidebarOpen: false, chatWidth: 500, stageView: "assets", chatDragWidth: null, beside: false },
     );
     layout.setState((state) => chatWidthDragged(state, 900), true);
     layout.setState((state) => chatWidthDragged(state, 450), true);
@@ -722,7 +733,7 @@ describe("agent screens, toasts and layout", () => {
     const fresh = createLayoutStore(memoryStorage({ "studio.chatWidth": "9000", "studio.previewView": "gone" }));
     assert.deepEqual(
       { ...fresh.getState() },
-      { sidebarOpen: true, chatWidth: 434, stageView: "live", chatDragWidth: null },
+      { sidebarOpen: true, chatWidth: 434, stageView: "live", chatDragWidth: null, beside: false },
     );
   });
 

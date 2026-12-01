@@ -7,6 +7,7 @@ import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import {
   createStudioClient,
+  linuxRuntimeEnv,
   parseStudios,
   type SpawnStudioMcp,
   personEnv,
@@ -17,6 +18,7 @@ import {
   systemStudioClientDeps,
 } from "../../src/plugins/roblox/studio-client.ts";
 import type { LocateStat } from "../../src/plugins/roblox/studio-locate.ts";
+import type { Vinegar } from "../../src/plugins/roblox/studio-vinegar.ts";
 import { tmpDir } from "../helpers/tmp.ts";
 
 const FAKE = path.resolve(import.meta.dirname, "../fixtures/fake-roblox-studio-mcp.mjs");
@@ -169,7 +171,7 @@ test("StudioMCP gets the person's real home even when the bridge runs with anoth
   const saved = process.env.HOME;
   process.env.HOME = path.join(dir, "bridge-home");
   try {
-    const deps = { ...systemStudioClientDeps(async () => MAC_MCP), platform: "darwin" as const };
+    const deps = { ...systemStudioClientDeps(async () => ({ mcp: MAC_MCP })), platform: "darwin" as const };
     const client = createStudioClient({ ...deps, fs: disk({ [MAC_MCP]: PLAIN_FILE }), spawn: fake.run });
     try {
       await client.studios();
@@ -251,9 +253,12 @@ test("on Windows, StudioMCP gets the person's own profile even when the host gav
 });
 
 test("the client built for this computer takes the environment it is given, and this process's by default", () => {
+  // On Linux the session's runtime folder is filled in when missing (`linuxRuntimeEnv`); nothing else changes.
+  const here = (env: NodeJS.ProcessEnv) => linuxRuntimeEnv(env, process.platform, os.userInfo().uid);
   const env = personEnv({ LOCALAPPDATA: "C:\\elsewhere\\AppData\\Local" }, "win32", "C:\\Users\\Ann");
-  assert.equal(systemStudioClientDeps(async () => undefined, env).env, env, "the bridge's, with the person's profile");
-  assert.equal(systemStudioClientDeps(async () => undefined).env, process.env, "the backend's, unchanged");
+  const bridge = systemStudioClientDeps(async () => undefined, env).env;
+  assert.deepEqual(bridge, here(env), "the bridge's, with the person's profile");
+  assert.deepEqual(systemStudioClientDeps(async () => undefined).env, here(process.env), "the backend's, unchanged");
 });
 
 test("hostile StudioMCP launch paths are refused and nothing is started", async () => {
@@ -501,4 +506,75 @@ test("malformed JSON-RPC values cannot crash the connection's reader", async () 
   } finally {
     await client.close();
   }
+});
+
+const VINEGAR_DATA = "/home/ann/.var/app/org.vinegarhq.Vinegar/data/vinegar";
+const LINUX_MCP = `${VINEGAR_DATA}/versions/version-4e0d6381db804162/StudioMCP.exe`;
+const VINEGAR: Vinegar = {
+  data: VINEGAR_DATA,
+  flatpak: true,
+  program: "/usr/bin/flatpak",
+  prefix: `${VINEGAR_DATA}/prefixes/studio`,
+  wine: `${VINEGAR_DATA}/kombucha/bin/wine`,
+};
+
+function linuxDeps(run: SpawnStudioMcp, vinegar: Vinegar | undefined): StudioClientDeps {
+  const env = { PATH: process.env.PATH, HOME: "/tmp/bridge-home", XDG_RUNTIME_DIR: "/run/user/1000" };
+  const fs = disk({ [LINUX_MCP]: PLAIN_FILE });
+  return {
+    ...macDeps(run),
+    platform: "linux",
+    home: "/home/ann",
+    env,
+    mcp: async () => LINUX_MCP,
+    vinegar: async () => vinegar,
+    fs,
+  };
+}
+
+test("on Linux, StudioMCP.exe starts with Vinegar's Wine inside the Flatpak's running sandbox, with the person's home", async () => {
+  const fake = standIn();
+  const client = createStudioClient(linuxDeps(fake.run, VINEGAR));
+  try {
+    assert.equal((await client.studios()).length, 1);
+  } finally {
+    await client.close();
+  }
+  const [launch] = fake.spawned;
+  assert.equal(launch?.file, "/usr/bin/flatpak");
+  assert.deepEqual(launch?.args.slice(0, 4), [
+    "enter",
+    "org.vinegarhq.Vinegar",
+    "/usr/bin/env",
+    `WINEPREFIX=${VINEGAR.prefix}`,
+  ]);
+  assert.deepEqual(launch?.args.slice(-2), [VINEGAR.wine, LINUX_MCP]);
+  assert.ok(launch?.args.includes("WINEDEBUG=-all"), "Wine's debug lines never mix into the MCP stream");
+  assert.equal(launch?.env.HOME, "/home/ann");
+  assert.equal(launch?.env.XDG_RUNTIME_DIR, "/run/user/1000");
+});
+
+test("on Linux, nothing starts without Vinegar's Wine, or from a StudioMCP.exe that is a link", async () => {
+  const fake = standIn();
+  const lost: Vinegar = { data: VINEGAR_DATA, flatpak: true, prefix: VINEGAR.prefix };
+  for (const vinegar of [undefined, lost]) {
+    const client = createStudioClient(linuxDeps(fake.run, vinegar));
+    await assert.rejects(client.studios(), failure(StudioClientFailure.NoWine));
+    await client.close();
+  }
+  const linked = {
+    ...linuxDeps(fake.run, VINEGAR),
+    fs: disk({ [LINUX_MCP]: { ...PLAIN_FILE, file: false, link: true } }),
+  };
+  const client = createStudioClient(linked);
+  await assert.rejects(client.studios(), failure(StudioClientFailure.Refused));
+  await client.close();
+  assert.equal(fake.spawned.length, 0);
+});
+
+test("on Linux, the session's runtime folder is filled in only when the host left it out", () => {
+  assert.equal(linuxRuntimeEnv({}, "linux", 1000).XDG_RUNTIME_DIR, "/run/user/1000");
+  assert.equal(linuxRuntimeEnv({ XDG_RUNTIME_DIR: "/run/user/7" }, "linux", 1000).XDG_RUNTIME_DIR, "/run/user/7");
+  assert.equal(linuxRuntimeEnv({}, "darwin", 501).XDG_RUNTIME_DIR, undefined);
+  assert.equal(linuxRuntimeEnv({}, "win32", -1).XDG_RUNTIME_DIR, undefined);
 });

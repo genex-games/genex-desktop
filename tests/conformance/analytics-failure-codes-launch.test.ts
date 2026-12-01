@@ -25,11 +25,13 @@ import { createIpcHandle, type IpcResult, type IpcSender } from "../../src/main/
 import { MainDiagnostic, type PreviousSession, RendererGone, SessionExit } from "../../src/shared/app-session.ts";
 import { RestartAnswer, UpdateFailure, UpdateFeedState } from "../../src/shared/app-update.ts";
 import {
+  AgentsStartStage,
   SandboxFolderKind,
   BootFailure,
   BootPhase,
   SandboxLaunchCode,
   SandboxProblemCode,
+  SandboxSetupFailure,
   type StartFacts,
   StartPassage,
   StartStep,
@@ -568,6 +570,11 @@ describe("P7: how the app started", () => {
       [ready.start_passed, ready.start_failure, ready.start_retries],
       [[StartPassage.SandboxSetup, StartPassage.FailureRetried], SandboxProblemCode.NotProvisioned, CountBucket.Few],
     );
+    const setUpFailed = launchEvents.appReadyProperties(state, 900, 400, {
+      ...start,
+      failure: SandboxSetupFailure.UserNotCreated,
+    });
+    assert.equal(setUpFailed.start_failure, SandboxSetupFailure.UserNotCreated, "a Set up Windows refused the account");
     assert.equal(
       launchEvents.appReadyProperties(state, 900, 400).start_passed,
       undefined,
@@ -599,15 +606,23 @@ describe("P7: how the app started", () => {
       type: UiEvent.HarnessStartFailed,
       payload: { failure: HOSTILE[4], failureCode: SandboxLaunchCode.ProxyPortsRefused },
     });
-    heard.ui({ type: UiEvent.HarnessStartFailed, payload: { failure: HOSTILE[4], failureCode: HOSTILE[0] } });
+    heard.ui({
+      type: UiEvent.HarnessStartFailed,
+      payload: { failure: HOSTILE[4], failureCode: BootFailure.HarnessFailed, stage: AgentsStartStage.HarnessReady },
+    });
+    heard.ui({
+      type: UiEvent.HarnessStartFailed,
+      payload: { failure: HOSTILE[4], failureCode: HOSTILE[0], stage: HOSTILE[5] },
+    });
     heard.ui({ type: UiEvent.HarnessStartFailed, payload: { failure: HOSTILE[6] } });
     heard.stop();
     const failed = sentOf(sent, AnalyticsEvent.AgentsStartFailed);
     assert.deepEqual(failed, [
-      { code: SandboxProblemCode.IsolationBlocked },
-      { code: SandboxLaunchCode.ProxyPortsRefused },
-      { code: null },
-      { code: null },
+      { code: SandboxProblemCode.IsolationBlocked, stage: null },
+      { code: SandboxLaunchCode.ProxyPortsRefused, stage: null },
+      { code: BootFailure.HarnessFailed, stage: AgentsStartStage.HarnessReady },
+      { code: null, stage: null },
+      { code: null, stage: null },
     ]);
     for (const properties of failed) assertClean("agents_start_failed", properties);
   });

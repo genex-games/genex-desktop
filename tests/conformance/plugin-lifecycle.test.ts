@@ -59,6 +59,17 @@ test("a plugin backend starts with the basics and nothing else of Studio's envir
     assert.equal(windows[name], parent[name as keyof typeof parent], name);
   assert.equal(windows.GITHUB_TOKEN, undefined);
   // A development test of Unity's setup card gives the backend a made-up Mac to look in.
+  // Linux: the desktop session reaches the backend, so an editor it starts has a display; nowhere else.
+  const session = {
+    DISPLAY: ":0",
+    WAYLAND_DISPLAY: "wayland-0",
+    XDG_RUNTIME_DIR: "/run/user/1000",
+    XDG_DATA_HOME: "/data/share",
+    DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/1000/bus",
+  };
+  const linux = pluginBackendEnv({ ...parent, ...session }, "linux");
+  for (const [name, value] of Object.entries(session)) assert.equal(linux[name], value, name);
+  assert.equal(pluginBackendEnv({ ...parent, ...session }, "darwin").DISPLAY, undefined);
   const testMac = pluginBackendEnv({ ...parent, STUDIO_ENGINE_TEST_ROOT: "/tmp/test-mac" }, "darwin");
   assert.equal(testMac.STUDIO_ENGINE_TEST_ROOT, "/tmp/test-mac");
 });

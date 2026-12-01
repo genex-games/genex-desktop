@@ -11,7 +11,7 @@
 import type { AgentScreenEvent, AgentScreenFrame } from "./agent-screen.ts";
 import type { ReadyUpdate, UpdateFailedNote } from "./app-update.ts";
 import type { MainDiagnostic } from "./app-session.ts";
-import type { BootFailureCode, SandboxFolderKind } from "./boot.ts";
+import type { AgentsStartStage, BootFailureCode, SandboxFolderKind } from "./boot.ts";
 import type { DesignChoices, DesignMaking, DesignShown } from "./design-board.ts";
 import type { DesignTold } from "./design-marks.ts";
 import type { AssetDeliveredPayload } from "./game-assets.ts";
@@ -100,7 +100,7 @@ export interface UiEventMap {
   "harness.log": { line: string; stream: "stdout" | "stderr" };
   "harness.boot": Partial<BootNotice>;
   /** The open studio's harness would not start (main's own, never the harness's): why, for its line. */
-  "harness.start-failed": { failure: string; failureCode?: BootFailureCode };
+  "harness.start-failed": { failure: string; failureCode?: BootFailureCode; stage?: AgentsStartStage };
   /**
    * Windows refused the sandbox's write grant on a folder, and the agents started without it: what
    * the folder is, and whether it is on another drive than the person's profile (never its path).

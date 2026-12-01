@@ -29,7 +29,7 @@ import {
   turnOn,
 } from "./mcp-switch.ts";
 import { RobloxSetupError, SetupRefusal } from "./setup-refusal.ts";
-import { isMacPath, isWindowsPath } from "./studio-locate.ts";
+import { isLinuxPath, isMacPath, isWindowsPath } from "./studio-locate.ts";
 import { MESSAGE } from "./words.ts";
 
 /** The helper's file name, in the package and in Studio's Plugins folder. */
@@ -141,8 +141,21 @@ export function helperVersionOf(text: string): number | undefined {
   return mark ? Number(mark[1]) : undefined;
 }
 
-/** Where Roblox keeps its plugins and settings, from the home on a Mac and LOCALAPPDATA on Windows. */
-export function setupPaths(platform: NodeJS.Platform, env: NodeJS.ProcessEnv, home: string): SetupPaths {
+/**
+ * Where Roblox keeps its plugins and settings, from the home on a Mac and LOCALAPPDATA on Windows.
+ * On Linux it is `linuxRoblox`, Roblox's folder in the Local AppData of Vinegar's Studio, which
+ * only the locator can name (`linuxRobloxFolder`).
+ */
+export function setupPaths(
+  platform: NodeJS.Platform,
+  env: NodeJS.ProcessEnv,
+  home: string,
+  linuxRoblox?: string,
+): SetupPaths {
+  if (platform === "linux" && linuxRoblox && isLinuxPath(linuxRoblox)) {
+    const settings = path.posix.join(linuxRoblox, "AssistantSettings");
+    return { guarded: [linuxRoblox], roblox: linuxRoblox, plugins: path.posix.join(linuxRoblox, "Plugins"), settings };
+  }
   if (platform === "darwin" && isMacPath(home)) {
     const roblox = path.posix.join(home, "Documents", "Roblox");
     const settings = path.posix.join(home, "Library", "Roblox", "AssistantSettings");

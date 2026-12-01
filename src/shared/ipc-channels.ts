@@ -27,6 +27,7 @@ import type { PlayPurchaseAnswer } from "./play-purchase.ts";
 import type { PlayCoverType, PlayGameChange } from "./play-manage.ts";
 import type { AvatarStyle, FriendActionRequest, PresenceVisibility } from "./play-people.ts";
 import type { StatsPeriod } from "./play-stats.ts";
+import type { CampaignTags, EventFunnelDraft, EventOrigin, GenexSurface } from "./game-analytics.ts";
 import type { ItemReportReason } from "./store-items.ts";
 import type { MentionRef, MentionRetry } from "./prompt-mention.ts";
 
@@ -41,6 +42,7 @@ export const STUDIO_INVOKE_CHANNELS = {
   "studio:boot.report": "reportSandboxSetup",
   "studio:boot.quit": "quitFromBoot",
   "studio:window.controls": "setWindowControls",
+  "studio:window.beside": "setWindowBeside",
   "studio:update": "readyUpdate",
   "studio:update.restart": "restartToUpdate",
   "studio:update.check": "checkForUpdates",
@@ -210,6 +212,10 @@ export const STUDIO_INVOKE_CHANNELS = {
   "studio:play.sessions": "playSessions",
   "studio:play.reveal-install": "playRevealInstall",
   "studio:play.like": "playLike",
+  "studio:play.ai-budget": "playAiBudget",
+  "studio:play.ai-budget-open": "playAiBudgetOpen",
+  "studio:play.ai-budget-confirm": "playAiBudgetConfirm",
+  "studio:play.ai-budget-stop": "playAiBudgetStop",
   "studio:play.close": "playClose",
   "studio:play.take-game-link": "playTakeGameLink",
   "studio:play.control": "playControl",
@@ -229,6 +235,13 @@ export const STUDIO_INVOKE_CHANNELS = {
   "studio:play.avatarStyle": "playAvatarStyle",
   "studio:play.avatarVariant": "playAvatarVariant",
   "studio:play.stats": "playStats",
+  "studio:play.game-report": "playGameReport",
+  "studio:play.game-events": "playGameEvents",
+  "studio:play.campaign-links": "playCampaignLinks",
+  "studio:play.campaign-link-save": "playCampaignLinkSave",
+  "studio:play.campaign-link-remove": "playCampaignLinkRemove",
+  "studio:play.funnel-save": "playFunnelSave",
+  "studio:play.funnel-remove": "playFunnelRemove",
   "studio:play.creators": "playCreators",
   "studio:play.credits": "playCredits",
   "studio:play.handle-check": "playHandleCheck",
@@ -306,7 +319,9 @@ export const STUDIO_INVOKE_CHANNELS = {
   "studio:preview.live": "previewLive",
   "studio:preview-ai.state": "previewAi",
   "studio:preview-ai.real": "previewAiReal",
+  "studio:preview-ai.plan": "previewAiPlan",
   "studio:preview-ai.practice": "previewAiPractice",
+  "studio:preview-ai.editor": "previewAiEditor",
   "studio:preview-ai.mic": "previewMicAnswer",
   "studio:preview.cover-still": "previewCoverStill",
   "studio:build.problem": "buildProblem",
@@ -360,6 +375,7 @@ export interface StudioInvokePayloads {
   "studio:boot.report": { error: string };
   "studio:boot.quit": undefined;
   "studio:window.controls": Arg<"setWindowControls", 0>;
+  "studio:window.beside": Arg<"setWindowBeside", 0>;
   "studio:update": undefined;
   "studio:update.restart": undefined;
   "studio:update.check": undefined;
@@ -537,8 +553,8 @@ export interface StudioInvokePayloads {
   "studio:play.remix": { slug: string };
   "studio:play.remix-ready": { slugs: string[] };
   "studio:play.online": { slugs: string[] };
-  "studio:play.open": { slug: string; title: string };
-  "studio:play.game": { slug: string };
+  "studio:play.open": { slug: string; title: string; surface?: GenexSurface };
+  "studio:play.game": { slug: string; shown?: boolean };
   "studio:play.install": { slug: string };
   "studio:play.install-cancel": { slug: string };
   "studio:play.installs": undefined;
@@ -548,6 +564,10 @@ export interface StudioInvokePayloads {
   "studio:play.sessions": undefined;
   "studio:play.reveal-install": { slug: string };
   "studio:play.like": { slug: string; liked: boolean };
+  "studio:play.ai-budget": { slug: string };
+  "studio:play.ai-budget-open": { slug: string };
+  "studio:play.ai-budget-confirm": { slug: string; limitCredits: number };
+  "studio:play.ai-budget-stop": { slug: string };
   "studio:play.close": undefined;
   "studio:play.take-game-link": undefined;
   "studio:play.control": { control: PlayControl; at?: PlayPoint };
@@ -567,6 +587,13 @@ export interface StudioInvokePayloads {
   "studio:play.avatarStyle": { style: AvatarStyle };
   "studio:play.avatarVariant": { variant: number };
   "studio:play.stats": { days: StatsPeriod };
+  "studio:play.game-report": Arg<"playGameReport", 0>;
+  "studio:play.game-events": { slug: string; origin: EventOrigin };
+  "studio:play.campaign-links": { slug: string; days: StatsPeriod };
+  "studio:play.campaign-link-save": { slug: string; tags: CampaignTags };
+  "studio:play.campaign-link-remove": { slug: string; id: string };
+  "studio:play.funnel-save": { slug: string; draft: EventFunnelDraft };
+  "studio:play.funnel-remove": { slug: string; id: string };
   "studio:play.creators": undefined;
   "studio:play.credits": undefined;
   "studio:play.handle-check": { handle: string };
@@ -644,7 +671,9 @@ export interface StudioInvokePayloads {
   "studio:preview.live": undefined;
   "studio:preview-ai.state": { project: string };
   "studio:preview-ai.real": { project: string; capCredits: number };
+  "studio:preview-ai.plan": { project: string; engine: string };
   "studio:preview-ai.practice": { project: string };
+  "studio:preview-ai.editor": { project: string; shown: boolean };
   "studio:preview-ai.mic": { project: string; allow: boolean };
   "studio:preview.cover-still": undefined;
   "studio:build.problem": { project: string };
