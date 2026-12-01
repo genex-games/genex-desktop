@@ -412,6 +412,9 @@ function reportMainDiagnostic(payload: unknown): void {
  * layout (null where the window cannot see frames). `heap_*` is the window's JavaScript memory
  * when the summary is sent, and `hidden_ms` how long the window was hidden (behind another app,
  * minimized): a hidden window reads no new records, so its next batch holds all it missed.
+ * `hidden_long_task_ms` is the long tasks that began while the window was hidden, kept out of
+ * `long_tasks`, `total_ms` and `max_ms`: a computer that sleeps or naps a hidden app stretches the
+ * task it stopped in by the whole time it was away.
  */
 export type StallSummaryProperties = {
   screen: string;
@@ -427,6 +430,7 @@ export type StallSummaryProperties = {
   heap_used_mb: number | null;
   heap_limit_mb: number | null;
   hidden_ms: number;
+  hidden_long_task_ms: number;
 };
 
 /** The long tasks seen since the last summary, the longest frame and batch, and the time hidden. */
@@ -437,10 +441,54 @@ export interface StallTally {
   frame: FrameBlame | null;
   batch: BatchBlame | null;
   hiddenMs: number;
+  /** Long tasks that began while the window was hidden, which are not counted as stalls. */
+  hiddenTaskMs: number;
 }
 
 /** Nothing seen yet. */
-export const NO_STALLS: StallTally = { count: 0, total: 0, max: 0, frame: null, batch: null, hiddenMs: 0 };
+export const NO_STALLS: StallTally = {
+  count: 0,
+  total: 0,
+  max: 0,
+  frame: null,
+  batch: null,
+  hiddenMs: 0,
+  hiddenTaskMs: 0,
+};
+
+/** How many of the window's latest hidden stretches are kept to place a long task in. */
+const HIDDEN_STRETCHES_KEPT = 8;
+
+/** The window's latest hidden stretches in page time, oldest first; the open one has no end. */
+export type HiddenStretches = readonly { from: number; to: number | null }[];
+
+/** A window that has not been hidden. */
+export const NOT_HIDDEN: HiddenStretches = [];
+
+/** The window was hidden at page time `at`. */
+export const hiddenBegan = (stretches: HiddenStretches, at: number): HiddenStretches =>
+  [...stretches, { from: at, to: null }].slice(-HIDDEN_STRETCHES_KEPT);
+
+/** The window was shown again at page time `at`. */
+export const hiddenEnded = (stretches: HiddenStretches, at: number): HiddenStretches =>
+  stretches.map((stretch) => (stretch.to === null ? { ...stretch, to: at } : stretch));
+
+/** Whether the window was hidden at page time `at`. */
+const hiddenAt = (stretches: HiddenStretches, at: number): boolean =>
+  stretches.some((stretch) => stretch.from <= at && (stretch.to === null || at < stretch.to));
+
+/**
+ * One more long task: a stall, unless it began while the window was hidden, where a computer that
+ * slept or napped the app stretched it by the time it was away (a 667 s "task" in the field).
+ */
+export const longTaskAdded = (
+  tally: StallTally,
+  task: { startTime: number; duration: number },
+  hidden: HiddenStretches,
+): StallTally =>
+  hiddenAt(hidden, task.startTime)
+    ? { ...tally, hiddenTaskMs: tally.hiddenTaskMs + task.duration }
+    : stallAdded(tally, task.duration);
 
 /** One more long task. */
 export const stallAdded = (tally: StallTally, duration: number): StallTally => ({
@@ -481,7 +529,7 @@ export function stallSummary(
   screen: string,
   context: Partial<StallContext> = {},
 ): StallSummaryProperties | null {
-  if (tally.count === 0) return null;
+  if (tally.count === 0 && tally.hiddenTaskMs === 0) return null;
   return {
     screen,
     long_tasks: tally.count,
@@ -496,6 +544,7 @@ export function stallSummary(
     heap_used_mb: context.heap?.usedMb ?? null,
     heap_limit_mb: context.heap?.limitMb ?? null,
     hidden_ms: Math.round(tally.hiddenMs),
+    hidden_long_task_ms: Math.round(tally.hiddenTaskMs),
   };
 }
 
@@ -526,37 +575,56 @@ function observeEntries(type: string, seen: (entry: PerformanceEntry) => void): 
   return () => observer.disconnect();
 }
 
-/** Hand `hidden` each stretch the page spent hidden, as it ends (and the open one when asked). */
-function watchHidden(hidden: (ms: number) => void): { flush: () => void; stop: () => void } {
-  if (typeof document === "undefined") return { flush: () => undefined, stop: () => undefined };
+/** What `watchHidden` answers: the open stretch handed over on `flush`, and the latest stretches. */
+interface HiddenWatch {
+  flush: () => void;
+  stop: () => void;
+  stretches: () => HiddenStretches;
+}
+
+/**
+ * Hand `hidden` each stretch the page spent hidden, as it ends (and the open one when asked), and
+ * keep the latest stretches so a long task can be placed in one.
+ */
+function watchHidden(hidden: (ms: number) => void): HiddenWatch {
+  if (typeof document === "undefined")
+    return { flush: () => undefined, stop: () => undefined, stretches: () => NOT_HIDDEN };
   let since: number | null = document.hidden ? performance.now() : null;
+  let stretches = since === null ? NOT_HIDDEN : hiddenBegan(NOT_HIDDEN, since);
   const settle = (): void => {
     if (since === null) return;
     const now = performance.now();
     hidden(now - since);
     since = document.hidden ? now : null;
+    if (since === null) stretches = hiddenEnded(stretches, now);
   };
   const changed = guarded((): void => {
-    if (document.hidden && since === null) since = performance.now();
-    else settle();
+    if (document.hidden && since === null) {
+      since = performance.now();
+      stretches = hiddenBegan(stretches, since);
+    } else settle();
   });
   document.addEventListener("visibilitychange", changed);
-  return { flush: settle, stop: () => document.removeEventListener("visibilitychange", changed) };
+  return {
+    flush: settle,
+    stop: () => document.removeEventListener("visibilitychange", changed),
+    stretches: () => stretches,
+  };
 }
 
 /** Sum the window's long tasks and send them every `STALL_SUMMARY_MS`; nothing where the page cannot see them. */
 function watchStalls(app: Studio): () => void {
   if (!observes("longtask")) return () => undefined;
   let tally = NO_STALLS;
+  const hidden = watchHidden((ms) => {
+    tally = hiddenAdded(tally, ms);
+  });
   const stopTasks = observeEntries("longtask", (entry) => {
-    tally = stallAdded(tally, entry.duration);
+    tally = longTaskAdded(tally, entry, hidden.stretches());
   });
   const stopFrames = observeEntries(LONG_FRAME_ENTRY, (entry) => {
     const frame = readLongFrame(entry);
     if (frame) tally = frameAdded(tally, frame);
-  });
-  const hidden = watchHidden((ms) => {
-    tally = hiddenAdded(tally, ms);
   });
   const stopBatches = app.eventLog.onArrived((events) => {
     const started = performance.now();

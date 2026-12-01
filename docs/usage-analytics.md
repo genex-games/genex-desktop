@@ -139,7 +139,10 @@ stops recording, opts out and resets the id.
   the longest batch of new records and how many it held (`worst_batch_*`), the longest frame and
   its style and layout (`worst_frame_ms`, `worst_layout_ms`; the window is a `file:` page, so
   Chromium names none of its scripts), the window's JavaScript memory (`heap_used_mb`,
-  `heap_limit_mb`) and how long it was hidden behind another app or minimized (`hidden_ms`).
+  `heap_limit_mb`) and how long it was hidden behind another app or minimized (`hidden_ms`). A
+  long task that began while the window was hidden is not a stall: a computer that sleeps, or
+  naps a hidden app, stretches the task it stopped in by the time it was away, so such tasks add
+  up apart (`hidden_long_task_ms`).
 - **A dead Send** counts presses in a row (`message_send_blocked`'s `attempts_in_row`) until a
   message actually goes: a send refused for its model is noted first and still counts as dead.
   The composer holds a send whose model cannot take it (`model_unavailable`) and lights the model
