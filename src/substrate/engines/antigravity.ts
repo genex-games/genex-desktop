@@ -190,7 +190,6 @@ const MESSAGE = {
   Refused: "Antigravity's model refused the request",
   JudgeTimedOut: (minutes: number) => `the judge did not answer within ${minutes} min`,
   NoSuchRequest: (method: string) => `Genex does not answer ${method}`,
-  SessionNotFound: (words: string) => `Antigravity session not found: ${words}`,
   VerifyOpened:
     "Google asks you to verify your Google account before Antigravity can run. Genex opened Google's page in your browser: verify there, then send your message again.",
   Verify:
@@ -925,10 +924,7 @@ export async function runTurn(
       clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
       clientInfo: ANTIGRAVITY_CLIENT,
     });
-    const opened = await connection.request(...sessionRequest(plan)).catch((err: unknown) => {
-      throw plan.resume ? unloaded(err) : err;
-    });
-    const session = parseAntigravitySession(opened, plan.resume);
+    const session = parseAntigravitySession(await connection.request(...sessionRequest(plan)), plan.resume);
     sessionId = session.sessionId;
     hooks.onSession(session);
     if (!plan.prompt.length) return null;
@@ -952,16 +948,6 @@ export async function runTurn(
     await reading.catch(() => {});
     unstopped();
   }
-}
-
-/**
- * A session the CLI would not load, as the chat knows a session that is gone: its words say
- * "session not found", so the chat starts a fresh one. A session from before Genex kept a folder of
- * its own is saved in the CLI's default one. A sign-in or one of Google's outages stays what it is.
- */
-function unloaded(err: unknown): unknown {
-  if (!(err instanceof AcpError) || failure(err).kind !== EngineFailureKind.Other) return err;
-  return new AcpError(err.code, MESSAGE.SessionNotFound(err.message), err.data);
 }
 
 /** The question that opens the turn's session: a new one in its folder, or an earlier one loaded. */

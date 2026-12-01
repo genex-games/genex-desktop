@@ -478,9 +478,9 @@ when it renews its Keychain sign-in it deletes that folder's sign-in file as sta
 signed Genex out an hour after each sign-in (#870). Before its first session the engine copies a
 sign-in file from the default folder into Genex's, only while Genex's folder does not exist yet and
 never through a link, checked after each open (`carryOverAntigravitySignIn`), so a person signed in
-before the change stays signed in. A chat from before the change continues in a fresh session: the
-CLI cannot load a session saved in the default folder, and a session it will not load is reported
-as not found, which the chat answers with a new one.
+before the change stays signed in. A chat from before the change goes on without its earlier turns:
+its session is saved in the default folder, and `session/load` of a session the CLI does not have
+answers an empty session under the same id (1.5.9), which keeps the turns from then on.
 Genex never parses either store. Its sign-in runs in the session's box, so the sign-in lands in the
 file every session reads: every box sets `SSH_CONNECTION` and `SSH_CLIENT` (`antigravityBoxEnv`;
 a Mac's box denies the Keychain anyway), because on Windows the boxed CLI otherwise saved the

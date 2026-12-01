@@ -555,27 +555,6 @@ describe("an Antigravity build", () => {
     assert.equal(result.sessionId, "s-1");
   });
 
-  it("a session the CLI will not load is a lost one, which the chat starts afresh; a sign-in stays a sign-in", async () => {
-    // A chat from before Genex's own folder (#870): its session is saved in the CLI's default one.
-    const { engine } = await engineWith({
-      session: () => ({ error: { code: AcpErrorCode.Internal, message: "conversation s-1 does not exist" } }),
-    });
-    const result = await engine.delegate({ cwd: await game(), prompt: "And then?", resume: "s-1" });
-    assert.equal(result.ok, false);
-    assert.match(result.errorText ?? "", /session not found/i, "the words the chat knows a lost session by");
-    assert.match(result.errorText ?? "", /conversation s-1 does not exist/, "with the CLI's own");
-    const signedOut = await engineWith({ session: () => refusal() });
-    await assert.rejects(
-      signedOut.engine.delegate({ cwd: await game(), prompt: "And then?", resume: "s-1" }),
-      (err: unknown) => err instanceof EngineError && err.kind === EngineFailureKind.Auth,
-    );
-    const fresh = await engineWith({
-      session: () => ({ error: { code: AcpErrorCode.Internal, message: "no backend" } }),
-    });
-    const failed = await fresh.engine.delegate({ cwd: await game(), prompt: "go" });
-    assert.doesNotMatch(failed.errorText ?? "", /session not found/i, "a new session's failure is not a lost one");
-  });
-
   it("a loaded session whose answer repeats no id keeps the id it was loaded by", async () => {
     // ACP's `session/load` answer carries no session id: only `session/new` gives one.
     const { engine, agents } = await engineWith({ session: () => ({ result: {} }) });
