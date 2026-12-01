@@ -90,6 +90,20 @@ function linkRefused(file: string): NodeJS.ErrnoException {
 const sameFile = (a: Stats, b: Stats): boolean => a.dev === b.dev && a.ino === b.ino;
 
 /**
+ * Whether an open file is where it was asked for, checked after the open: `dir` still resolves to
+ * itself and `file` in it names, not as a link, the very file `handle` holds. A folder swapped for
+ * a link (a Windows junction too) for the open and back afterwards fails it.
+ */
+async function stillPlaced(dir: string, file: string, handle: FileHandle): Promise<boolean> {
+  const [real, opened, named] = await Promise.all([
+    realpath(dir).catch(() => null),
+    handle.stat(),
+    lstat(file).catch(() => null),
+  ]);
+  return real === dir && named !== null && !named.isSymbolicLink() && sameFile(opened, named);
+}
+
+/**
  * Open `file` with `flags`, never through a link: ELOOP when `file` is one. macOS and Linux refuse
  * the link in the open itself (`O_NOFOLLOW`). Windows has no such flag (Node's constant is
  * undefined there), so the name is `lstat`ed first, and after the open the name must still be a
@@ -147,13 +161,7 @@ export async function writeFileInDir(
   const file = path.join(dir, name);
   const handle = await openNoFollow(file, FS.O_WRONLY | FS.O_CREAT, 0o666);
   try {
-    const [opened, named, real] = await Promise.all([
-      handle.stat(),
-      lstat(file).catch(() => null),
-      realpath(dir).catch(() => null),
-    ]);
-    const placed = real === dir && named !== null && !named.isSymbolicLink() && sameFile(opened, named);
-    if (!placed) throw linkRefused(file);
+    if (!(await stillPlaced(dir, file, handle))) throw linkRefused(file);
     await handle.truncate(0);
     await handle.writeFile(data);
   } finally {
@@ -161,12 +169,18 @@ export async function writeFileInDir(
   }
 }
 
+/** Test seams around the open of a file in a folder someone else can write in: a test's swaps. */
+export interface AroundOpen {
+  /** Runs before the open. */
+  between?: () => Promise<void>;
+  /** Runs right after the open, before its checks. */
+  afterOpen?: () => Promise<void>;
+}
+
 /** How {@link createFileInDir} makes its file. */
-export interface CreateFileOptions {
+export interface CreateFileOptions extends AroundOpen {
   /** The new file's permissions, before the umask: everyone may read it when not given. */
   mode?: number;
-  /** Runs before the open: a test's swap. */
-  between?: () => Promise<void>;
 }
 
 /**
@@ -185,14 +199,9 @@ export async function createFileInDir(
   const handle = await openNoFollow(file, FS.O_WRONLY | FS.O_CREAT | FS.O_EXCL, options.mode ?? 0o666);
   let placed = false;
   try {
-    // After the open: the folder is still itself, and the name in it is the file the handle made
-    // (a folder swapped for a link and back meanwhile left that file elsewhere).
-    const [real, opened, named] = await Promise.all([
-      realpath(dir).catch(() => null),
-      handle.stat(),
-      lstat(file).catch(() => null),
-    ]);
-    placed = real === dir && named !== null && !named.isSymbolicLink() && sameFile(opened, named);
+    await options.afterOpen?.();
+    // A folder swapped for a link and back around the open left the new file elsewhere.
+    placed = await stillPlaced(dir, file, handle);
     if (placed) await handle.writeFile(data);
   } finally {
     await handle.close();
@@ -232,17 +241,18 @@ export async function readRegularFile(file: string, maxBytes: number): Promise<B
  * the folder must still be itself (its real path) and the name in it the file the handle holds, so
  * a folder swapped for a link (a Windows junction too) around the open reads nothing (ELOOP).
  */
-export async function readFileInDir(dir: string, name: string, maxBytes: number): Promise<Buffer> {
+export async function readFileInDir(
+  dir: string,
+  name: string,
+  maxBytes: number,
+  around: AroundOpen = {},
+): Promise<Buffer> {
+  await around.between?.();
   const file = path.join(dir, name);
   const handle = await openNoFollow(file, FS.O_RDONLY | FS.O_NONBLOCK);
   try {
-    const [real, opened, named] = await Promise.all([
-      realpath(dir).catch(() => null),
-      handle.stat(),
-      lstat(file).catch(() => null),
-    ]);
-    const placed = real === dir && named !== null && !named.isSymbolicLink() && sameFile(opened, named);
-    if (!placed) throw linkRefused(file);
+    await around.afterOpen?.();
+    if (!(await stillPlaced(dir, file, handle))) throw linkRefused(file);
     return await readOpened(handle, file, maxBytes);
   } finally {
     await handle.close();
