@@ -278,7 +278,9 @@ it("a folder swapped for a link only for the open is refused: nothing read, noth
   await assert.rejects(createFileInDir(writeDir, "new.txt", "planted", swapAroundOpen(writeDir, outside)), {
     code: "ELOOP",
   });
-  assert.equal(await readFile(path.join(outside, "new.txt"), "utf8"), "", "nothing written through the link");
+  // The open made the file through the link; it may be left there, empty, but never written.
+  const leftover = await readFile(path.join(outside, "new.txt"), "utf8").catch(() => "");
+  assert.equal(leftover, "", "nothing written through the link");
   assert.deepEqual(await readdir(writeDir), [], "and nothing made in the folder");
 });
 
