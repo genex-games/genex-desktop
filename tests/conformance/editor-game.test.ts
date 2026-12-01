@@ -4,7 +4,7 @@
  * so it is compared by real path and nothing else is done with it.
  */
 import assert from "node:assert/strict";
-import { mkdir, readdir, symlink, writeFile } from "node:fs/promises";
+import { mkdir, readdir, realpath, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { gameHoldingFolder, unrealProjectFolder } from "../../src/main/play/editor-game.ts";
@@ -59,7 +59,8 @@ describe("the game an editor's Genex button means", () => {
     await mkdir(path.join(root, "notes", "Fake.uproject"), { recursive: true });
     await mkdir(path.join(root, "empty"), { recursive: true });
     const before = await readdir(root, { recursive: true });
-    assert.equal(await unrealProjectFolder(valley), valley);
+    // The answer is the folder's real path: on a Mac the temp folder itself sits behind a link.
+    assert.equal(await unrealProjectFolder(valley), await realpath(valley));
     const hostile = [
       root, // the project is one level down
       path.join(root, "notes"), // a folder named like a project file
