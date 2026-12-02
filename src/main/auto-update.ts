@@ -37,6 +37,8 @@ import {
   UpdateAction,
   type UpdateCheckResult,
   UpdateCheckStatus,
+  type NativeError,
+  nativeErrorOf,
   type UpdateFailedNote,
   UpdateFailure,
   UpdateFeedState,
@@ -411,12 +413,16 @@ export function watchInstaller(
     failed,
     answered,
     ...options
-  }: { timeoutMs?: number; failed?: (stage: UpdateFailure) => void; answered?: () => void } = {},
+  }: {
+    timeoutMs?: number;
+    failed?: (stage: UpdateFailure, nativeError: NativeError | null) => void;
+    answered?: () => void;
+  } = {},
 ): { ask(): Promise<InstallCheck> } {
   let phase: InstallerPhase = InstallerPhase.Idle;
   let asking = 0;
   updater.on(UpdaterEvent.Error, (error) => {
-    if (asking === 0 && !refusedAsBusy(error)) failed?.(FAILED_STAGE[phase]);
+    if (asking === 0 && !refusedAsBusy(error)) failed?.(FAILED_STAGE[phase], nativeErrorOf(error));
   });
   // A found update is not yet an answer: its download can still fail, every hour.
   for (const event of [UpdaterEvent.UpdateNotAvailable, UpdaterEvent.UpdateDownloaded])
@@ -551,7 +557,15 @@ export interface UpdateRecoveryDeps {
 
 /** A failed background update and what it found, for a caller that looked into nothing. */
 export function bareFailure(stage: UpdateFailure): UpdateFailedNote {
-  return { stage, feed: null, netError: null, httpStatus: null, installer: null, offeredDownload: false };
+  return {
+    stage,
+    feed: null,
+    netError: null,
+    httpStatus: null,
+    installer: null,
+    offeredDownload: false,
+    nativeError: null,
+  };
 }
 
 /**
@@ -563,7 +577,7 @@ export function bareFailure(stage: UpdateFailure): UpdateFailedNote {
 export function createUpdateRecovery(
   deps: UpdateRecoveryDeps,
   { offerAfter = OFFER_DOWNLOAD_AFTER_FAILURES }: { offerAfter?: number } = {},
-): { failed(stage: UpdateFailure): Promise<void>; answered(): void } {
+): { failed(stage: UpdateFailure, nativeError?: NativeError | null): Promise<void>; answered(): void } {
   let inARow = 0;
   let looking = false;
   const offer = async (): Promise<boolean> => {
@@ -573,7 +587,7 @@ export function createUpdateRecovery(
     deps.available(found.release);
     return true;
   };
-  const failed = async (stage: UpdateFailure): Promise<void> => {
+  const failed = async (stage: UpdateFailure, nativeError: NativeError | null = null): Promise<void> => {
     inARow++;
     if (looking) return;
     looking = true;
@@ -581,7 +595,7 @@ export function createUpdateRecovery(
       const probe = await deps.probeFeed();
       deps.log(`update feed after a failed ${stage}: ${probe.feed} ${probe.netError ?? probe.httpStatus ?? ""}`.trim());
       const offeredDownload = inARow >= offerAfter && (await offer());
-      deps.report({ stage, ...probe, installer: deps.installer, offeredDownload });
+      deps.report({ stage, ...probe, installer: deps.installer, offeredDownload, nativeError });
     } finally {
       looking = false;
     }

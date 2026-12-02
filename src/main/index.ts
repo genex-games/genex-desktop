@@ -762,7 +762,7 @@ const updateRecovery = createUpdateRecovery({
 });
 /** The installer's checks, watched from launch so Check for Updates never collides with one (./auto-update.ts). */
 const installer = watchInstaller(autoUpdater, {
-  failed: (stage) => void updateRecovery.failed(stage),
+  failed: (stage, nativeError) => void updateRecovery.failed(stage, nativeError),
   answered: () => updateRecovery.answered(),
 });
 /** Check for Updates, from Settings and the app menu; Linux's periodic check runs it too. */

@@ -692,8 +692,15 @@ test("a feed blocked hour after hour still reaches the newest release, as a down
     ...BLOCKED,
     installer: true,
     offeredDownload: true,
+    nativeError: null,
   });
-  assert.deepEqual(run.reports[0], { stage: UpdateFailure.Check, ...BLOCKED, installer: true, offeredDownload: false });
+  assert.deepEqual(run.reports[0], {
+    stage: UpdateFailure.Check,
+    ...BLOCKED,
+    installer: true,
+    offeredDownload: false,
+    nativeError: null,
+  });
   assert.equal(run.probes(), OFFER_DOWNLOAD_AFTER_FAILURES, "every failure says what the feed answered");
 });
 
@@ -709,6 +716,15 @@ test("an answered check starts the count again, and a current release offers not
   await quiet.failed(UpdateFailure.Check);
   assert.deepEqual(current.offered, []);
   assert.equal(current.reports[0]?.offeredDownload, false);
+});
+
+test("a failure reports the NSError Squirrel.Mac met with it", async () => {
+  // Field case (Mac 0.2.11 → 0.2.12, 2026-12-01): one install's download failed 7 times in ten
+  // hours with the feed reachable and nothing else to say why.
+  const run = recovery({ feed: UpdateFeedState.Reachable, netError: null, httpStatus: null }, NEWER);
+  const recover = createUpdateRecovery(run.deps);
+  await recover.failed(UpdateFailure.Download, { domain: "NSURLErrorDomain", code: -1001 });
+  assert.deepEqual(run.reports[0]?.nativeError, { domain: "NSURLErrorDomain", code: -1001 });
 });
 
 test("failures that arrive while one is looked into are counted but looked into once", async () => {

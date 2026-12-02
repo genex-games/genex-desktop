@@ -49,6 +49,23 @@ export const UpdateFeedState = {
 } as const;
 export type UpdateFeedState = (typeof UpdateFeedState)[keyof typeof UpdateFeedState];
 
+/** An NSError's domain as macOS names one ("NSURLErrorDomain"): an identifier, never words or a path. */
+const NATIVE_ERROR_DOMAIN = /^[A-Za-z][A-Za-z0-9_.]{2,63}$/;
+
+/** The NSError a macOS update failed with (Squirrel.Mac's, or the URL loading system's under it). */
+export interface NativeError {
+  domain: string;
+  code: number;
+}
+
+/** The NSError a thrown value carries as `domain` and integer `code`, re-checked; null for anything else. */
+export function nativeErrorOf(value: unknown): NativeError | null {
+  if (typeof value !== "object" || value === null) return null;
+  const { domain, code } = value as { domain?: unknown; code?: unknown };
+  if (typeof domain !== "string" || !NATIVE_ERROR_DOMAIN.test(domain)) return null;
+  return Number.isSafeInteger(code) ? { domain, code: Number(code) } : null;
+}
+
 /** An update the app looked for on its own failed (`UiEvent.UpdateFailed`), with what Genex found out. */
 export interface UpdateFailedNote {
   stage: UpdateFailure;
@@ -62,6 +79,8 @@ export interface UpdateFailedNote {
   installer: boolean | null;
   /** A newer release was found on GitHub and offered as a download instead (`UpdateAction.Download`). */
   offeredDownload: boolean;
+  /** macOS: the NSError the installer failed with; null elsewhere, or when it carried none. */
+  nativeError: NativeError | null;
 }
 
 /** What is running, for Settings → About: the version (null in an unpackaged build), platform and architecture. */

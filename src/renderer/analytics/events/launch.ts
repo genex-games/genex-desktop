@@ -10,6 +10,7 @@
  */
 import { MainDiagnostic, RendererGone, SessionExit } from "../../../shared/app-session.ts";
 import {
+  nativeErrorOf,
   type ReadyUpdate,
   RestartAnswer,
   type UpdateAction,
@@ -245,6 +246,8 @@ export type UpdateFailedProperties = {
   http_status: number | null;
   installer: boolean | null;
   offered_download: boolean;
+  native_domain: string | null;
+  native_code: number | null;
 };
 
 /** An HTTP status, or null for anything else. */
@@ -255,6 +258,7 @@ export const httpStatus = (value: unknown): number | null =>
 export function updateFailedProperties(payload: unknown): UpdateFailedProperties {
   const note = isRecord(payload) ? payload : {};
   const netError = netErrorCode(note.netError);
+  const native = nativeErrorOf(note.nativeError);
   return {
     stage: oneOf(UpdateFailure, note.stage),
     feed: oneOf(UpdateFeedState, note.feed),
@@ -262,6 +266,8 @@ export function updateFailedProperties(payload: unknown): UpdateFailedProperties
     http_status: httpStatus(note.httpStatus),
     installer: typeof note.installer === "boolean" ? note.installer : null,
     offered_download: note.offeredDownload === true,
+    native_domain: native?.domain ?? null,
+    native_code: native?.code ?? null,
   };
 }
 

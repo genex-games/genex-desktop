@@ -388,6 +388,56 @@ describe("P10a: Relaunch to update, and updates that fail in the background", ()
     assert.deepEqual(outcomes, [RestartAnswer.Relaunching, RestartAnswer.Declined, null, null]);
   });
 
+  it("a Mac update failure names the NSError Squirrel met, never its words", async () => {
+    // Field case (Mac 0.2.11 → 0.2.12, 2026-12-01): a download failed 7 times in ten hours with
+    // the feed reachable, and the event could not say why.
+    const listeners = new EventEmitter();
+    const updater = {
+      on: (event: string, listener: (error?: unknown) => void) => listeners.on(event, listener),
+      once: (event: string, listener: (error?: unknown) => void) => listeners.once(event, listener),
+      removeListener: (event: string, listener: (error?: unknown) => void) => listeners.removeListener(event, listener),
+      checkForUpdates: () => undefined,
+    };
+    const natives: unknown[] = [];
+    watchInstaller(updater, { failed: (_stage, native) => natives.push(native) });
+    listeners.emit("checking-for-update");
+    listeners.emit("update-available");
+    listeners.emit("error", Object.assign(new Error(HOSTILE[7]), { domain: "NSURLErrorDomain", code: -1001 }));
+    for (const [domain, code] of [
+      [HOSTILE[0], 3],
+      [HOSTILE[5], 3],
+      ["SQRLCodeSignatureErrorDomain", "-1"],
+      ["NSURLErrorDomain", 1.5],
+    ])
+      listeners.emit("error", Object.assign(new Error(HOSTILE[7]), { domain, code }));
+    listeners.emit("error", Object.assign(new Error(HOSTILE[3]), { code: HOSTILE[3] }));
+    assert.deepEqual(natives, [{ domain: "NSURLErrorDomain", code: -1001 }, null, null, null, null, null]);
+
+    const sent = await recorder();
+    const session = createStore<Record<string, unknown>>(() => ({ status: SessionStatus.Ready, launch: null }));
+    const heard = launchHeard(session);
+    const nativeError = { domain: "SQRLUpdaterErrorDomain", code: 2 };
+    heard.ui({ type: UiEvent.UpdateFailed, payload: { stage: UpdateFailure.Download, nativeError } });
+    heard.ui(
+      JSON.parse(
+        JSON.stringify({
+          type: UiEvent.UpdateFailed,
+          payload: { stage: UpdateFailure.Download, nativeError: { domain: HOSTILE[1], code: "2" } },
+        }),
+      ),
+    );
+    heard.stop();
+    const failures = sentOf(sent, AnalyticsEvent.UpdateBackgroundFailed);
+    assert.deepEqual(
+      failures.map((properties) => [properties.native_domain, properties.native_code]),
+      [
+        ["SQRLUpdaterErrorDomain", 2],
+        [null, null],
+      ],
+    );
+    for (const properties of failures) assertClean("update_background_failed", properties);
+  });
+
   it("a background update failure names its stage; a busy refusal or a person's own check is not one", async () => {
     const listeners = new EventEmitter();
     let checking: (() => void) | null = null;
@@ -454,7 +504,15 @@ describe("P10a: Relaunch to update, and updates that fail in the background", ()
       );
     heard.stop();
     const failures = sentOf(sent, AnalyticsEvent.UpdateBackgroundFailed);
-    const none = { feed: null, net_error: null, http_status: null, installer: null, offered_download: false };
+    const none = {
+      feed: null,
+      net_error: null,
+      http_status: null,
+      installer: null,
+      offered_download: false,
+      native_domain: null,
+      native_code: null,
+    };
     assert.deepEqual(failures, [
       {
         stage: UpdateFailure.Check,
@@ -463,6 +521,8 @@ describe("P10a: Relaunch to update, and updates that fail in the background", ()
         http_status: null,
         installer: true,
         offered_download: true,
+        native_domain: null,
+        native_code: null,
       },
       { stage: UpdateFailure.Download, ...none },
       { stage: null, ...none },
