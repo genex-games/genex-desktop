@@ -10,6 +10,8 @@ import { t } from "../../shared/i18n.ts";
 
 const FRESH_MS = 60 * SECOND_MS;
 export const CATALOG_DEADLINE_MS = 10 * SECOND_MS;
+/** The account of a CLI whose catalog identity names only its install: a new version keeps the last list. */
+export const SAME_ACCOUNT = "";
 /** A discovery error with a safe, user-facing explanation. */
 export class CatalogError extends Error {
   readonly code: ModelCatalogProblemCode;
@@ -26,6 +28,8 @@ export interface CatalogResult {
 /** Coalesced, identity-scoped catalog snapshots with injectable time. */
 export class ModelCatalog {
   #identity = "";
+  /** Whose list this is; unset until the first refresh. */
+  #account: string | undefined;
   #epoch = 0;
   #attemptedAt = -Infinity;
   #pending: Promise<void> | undefined;
@@ -71,13 +75,12 @@ export class ModelCatalog {
     };
     if (changed && notify) this.#changed();
   }
-  refresh(identity: string, read: () => Promise<CatalogResult>, force = false): Promise<void> {
-    if (identity !== this.#identity) {
-      this.invalidate();
-      this.#identity = identity;
-      this.#models = [];
-      this.#status = { state: ModelCatalogState.Loading, revision: this.#status.revision + 1, refreshing: false };
-    }
+  /**
+   * Reads the list when it is old or forced. A new `identity` rereads at once; the last list stays,
+   * stale, while the `account` stays the same (a CLI update), and is cleared when it changes.
+   */
+  refresh(identity: string, read: () => Promise<CatalogResult>, force = false, account = identity): Promise<void> {
+    if (identity !== this.#identity) this.#rescope(identity, account);
     if (this.#pending && !force) return this.#pending;
     if (!force && this.#now() - this.#attemptedAt < FRESH_MS) return Promise.resolve();
     const epoch = this.#epoch;
@@ -93,6 +96,15 @@ export class ModelCatalog {
     });
     this.#changed();
     return this.#pending;
+  }
+  #rescope(identity: string, account: string): void {
+    const sameAccount = account === this.#account;
+    this.invalidate();
+    this.#identity = identity;
+    this.#account = account;
+    if (sameAccount) return;
+    this.#models = [];
+    this.#status = { state: ModelCatalogState.Loading, revision: this.#status.revision + 1, refreshing: false };
   }
   /** Whether a read still speaks for the catalog: same account, and no newer read started since. */
   #current(epoch: number, reading: number): boolean {

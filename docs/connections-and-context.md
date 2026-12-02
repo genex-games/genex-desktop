@@ -82,8 +82,11 @@ cache. Snapshots refresh at startup, sign-in changes, focus after sixty seconds,
 A refresh forced by a sign-in or a request reads again even while an earlier read runs, and only
 the newer answer lands: the earlier read may predate the sign-in (OpenCode's sign-in terminal
 finishing seconds after focus started a read). Late answers from a previous identity are
-discarded. Failed refreshes retain same-identity rows as
-stale; absent catalogs expose provider default. Authentication and discovery failures stay separate,
+discarded. A new CLI version or path on the same account (login home or sign-in) reads again at
+once and keeps the last rows as stale meanwhile; another account starts from an empty list. Failed
+refreshes retain the rows as stale; absent catalogs expose provider default. A saved pick that a
+ready provider's list leaves out still sends while that list is loading, failed, stale or being
+read again; only a settled list that leaves it out, or a provider not ready, holds the send. Authentication and discovery failures stay separate,
 except in first launch: discovery starts the CLI, so a signed-in subscription whose list never
 loaded is not shown connected there but offers a check again, which retries discovery too.
 

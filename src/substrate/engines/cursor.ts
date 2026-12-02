@@ -22,7 +22,7 @@ import os from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline";
 import { promisify } from "node:util";
-import { CATALOG_DEADLINE_MS, ModelCatalog } from "./model-catalog.ts";
+import { CATALOG_DEADLINE_MS, ModelCatalog, SAME_ACCOUNT } from "./model-catalog.ts";
 import { cliVersion, resolveCodingCli } from "./external-cli.ts";
 import { runCommand } from "./claude-cli.ts";
 import { releaseStaleLocks } from "./ownership-locks.ts";
@@ -313,7 +313,12 @@ export class CursorEngine implements Engine {
     const cli = await this.#resolveCli();
     if (!cli.ready) return;
     if (!(await this.#signedIn(cli))) return;
-    await this.#catalog.refresh(`${cli.path ?? ""}\0${cli.version ?? ""}`, () => this.#readModels(cli), force);
+    await this.#catalog.refresh(
+      `${cli.path ?? ""}\0${cli.version ?? ""}`,
+      () => this.#readModels(cli),
+      force,
+      SAME_ACCOUNT,
+    );
   }
 
   async #readModels(cli: CursorCli): Promise<{ models: EngineModel[]; source: typeof ModelCatalogSource.Provider }> {

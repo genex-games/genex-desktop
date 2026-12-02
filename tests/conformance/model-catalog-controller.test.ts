@@ -82,6 +82,45 @@ test("failed refresh keeps complete rows stale and recovery replaces them", asyn
   assert.deepEqual(catalog.models(), []);
   assert.equal(catalog.snapshot().state, ModelCatalogState.Ready);
 });
+test("a new CLI version on the same account rereads at once and keeps the last list while it does", async () => {
+  const catalog = new ModelCatalog();
+  await catalog.refresh("cli-1", async () => result("gpt-old"), false, "home");
+  let calls = 0;
+  await catalog.refresh(
+    "cli-2",
+    async () => {
+      calls++;
+      throw new CatalogError(ModelCatalogProblemCode.Timeout, "Timeout");
+    },
+    false,
+    "home",
+  );
+  assert.equal(calls, 1);
+  assert.equal(catalog.models()[0]?.id, "gpt-old");
+  assert.equal(catalog.snapshot().state, ModelCatalogState.Stale);
+  await catalog.refresh("cli-2", async () => result("gpt-new"), true, "home");
+  assert.equal(catalog.models()[0]?.id, "gpt-new");
+  assert.equal(catalog.snapshot().state, ModelCatalogState.Ready);
+});
+test("another account never shows the previous account's list", async () => {
+  const catalog = new ModelCatalog();
+  await catalog.refresh("cli-1", async () => result("first-account"), false, "home-a");
+  let finish = (_: ReturnType<typeof result>) => {};
+  const next = catalog.refresh(
+    "cli-1b",
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    false,
+    "home-b",
+  );
+  assert.deepEqual(catalog.models(), []);
+  assert.equal(catalog.snapshot().state, ModelCatalogState.Loading);
+  finish(result("second-account"));
+  await next;
+  assert.equal(catalog.models()[0]?.id, "second-account");
+});
 test("failed cold discovery remains separate from authentication", async () => {
   const catalog = new ModelCatalog();
   await catalog.refresh("a", async () => {

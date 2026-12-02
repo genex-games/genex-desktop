@@ -700,6 +700,8 @@ export class CodexEngine implements Engine {
         };
       },
       force,
+      // A Codex update keeps the home: its last list stays while the new CLI reads its own.
+      home,
     );
   }
 

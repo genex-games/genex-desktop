@@ -14,7 +14,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { CATALOG_DEADLINE_MS, ModelCatalog } from "./model-catalog.ts";
+import { CATALOG_DEADLINE_MS, ModelCatalog, SAME_ACCOUNT } from "./model-catalog.ts";
 import { resolveCodingCli } from "./external-cli.ts";
 import { runCommand } from "./claude-cli.ts";
 import { releaseStaleLocks } from "./ownership-locks.ts";
@@ -299,7 +299,12 @@ export class PiEngine implements Engine {
   async refreshModels(force = false): Promise<void> {
     const cli = await this.#resolveCli();
     if (!cli.ready) return;
-    await this.#catalog.refresh(`${cli.path ?? ""}\0${cli.version ?? ""}`, () => this.#readModels(cli.path), force);
+    await this.#catalog.refresh(
+      `${cli.path ?? ""}\0${cli.version ?? ""}`,
+      () => this.#readModels(cli.path),
+      force,
+      SAME_ACCOUNT,
+    );
   }
 
   async defaultModel(): Promise<string | null> {

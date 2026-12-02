@@ -27,7 +27,7 @@ import os from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline";
 import { promisify } from "node:util";
-import { ModelCatalog } from "./model-catalog.ts";
+import { ModelCatalog, SAME_ACCOUNT } from "./model-catalog.ts";
 import { cliVersion, resolveCodingCli } from "./external-cli.ts";
 import { releaseStaleLocks } from "./ownership-locks.ts";
 import { StudioBridge, answerBridgeCall, bridgeTools } from "./studio-bridge.ts";
@@ -339,6 +339,7 @@ export class GrokEngine implements Engine {
         return { models: probe.models, source: ModelCatalogSource.Provider };
       },
       force,
+      SAME_ACCOUNT,
     );
   }
 
