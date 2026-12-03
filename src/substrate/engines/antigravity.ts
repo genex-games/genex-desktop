@@ -128,6 +128,11 @@ const GIT_PROBE_TIMEOUT_MS = 5 * SECOND_MS;
 const COMPLETE_TIMEOUT_MS = 15 * MINUTE_MS;
 /** How long a failed sign-in check (offline, a CLI that hangs) stands before the CLI is asked again. */
 const PROBE_RETRY_MS = 15 * SECOND_MS;
+/**
+ * How many times a failed check is asked again by itself (`#retryLater`), each wait twice the last
+ * (15 s to 2 min); after that the next `status()` asks.
+ */
+const PROBE_RETRIES = 4;
 /** How long the CLI gets to exit by itself once its turn is answered and its input is closed. */
 export const ANTIGRAVITY_EXIT_GRACE_MS = 2 * SECOND_MS;
 /** How long a stopped session gets to exit politely before its whole tree is killed. */
@@ -267,7 +272,7 @@ export class AntigravityStall extends Error {
   }
 }
 
-/** The clock a turn's watch runs on; a test moves it by hand. */
+/** The clock a turn's watch and a failed check's retries run on; a test moves it by hand. */
 export type AntigravitySchedule = (run: () => void, ms: number) => () => void;
 const realSchedule: AntigravitySchedule = (run, ms) => {
   const timer = setTimeout(run, ms);
@@ -366,6 +371,9 @@ export class AntigravityEngine implements Engine {
   /** Counts the sign-ins and sign-outs Genex knows of: a check answers for the count it started at. */
   #asked = 0;
   #probeFailed: { at: number; error: unknown } | null = null;
+  /** The retry a failed check waits for, and how many ran since the last check that answered. */
+  #retry: (() => void) | null = null;
+  #retries = 0;
   /** The boxed sessions open now, each one proof that the account is signed in. */
   #open = 0;
 
@@ -476,7 +484,10 @@ export class AntigravityEngine implements Engine {
     const check = this.#probe(cli).then(
       (signIn) => this.#checked(asked, signIn),
       (error: unknown) => {
-        if (asked === this.#asked) this.#probeFailed = { at: this.#now(), error };
+        if (asked === this.#asked) {
+          this.#probeFailed = { at: this.#now(), error };
+          this.#retryLater();
+        }
         throw error;
       },
     );
@@ -491,8 +502,34 @@ export class AntigravityEngine implements Engine {
 
   /** A finished check's answer is kept only when nothing changed the sign-in while it ran. */
   #checked(asked: number, signIn: SignIn): SignIn {
-    if (asked === this.#asked) this.#signIn = signIn;
+    if (asked !== this.#asked) return signIn;
+    this.#signIn = signIn;
+    this.#probeFailed = null;
+    this.#retries = 0;
+    this.#retry?.();
+    this.#retry = null;
     return signIn;
+  }
+
+  /**
+   * A failed check (a dropped connection, a CLI busy beside a build) is asked again by itself, a
+   * few times: the status it left reads as an error, which holds every send, and otherwise only a
+   * window focus or Settings would ask again. An account that is back lists its models, which
+   * tells the app (`onModelsChanged`).
+   */
+  #retryLater(): void {
+    if (this.#retry || this.#retries >= PROBE_RETRIES) return;
+    const wait = PROBE_RETRY_MS * 2 ** this.#retries;
+    this.#retries++;
+    this.#retry = this.#schedule(() => {
+      this.#retry = null;
+      void this.#askAgain();
+    }, wait);
+  }
+
+  async #askAgain(): Promise<void> {
+    const cli = await this.#resolveCli();
+    if (cli.ready) await this.#account(cli).catch(() => {});
   }
 
   /** What the open sessions say of the account: signed in, while one runs and none has been refused. */

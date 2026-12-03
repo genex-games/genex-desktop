@@ -114,6 +114,7 @@ async function engineWith(
     /** The person's home, whose `.gemini` the engine carries a sign-in in: the test's own folder when not given. */
     home?: string;
     openPage?: (url: string) => unknown;
+    onModelsChanged?: () => void;
   } = {},
 ) {
   const root = await tmpDir("antigravity-engine-");
@@ -190,6 +191,7 @@ async function engineWith(
     home: options.home ?? root,
     ...(options.logDir ? { logDir: options.logDir } : {}),
     ...(options.openPage ? { openPage: options.openPage } : {}),
+    ...(options.onModelsChanged ? { onModelsChanged: options.onModelsChanged } : {}),
   });
   return { engine, agents, root };
 }
@@ -695,6 +697,50 @@ describe("an Antigravity turn that stops or fails", () => {
     assert.equal(offline.agents.length, 2, "then the CLI is asked again");
     await assert.rejects(offline.engine.refreshModels(true));
     assert.equal(offline.agents.length, 3, "and a sign-in asks at once");
+  });
+
+  it("a check that failed is asked again by itself, a few times, and the app hears when the account is back", async () => {
+    // Field case (0.2.12, Windows): a check failed during a build and Antigravity read as an error
+    // until Settings was opened five minutes later; every send meanwhile was held.
+    let offline = true;
+    let now = 0;
+    let changed = 0;
+    const clock = heldClock();
+    const { engine, agents } = await engineWith(
+      {
+        session: () =>
+          offline ? { result: undefined, error: { code: AcpErrorCode.Internal, message: "no network" } } : {},
+      },
+      { now: () => now, schedule: clock.schedule, onModelsChanged: () => void changed++ },
+    );
+    assert.equal((await engine.status()).code, EngineStatusCode.Error);
+    assert.deepEqual(clock.pending(), [15_000]);
+    now += 15_000;
+    clock.fire(15_000);
+    while (agents.length < 2) await setImmediate();
+    assert.equal((await engine.status()).code, EngineStatusCode.Error, "the retry's own check answers");
+    assert.deepEqual(clock.pending(), [30_000], "still offline: the next wait is twice as long");
+    offline = false;
+    now += 30_000;
+    clock.fire(30_000);
+    while (changed === 0) await setImmediate();
+    assert.equal((await engine.status()).code, EngineStatusCode.Ready);
+    assert.equal(agents.length, 3);
+
+    const broken = await engineWith(
+      { session: () => ({ result: undefined, error: { code: AcpErrorCode.Internal, message: "no network" } }) },
+      { now: () => now, schedule: clock.schedule },
+    );
+    await assert.rejects(broken.engine.refreshModels());
+    for (const wait of [15_000, 30_000, 60_000, 120_000]) {
+      assert.deepEqual(clock.pending(), [wait]);
+      now += wait;
+      const asked = broken.agents.length;
+      clock.fire(wait);
+      while (broken.agents.length === asked) await setImmediate();
+      await assert.rejects(broken.engine.refreshModels());
+    }
+    assert.deepEqual(clock.pending(), [], "a CLI that keeps failing waits for the next status");
   });
 
   it("a CLI that keeps its output open after the turn is stopped, so the turn still ends", async () => {
