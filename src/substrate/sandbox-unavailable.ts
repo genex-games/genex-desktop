@@ -28,7 +28,7 @@ import {
  */
 const WINDOWS_SETUP_CODES: ReadonlyMap<string, WindowsSetupNeed | null> = new Map([
   ["not_provisioned", null],
-  ["wfp_fence_inactive", null],
+  ["wfp_fence_inactive", WindowsSetupNeed.Reinstall],
   ["reinstall_required", WindowsSetupNeed.Reinstall],
   ["seclogon_disabled", WindowsSetupNeed.LogonService],
 ]);
@@ -181,6 +181,18 @@ export function sandboxSetupProblem(error: unknown): SandboxProblem | null {
     current = current.cause;
   }
   return null;
+}
+
+/**
+ * The setup problem an open studio's failed agents' start shows the setup screen for: one Set up
+ * fixes (a sandbox not installed, a network fence Windows lost, a sign-in right), until a Set up
+ * already ran this launch (`setUpRan`), after which the same failure is the sidebar's line rather
+ * than the screen again; null for any other failure.
+ */
+export function agentsSetupProblem(error: unknown, setUpRan: boolean): SandboxProblem | null {
+  if (setUpRan) return null;
+  const problem = sandboxSetupProblem(error);
+  return problem?.code === SandboxProblemCode.NotProvisioned ? problem : null;
 }
 
 /** What the sandbox checks found, before `initialize`. */

@@ -190,7 +190,8 @@ export const WindowsSetupNeed = {
   LogonService: "logon-service",
   /**
    * Run srt-win's install again: an earlier Genex set the sandbox up for another release of it, and
-   * this one starts nothing on that install until it is upgraded in place.
+   * this one starts nothing on that install until it is upgraded in place; or the install's network
+   * filters stopped holding the sandbox user, which the same install puts back.
    */
   Reinstall: "reinstall",
   /**

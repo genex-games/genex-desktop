@@ -308,11 +308,10 @@ import {
   StartPassage,
   StartStep,
   StudioPlatform,
-  WindowsSetupNeed,
 } from "../shared/boot.ts";
 import {
   SandboxUnavailableError,
-  sandboxSetupProblem,
+  agentsSetupProblem,
   sandboxStartFailureCode,
 } from "../substrate/sandbox-unavailable.ts";
 import { type Painter, paintWhileUsed } from "../substrate/paint-while-used.ts";
@@ -3386,11 +3385,11 @@ async function startHarness(studio: StudioCore): Promise<boolean> {
   }
 }
 
-/** A sandbox user Windows will not sign in: the one setup problem found behind an open studio that Set up fixes. */
-function logonRightProblem(err: unknown): SandboxProblem | null {
-  const problem = sandboxSetupProblem(err);
-  return problem?.windowsNeeds?.includes(WindowsSetupNeed.LogonRight) ? problem : null;
-}
+/**
+ * Whether a Set up from behind the open studio already ran this launch: the same failure after
+ * it is the sidebar's line, not the setup screen again ({@link agentsSetupProblem}).
+ */
+let agentsSetUpRan = false;
 
 /**
  * The open studio's agents would not start, for `err`: the setup screen when Set up fixes it, else
@@ -3406,14 +3405,22 @@ async function agentsNotStarted(err: unknown, start: () => Promise<void>): Promi
   };
   const failed = (why: unknown): void =>
     showAgentsFailure(errorMessage(why), retry, sandboxStartFailureCode(why) ?? BootFailure.HarnessFailed);
-  const setup = logonRightProblem(err);
-  if (setup) await showAgentsSetup(setup, retry, (why) => failed(why ?? err));
-  else failed(err);
+  const setup = agentsSetupProblem(err, agentsSetUpRan);
+  if (!setup) {
+    failed(err);
+    return;
+  }
+  const afterSetUp = async (): Promise<void> => {
+    agentsSetUpRan = true;
+    await retry();
+  };
+  await showAgentsSetup(setup, afterSetUp, (why) => failed(why ?? err));
 }
 
 /**
  * The studio's window is open, and its agents would not start for something Set up fixes (Windows
- * will not sign the sandbox user in, found only when the sandbox starts behind the window): the
+ * will not sign the sandbox user in, or lost the network fence, found only when the sandbox starts
+ * behind the window): the
  * window shows the setup screen, whose Set up then starts the agents (`retry`) and brings the
  * studio back. A Set up that was dismissed or failed brings it back too (`leave`), saying why.
  */

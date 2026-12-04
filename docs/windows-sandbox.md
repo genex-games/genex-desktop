@@ -100,8 +100,10 @@ the setup screen opens on `git-missing`. What differs from macOS:
   which runs. Reading account rights needs an administrator, so nothing says so before a start is
   refused: the session then raises a setup problem (`sandboxLogonTypeRefused`,
   `WindowsSetupNeed.LogonRight`) in plain words, and the log keeps srt-win's. The start runs behind
-  the open studio, so main shows the setup screen over it (`showAgentsSetup`), for this need only,
-  and the screen waits for its Set up button instead of raising the prompt by itself. A prompt that
+  the open studio, so main shows the setup screen over it (`showAgentsSetup`) for any setup problem
+  (`agentsSetupProblem`), once a launch: the same failure after this launch's Set up is the
+  sidebar's line. For this need the screen waits for its Set up button instead of raising the
+  prompt by itself. A prompt that
   is dismissed, or a Set up that fails, brings the studio back with the sidebar's line saying why
   (the hold's `leave`), and its Try again shows the setup screen again. Set up gives the account `SeInteractiveLogonRight` and takes its
   own entry off `SeDenyInteractiveLogonRight` through the LSA calls, which touch that account's
@@ -122,7 +124,11 @@ the setup screen opens on `git-missing`. What differs from macOS:
   check (`windowsSetupGaps`, from `user status`' `markerVersion` and `setupVersion`) finds it
   before the window opens: the setup card asks for one OK with one Update button
   (`WindowsSetupNeed.Reinstall`), which runs the elevated install again and upgrades it in place.
-  It never starts that prompt by itself. The same need covers a sandbox user that is not in the
+  It never starts that prompt by itself. The same need covers an egress check whose plain
+  connect got through (`wfp_fence_inactive`: the install's network filters stopped holding the
+  sandbox user, seen on Windows Insider builds 26300 in field feedback). It comes behind the open
+  studio, which then shows that card instead of a sidebar Try again that failed the same way each
+  time; the install reconciles the filter set. The same need also covers a sandbox user that is not in the
   `sandbox-runtime-users` group (an install another program's srt-win made): without the group
   Genex cannot set its own entries, srt-win then stamps every deny, walking the profile, and a
   real-time antivirus can hold that past its deadline. The log says why own entries are off (no
