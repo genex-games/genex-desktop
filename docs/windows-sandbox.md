@@ -132,8 +132,7 @@ the setup screen opens on `git-missing`. What differs from macOS:
   that screen (Set up ran, was dismissed or failed), the agents start without it rather than never
   ([`windows-egress-fence.ts`](../src/substrate/windows-egress-fence.ts)): Genex's sandbox-runtime
   patch hands `wfp_fence_inactive`, and no other failure of the check, to a waiver
-  (`setStudioFenceWaiver`), the log says so, the sidebar keeps a quiet "Network guard is off" line
-  (`BootState.networkFenceOff`, opened for what it means), and `sandbox-network-fence-off.json` in Genex's data
+  (`setStudioFenceWaiver`), the log says so, and `sandbox-network-fence-off.json` in Genex's data
   folder lets later launches start the same way without the screen. Files stay protected; a
   command's own connections can then go out directly, as a Windows game in Play's do. A check that
   passes again uses the fence. The same need also covers a sandbox user that is not in the

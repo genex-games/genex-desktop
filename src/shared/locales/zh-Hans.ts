@@ -2214,7 +2214,6 @@ export default {
   "Needs setup": "需要设置",
   "Needs ~{need} GB to run": "运行需要约 {need} GB",
   "Neon rings": "霓虹环",
-  "Network guard is off": "网络防护已关闭",
   "Never asks, stays sandboxed": "从不询问，始终在沙盒中",
   "Never asks, works anywhere": "从不询问，可在任意位置操作",
   "Never marked desktop only": "从不标记为仅限桌面端",
@@ -4333,8 +4332,6 @@ export default {
   "Windows will ask you to allow it once.": "Windows 会请你允许一次。",
   "Windows will ask you to allow this once. If it asks for a password, an administrator of this PC can enter theirs. Agents work in their own protected space, away from your files.":
     "Windows 会请你允许一次。如果要求输入密码，这台电脑的管理员可以输入自己的密码。智能体在自己的受保护空间里工作，远离你的文件。",
-  "Windows won’t keep Genex’s network guard on for this PC, so agents started without it. Your files stay protected, but agents can reach the internet directly.":
-    "此电脑上的 Windows 无法保持 Genex 的网络防护，因此智能体在没有防护的情况下启动。你的文件仍受保护，但智能体可以直接访问互联网。",
   "Windows wouldn’t start Genex’s protected space.": "Windows 未能启动 Genex 的受保护空间。",
   "Wireframe terrain flying by at dusk": "黄昏中飞掠而过的线框地形",
   "Withdrawn by a restart": "因重启已撤回",

@@ -2890,10 +2890,6 @@ button.chat-header-title:hover {
   padding-inline: 4px;
   color: var(--ink);
 }
-/* Agents that started without the network fence: the same line, quiet, in the ink colour. */
-.agents-start[data-agents-start="fence-off"] .agents-start-label {
-  color: var(--ink-2);
-}
 /* Install what is ticked, on the line and in its list: the accent as a soft tint, its label a
  * lighter blue on dark and a deeper one on light. */
 .plugin-updates-run {

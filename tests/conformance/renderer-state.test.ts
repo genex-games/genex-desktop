@@ -1062,22 +1062,6 @@ describe("the studio: one subscription, the bootstrap and the commands that span
     assert.equal(app.agentsStart.getState().failure, null, "a studio that started has its agents");
   });
 
-  it("agents started without the network fence say so: read at the bootstrap and again once the studio is ready", async () => {
-    const fenceOff = { platform: "win32", phase: "ready", sandbox: null, networkFenceOff: true };
-    const before = started({ bootState: async () => fenceOff as never });
-    await tick();
-    assert.equal(before.app.agentsStart.getState().fenceOff, true, "before this window opened");
-    const boots: unknown[] = [{ platform: "win32", phase: "ready", sandbox: null }, fenceOff];
-    const { fake, app } = started({ bootState: (async () => boots.shift() ?? fenceOff) as never });
-    await tick();
-    assert.equal(app.agentsStart.getState().fenceOff, false);
-    fake.emit({ type: "harness.start-failed", payload: { failure: "WFP egress fence is not active" } });
-    fake.emit({ type: "studio.ready", payload: { userData: "/u" } });
-    await tick();
-    assert.equal(app.agentsStart.getState().failure, null);
-    assert.equal(app.agentsStart.getState().fenceOff, true, "a start without the fence reads main's word on it");
-  });
-
   it("a failed bootstrap says why, and a retry replaces it", async () => {
     let fail = true;
     const { app } = started({

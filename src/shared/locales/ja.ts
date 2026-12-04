@@ -2341,7 +2341,6 @@ export default {
   "Needs setup": "セットアップが必要",
   "Needs ~{need} GB to run": "動かすには約{need} GBが必要",
   "Neon rings": "ネオンリング",
-  "Network guard is off": "ネットワーク保護がオフです",
   "Never asks, stays sandboxed": "確認なし、サンドボックス内で動作",
   "Never asks, works anywhere": "確認せず、どこでも動きます",
   "Never marked desktop only": "デスクトップのみとして表示しません",
@@ -4609,8 +4608,6 @@ export default {
   "Windows will ask you to allow it once.": "Windowsから一度だけ許可を求められます。",
   "Windows will ask you to allow this once. If it asks for a password, an administrator of this PC can enter theirs. Agents work in their own protected space, away from your files.":
     "Windowsから一度だけ許可を求められます。パスワードを求められたら、このPCの管理者が自分のパスワードを入力できます。エージェントは、あなたのファイルから離れた専用の保護スペースで作業します。",
-  "Windows won’t keep Genex’s network guard on for this PC, so agents started without it. Your files stay protected, but agents can reach the internet directly.":
-    "この PC では Windows が Genex のネットワーク保護を維持しないため、エージェントは保護なしで起動しました。ファイルは引き続き保護されますが、エージェントはインターネットに直接接続できます。",
   "Windows wouldn’t start Genex’s protected space.": "WindowsでGenexの保護スペースを起動できませんでした。",
   "Wireframe terrain flying by at dusk": "夕暮れに流れていくワイヤーフレームの地形",
   "Withdrawn by a restart": "再起動で取り下げ",

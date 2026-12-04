@@ -2399,7 +2399,6 @@ export default {
   "Needs setup": "À configurer",
   "Needs ~{need} GB to run": "Nécessite ~{need} Go pour tourner",
   "Neon rings": "Anneaux néon",
-  "Network guard is off": "La protection réseau est désactivée",
   "Never asks, stays sandboxed": "Ne demande jamais, reste dans le bac à sable",
   "Never asks, works anywhere": "Ne demande jamais, agit partout",
   "Never marked desktop only": "Jamais marqué ordinateur uniquement",
@@ -4668,8 +4667,6 @@ export default {
   "Windows will ask you to allow it once.": "Windows te demandera une seule fois de l’autoriser.",
   "Windows will ask you to allow this once. If it asks for a password, an administrator of this PC can enter theirs. Agents work in their own protected space, away from your files.":
     "Windows te demandera une seule fois de l’autoriser. S’il demande un mot de passe, un administrateur de ce PC peut saisir le sien. Les agents travaillent dans leur propre espace protégé, loin de tes fichiers.",
-  "Windows won’t keep Genex’s network guard on for this PC, so agents started without it. Your files stay protected, but agents can reach the internet directly.":
-    "Windows ne garde pas la protection réseau de Genex active sur ce PC, les agents ont donc démarré sans elle. Tes fichiers restent protégés, mais les agents peuvent accéder directement à Internet.",
   "Windows wouldn’t start Genex’s protected space.": "Windows n’a pas voulu démarrer l’espace protégé de Genex.",
   "Wireframe terrain flying by at dusk": "Relief en fil de fer qui défile au crépuscule",
   "Withdrawn by a restart": "Retiré par un redémarrage",

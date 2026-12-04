@@ -275,11 +275,6 @@ export interface BootState {
   move?: DataMoveProgress;
   /** The folder that is not there, while the phase is DataMissing. */
   dataFolder?: string;
-  /**
-   * Windows: this launch's agents run without the sandbox's network fence, which Set up could not
-   * put back (`windows-egress-fence.ts`). Absent otherwise.
-   */
-  networkFenceOff?: true;
 }
 
 /** How Set up (Windows) ended when it did not fail. */

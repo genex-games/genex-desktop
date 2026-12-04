@@ -374,18 +374,6 @@ describe("Set up (Windows)", () => {
     await assert.rejects(gate.setUp(), /nothing to set up/, "the studio's Try again is what is left");
   });
 
-  it("says, from then on, that the agents run without the network fence", async () => {
-    const gate = createBootGate(StudioPlatform.Windows);
-    assert.equal(gate.state().networkFenceOff, undefined);
-    gate.fenceOff();
-    assert.equal(gate.state().networkFenceOff, true);
-    const start = async () => {};
-    gate.agentsFailed("again", start);
-    await gate.retry();
-    assert.equal(gate.state().phase, BootPhase.Ready);
-    assert.equal(gate.state().networkFenceOff, true, "a later start keeps saying so");
-  });
-
   it("an attempt that ends on the agents' failure after an install keeps the studio with it", async () => {
     const gate = createBootGate(StudioPlatform.Windows, { installSandbox: async () => ({ cancelled: false }) });
     const start = async () => gate.agentsFailed("a policy still refuses the sandbox user", start);

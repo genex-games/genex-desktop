@@ -86,8 +86,6 @@ export interface BootGate {
   dataMissing(dir: string, attempt: () => Promise<void>): void;
   /** A start still running at its limit shows as failed, as {@link fail}; nothing once the gate is past starting. */
   overdue(error: string, attempt: () => Promise<void>): boolean;
-  /** Windows: the agents run without the sandbox's network fence from now on in this launch. */
-  fenceOff(): void;
   /** Run the held attempt; the state after it. */
   retry(): Promise<BootState>;
   /** Install the sandbox, then retry; throws when there is nothing to set up or the install fails. */
@@ -268,8 +266,6 @@ export function createBootGate(platform: string, options: BootGateOptions = {}):
   let running: Promise<BootState> | null = null;
   // The held setup screen's way back to an open studio, when it has one.
   let leave: SetupLeave | null = null;
-  // Windows: the agents run without the sandbox's network fence (`fenceOff`).
-  let fenceOff = false;
   const start = startLog();
 
   // Every screen with a Try again: its state, and the attempt the Try again runs.
@@ -316,14 +312,7 @@ export function createBootGate(platform: string, options: BootGateOptions = {}):
 
   const setUp = setUpRunner(options, { state: () => state, retry, leave: () => leave, failed: start.failed });
   return {
-    state: () => {
-      const tried: Partial<BootState> = setUp.tried() ? { setupTried: true } : {};
-      const fence: Partial<BootState> = fenceOff ? { networkFenceOff: true } : {};
-      return { ...state, ...tried, ...fence };
-    },
-    fenceOff() {
-      fenceOff = true;
-    },
+    state: () => (setUp.tried() ? { ...state, setupTried: true } : state),
     starting(step) {
       state = { platform, phase: BootPhase.Starting, sandbox: null, step };
     },

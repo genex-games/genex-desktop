@@ -2,8 +2,7 @@
  * "Agents didn't start" with Try again, at the foot of the sidebar, while the open studio's
  * harness would not start: main keeps the studio, its games and Play (`state/agents-start.ts`).
  * The line's name opens why, with the raw error and Send a report; Try again reads "Starting
- * agents" until it ends, and the line goes once the agents start. On Windows, agents that started
- * without the sandbox's network fence keep a quiet line that says so.
+ * agents" until it ends, and the line goes once the agents start.
  */
 import type { JSX } from "react";
 import { useId, useState } from "react";
@@ -16,10 +15,9 @@ export function AgentsStartLine(): JSX.Element | null {
   const failure = useAgentsStart((s) => s.failure);
   const retrying = useAgentsStart((s) => s.retrying);
   const report = useAgentsStart((s) => s.report);
-  const fenceOff = useAgentsStart((s) => s.fenceOff);
   const [open, setOpen] = useState(false);
   const detailsId = useId();
-  if (failure === null) return fenceOff ? <FenceOffLine /> : null;
+  if (failure === null) return null;
   const agents = studio().agentsStart;
   return (
     <div className="agents-start" data-agents-start={retrying ? "starting" : "failed"}>
@@ -52,36 +50,6 @@ export function AgentsStartLine(): JSX.Element | null {
         <div id={detailsId} className="agents-start-details" data-agents-start-details>
           <pre className="agents-start-error">{failure}</pre>
           <AgentsReport report={report} onReport={() => void agents.report()} />
-        </div>
-      )}
-    </div>
-  );
-}
-
-/**
- * Windows: the agents started without the sandbox's network fence, which Set up could not put
- * back on this PC. A quiet line in the ink colour; its name opens what that means.
- */
-function FenceOffLine(): JSX.Element {
-  const [open, setOpen] = useState(false);
-  const detailsId = useId();
-  return (
-    <div className="agents-start" data-agents-start="fence-off">
-      <div className="agents-start-line">
-        <button
-          type="button"
-          className="agents-start-label"
-          aria-expanded={open}
-          aria-controls={detailsId}
-          onClick={() => setOpen((was) => !was)}
-          data-agents-start-details-toggle
-        >
-          <span className="min-w-0 flex-1 truncate">{WORDS.fenceOff}</span>
-        </button>
-      </div>
-      {open && (
-        <div id={detailsId} className="agents-start-details" data-agents-start-details>
-          <p className="agents-start-note">{WORDS.fenceOffWhy}</p>
         </div>
       )}
     </div>

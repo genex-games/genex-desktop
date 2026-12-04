@@ -3103,12 +3103,6 @@ export const AGENTS_START_WORDS = {
   /** The bare ✓'s label, once the report went. */
   sent: t("Report sent"),
   reportFailed: t("The report didn’t send. Try again in a moment."),
-  /** Windows: the agents started without the sandbox's network fence. */
-  fenceOff: t("Network guard is off"),
-  /** What that means, under the line once opened. */
-  fenceOffWhy: t(
-    "Windows won’t keep Genex’s network guard on for this PC, so agents started without it. Your files stay protected, but agents can reach the internet directly.",
-  ),
 } as const;
 
 export const PLUGIN_UPDATE_WORDS = {

@@ -18,15 +18,12 @@ export interface AgentsStartState {
   retrying: boolean;
   /** The report of this failure. */
   report: SetupReport;
-  /** Windows: the agents run without the sandbox's network fence (`BootState.networkFenceOff`). */
-  fenceOff: boolean;
 }
 
 export const initialAgentsStart = (): AgentsStartState => ({
   failure: null,
   retrying: false,
   report: SetupReport.Idle,
-  fenceOff: false,
 });
 
 /** The agents would not start, for `failure`; a new failure gets a report of its own. */
@@ -36,20 +33,15 @@ export function agentsFailed(state: AgentsStartState, failure: string): AgentsSt
   return { ...state, failure, retrying: false, report };
 }
 
-/** The agents started: nothing to say any more, but whether they run without the network fence. */
+/** The agents started: nothing to say any more. */
 export function agentsStarted(state: AgentsStartState): AgentsStartState {
-  return state.failure === null && !state.retrying ? state : { ...initialAgentsStart(), fenceOff: state.fenceOff };
+  return state.failure === null && !state.retrying ? state : initialAgentsStart();
 }
 
-/**
- * Main's boot state, read or answered: the studio's agents failed while it is Ready with a
- * failure, and run without the network fence when it says so.
- */
+/** Main's boot state, read or answered: the studio's agents failed while it is Ready with a failure. */
 export function agentsStartRead(state: AgentsStartState, boot: BootState): AgentsStartState {
   const failure = boot.phase === BootPhase.Ready ? boot.failure : undefined;
-  const read = failure === undefined ? agentsStarted(state) : agentsFailed(state, failure);
-  const fenceOff = boot.networkFenceOff === true;
-  return read.fenceOff === fenceOff ? read : { ...read, fenceOff };
+  return failure === undefined ? agentsStarted(state) : agentsFailed(state, failure);
 }
 
 export function agentsRetryStarted(state: AgentsStartState): AgentsStartState {

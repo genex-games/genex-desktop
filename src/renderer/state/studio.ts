@@ -557,8 +557,6 @@ function applyUiEvent(
       break;
     case UiEvent.StudioReady:
       agentsStart.setState(agentsStarted, true);
-      // A start may have gone without the network fence, which main's boot state says.
-      void agentsStart.refresh();
       break;
     case UiEvent.DelegationStarted:
     case UiEvent.DelegationFinished:
