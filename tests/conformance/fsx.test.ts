@@ -4,12 +4,13 @@
  */
 import assert from "node:assert/strict";
 import { constants as FS } from "node:fs";
-import { chmod, mkdir, readdir, readFile, realpath, rename, stat, symlink, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readdir, readFile, realpath, rename, stat, symlink, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { it } from "node:test";
 import {
   atomicWriteText,
   openNoFollow,
+  readFileInDir,
   readRegularFile,
   renameFolder,
   replaceFile,
@@ -226,6 +227,63 @@ it("writeFileInDir never writes through a folder swapped for a link after its ch
   assert.equal(await readFile(path.join(plain, "a.png"), "utf8"), "new", "a plain folder takes it, emptied first");
 });
 
+it("readFileInDir reads a file in its folder, never through a linked file or folder", {
+  skip: process.platform === "win32" ? "folder links need privileges on Windows" : false,
+}, async () => {
+  const root = await realpath(await tmpDir("fsx-read-in-"));
+  const outside = await realpath(await tmpDir("fsx-read-in-outside-"));
+  await writeFile(path.join(outside, "secret.txt"), "secret");
+  const dir = path.join(root, "own");
+  await mkdir(dir);
+  await writeFile(path.join(dir, "a.txt"), "mine");
+  assert.equal(String(await readFileInDir(dir, "a.txt", 64)), "mine");
+  await symlink(path.join(outside, "secret.txt"), path.join(dir, "link.txt"));
+  await assert.rejects(readFileInDir(dir, "link.txt", 64), { code: "ELOOP" });
+  const linked = path.join(root, "linked");
+  await symlink(outside, linked);
+  await assert.rejects(readFileInDir(linked, "secret.txt", 64), { code: "ELOOP" }, "a folder that is a link");
+  await assert.rejects(readFileInDir(dir, "a.txt", 2), { code: "EFBIG" });
+});
+
+/** Swaps `dir` for a link to `outside` before the open and back right after it, as a racing writer could. */
+function swapAroundOpen(dir: string, outside: string) {
+  const away = `${dir}-away`;
+  return {
+    between: async () => {
+      await rename(dir, away);
+      await symlink(outside, dir);
+    },
+    afterOpen: async () => {
+      await unlink(dir);
+      await rename(away, dir);
+    },
+  };
+}
+
+it("a folder swapped for a link only for the open is refused: nothing read, nothing written through it", {
+  skip: process.platform === "win32" ? "folder links need privileges on Windows" : false,
+}, async () => {
+  const root = await realpath(await tmpDir("fsx-around-open-"));
+  const outside = await realpath(await tmpDir("fsx-around-open-outside-"));
+  await writeFile(path.join(outside, "secret.txt"), "secret");
+  const readDir = path.join(root, "read");
+  await mkdir(readDir);
+  await writeFile(path.join(readDir, "secret.txt"), "mine");
+  await assert.rejects(readFileInDir(readDir, "secret.txt", 64, swapAroundOpen(readDir, outside)), {
+    code: "ELOOP",
+  });
+  assert.equal(await readFile(path.join(readDir, "secret.txt"), "utf8"), "mine", "the folder is back as it was");
+  const writeDir = path.join(root, "write");
+  await mkdir(writeDir);
+  await assert.rejects(createFileInDir(writeDir, "new.txt", "planted", swapAroundOpen(writeDir, outside)), {
+    code: "ELOOP",
+  });
+  // The open made the file through the link; it may be left there, empty, but never written.
+  const leftover = await readFile(path.join(outside, "new.txt"), "utf8").catch(() => "");
+  assert.equal(leftover, "", "nothing written through the link");
+  assert.deepEqual(await readdir(writeDir), [], "and nothing made in the folder");
+});
+
 it("createFileInDir makes a new file only: never over one there, never through a folder swapped for a link", {
   skip: process.platform === "win32" ? "folder links need privileges on Windows" : false,
 }, async () => {
@@ -242,9 +300,11 @@ it("createFileInDir makes a new file only: never over one there, never through a
   const swapped = path.join(root, "swapped");
   await mkdir(swapped);
   await assert.rejects(
-    createFileInDir(swapped, "b.txt", "planted", async () => {
-      await rename(swapped, path.join(root, "swapped-old"));
-      await symlink(outside, swapped);
+    createFileInDir(swapped, "b.txt", "planted", {
+      between: async () => {
+        await rename(swapped, path.join(root, "swapped-old"));
+        await symlink(outside, swapped);
+      },
     }),
     { code: "ELOOP" },
   );

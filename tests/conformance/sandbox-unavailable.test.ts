@@ -20,12 +20,15 @@ import {
   SandboxLaunchError,
   SandboxSetupError,
   SandboxUnavailableError,
+  agentsSetupProblem,
+  gitMissingProblem,
   missingLinuxTools,
   sandboxProblem,
   sandboxSetupProblem,
   sandboxStartFailureCode,
   windowsProxyPortsError,
   windowsSetupError,
+  windowsNeedProblem,
   windowsSetupProblem,
 } from "../../src/substrate/sandbox-unavailable.ts";
 import { ProcessSandbox, type SandboxRuntime } from "../../src/substrate/spawn.ts";
@@ -109,6 +112,9 @@ describe("sandbox problem mapping", () => {
     assert.deepEqual(windowsSetupProblem(typed("seclogon_disabled"))?.windowsNeeds, [WindowsSetupNeed.LogonService]);
     // A first install says nothing, which Set up reads as the sandbox install alone.
     assert.equal(windowsSetupProblem(typed("not_provisioned"))?.windowsNeeds, undefined);
+    // A network fence Windows lost is put back by the same install, which waits for its button:
+    // it is found behind an open studio, where a prompt out of nowhere is not expected.
+    assert.deepEqual(windowsSetupProblem(typed("wfp_fence_inactive"))?.windowsNeeds, [WindowsSetupNeed.Reinstall]);
     // A loopback mode another program installed is not Genex's to replace: it stays the start's error.
     assert.equal(windowsSetupProblem(typed("wfp_loopback_mismatch")), null);
   });
@@ -123,6 +129,32 @@ describe("sandbox problem mapping", () => {
     assert.equal(sandboxSetupProblem(new SandboxLaunchError(SandboxLaunchCode.SrtWinTimeout)), null);
     assert.equal(sandboxSetupProblem(new Error("anything else")), null);
     assert.equal(sandboxSetupProblem("not an error"), null);
+  });
+
+  it("an open studio's agents go to Set up for a setup that waits for its button, once a launch", () => {
+    const typed = (code: string) => Object.assign(new Error("anything at all"), { code });
+    const setupFor = (code: string) => {
+      const problem = windowsSetupProblem(typed(code));
+      assert.ok(problem, code);
+      return problem;
+    };
+    // Feedback 12-02 and 12-04: a network fence Windows lost (`wfp_fence_inactive`) held the agents
+    // on the sidebar's Try again, which failed the same way every time; Set up reinstalls the fence.
+    for (const code of ["wfp_fence_inactive", "reinstall_required"]) {
+      const held = new SandboxUnavailableError(setupFor(code));
+      const wrapped = new Error("harness would not start", { cause: held });
+      assert.equal(agentsSetupProblem(wrapped, false), held.problem, code);
+      assert.equal(agentsSetupProblem(wrapped, true), null, `${code}: a Set up already ran this launch`);
+    }
+    // A Set up that would raise its prompt by itself stays the sidebar's line over an open studio.
+    for (const code of ["not_provisioned", "seclogon_disabled"]) {
+      assert.equal(agentsSetupProblem(new SandboxUnavailableError(setupFor(code)), false), null, code);
+    }
+    const logonRight = windowsNeedProblem(WindowsSetupNeed.LogonRight);
+    assert.equal(agentsSetupProblem(new SandboxUnavailableError(logonRight), false), logonRight);
+    assert.equal(agentsSetupProblem(new SandboxUnavailableError(gitMissingProblem()), false), null);
+    assert.equal(agentsSetupProblem(new SandboxLaunchError(SandboxLaunchCode.SrtWinTimeout), false), null);
+    assert.equal(agentsSetupProblem(new Error("anything else"), false), null);
   });
 
   it("Windows initialize errors map by their code, never by their words", () => {

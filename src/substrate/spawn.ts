@@ -388,7 +388,7 @@ function assertSandboxReady(
 /** A Windows `initialize` error as the setup problem the window shows, when it is one. */
 function asSetupProblem(error: unknown): unknown {
   const setup = windowsSetupProblem(error, [errorMessage(error)]);
-  return setup ? new SandboxUnavailableError(setup) : error;
+  return setup ? new SandboxUnavailableError(setup, { cause: error }) : error;
 }
 
 /** The Windows setup problem for what is not set up yet, carrying what Set up does; null when nothing is missing. */

@@ -1,5 +1,5 @@
 /** Home, starting and opening games, navigation and Settings (plan §1.4): how people get to a game and around the app. */
-import type { ExportRefusal, WorkspaceRefusal } from "../../../shared/game-library.ts";
+import type { AdoptFailure, ExportRefusal, WorkspaceRefusal } from "../../../shared/game-library.ts";
 import type { FolderPreflight, ProjectKind } from "../../../shared/game-project.ts";
 import type { ReasoningEffort } from "../../../shared/model-preferences.ts";
 import type { EngineId } from "../../../shared/providers.ts";
@@ -178,7 +178,7 @@ export type WorkspaceEventProperties = {
     trust_toggled: boolean;
     kind: ProjectKind | null;
     adopt_ms?: number;
-    code?: WorkspaceRefusal | null;
+    code?: WorkspaceRefusal | AdoptFailure | null;
   };
   [WorkspaceEvent.NavClicked]: { item: NavItem; mode: PlayMode; compact: boolean };
   [WorkspaceEvent.ShortcutUsed]: { key: ShortcutKey; did_nothing: boolean };

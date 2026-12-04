@@ -24,6 +24,7 @@ import { openingRoles, presetRoles } from "../../src/renderer/role-store.ts";
 import { toChoices } from "../../src/renderer/model-choices.ts";
 import type { KeyValueStorage } from "../../src/renderer/storage.ts";
 import type { EngineDescriptor } from "../../src/shared/engine-descriptor.ts";
+import { SendBlock } from "../../src/renderer/analytics/chat-vocabulary.ts";
 
 const storage = (seed: Record<string, string> = {}): KeyValueStorage => {
   const data = new Map(Object.entries(seed));
@@ -102,6 +103,42 @@ describe("a saved model the plan no longer offers", () => {
       notOffered([], "codex::gpt-5.5").selected,
       "codex::gpt-5.5",
       "nothing is known before the engines are",
+    );
+  });
+
+  it("sends on the saved pick while its ready provider's list is not known, and holds it once a list leaves it out", () => {
+    // Field case (0.2.12, Windows): Codex updated, its list was read again and timed out, and
+    // every send on the chat's model was refused until the list came back.
+    const catalog = (state: string, refreshing = false) =>
+      ({ ...codex, catalog: { state, revision: 1, refreshing } }) as EngineDescriptor;
+    for (const unsure of [catalog("loading"), catalog("unavailable"), catalog("stale"), catalog("ready", true)]) {
+      const view = notOffered([claude, unsure], "codex::gpt-5.5");
+      assert.equal(sendBlockOf(view, view.selected), null, `a ${unsure.catalog?.state} list does not hold the send`);
+      const sent = composerSendOptions({ ...view, preferences: {} }, view.selected);
+      assert.equal(sent.model, "gpt-5.5");
+    }
+    const settled = notOffered([claude, catalog("ready")], "codex::gpt-5.5");
+    assert.equal(settled.selected, "codex::gpt-5.5");
+    assert.equal(
+      sendBlockOf(settled, settled.selected),
+      SendBlock.ModelUnavailable,
+      "a fresh list that leaves it out holds it",
+    );
+    const out: EngineDescriptor = { ...catalog("unavailable"), status: { code: "needs_login", detail: "" } };
+    const signedOutView = notOffered([claude, out], "codex::gpt-5.5");
+    assert.equal(
+      sendBlockOf(signedOutView, signedOutView.selected),
+      SendBlock.ModelUnavailable,
+      "a signed-out provider holds it",
+    );
+    const tiny = notOffered(
+      [{ ...local, catalog: { state: "loading", revision: 1, refreshing: true } }],
+      "ollama::tiny",
+    );
+    assert.equal(
+      sendBlockOf(tiny, "ollama::tiny"),
+      SendBlock.ModelUnavailable,
+      "a listed model that cannot run still holds",
     );
   });
 

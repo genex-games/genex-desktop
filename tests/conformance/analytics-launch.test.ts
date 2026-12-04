@@ -25,7 +25,11 @@ import {
   fingerprint,
   frameAdded,
   hiddenAdded,
+  hiddenBegan,
+  hiddenEnded,
+  longTaskAdded,
   NO_STALLS,
+  NOT_HIDDEN,
   reportError,
   reportFirstScreen,
   RestartOutcome,
@@ -162,6 +166,7 @@ describe("long tasks", () => {
       heap_used_mb: null,
       heap_limit_mb: null,
       hidden_ms: 0,
+      hidden_long_task_ms: 0,
     });
   });
   it("says how long the open chat's log was and every record the window held, so a long Loop's stalls read against them", () => {
@@ -213,6 +218,31 @@ describe("long tasks", () => {
   it("adds up the time the window spent hidden, so a window behind another app reads apart", () => {
     const tally = [1_200.4, 30_000, -5].reduce(hiddenAdded, stallAdded(NO_STALLS, 60));
     assert.equal(stallSummary(tally, "/game/builds")?.hidden_ms, 31_200);
+  });
+  it("keeps a task that began while the window was hidden out of the stalls: the computer slept or napped", () => {
+    // Field case (Mac 0.2.11, 2026-11-30): one 'long task' of 667 s on /game/builds in a window
+    // hidden 3,452 s of the 57 minutes since its last summary; seven such tasks in 30 days made up
+    // half of all the stall time reported.
+    const hidden = hiddenEnded(hiddenBegan(NOT_HIDDEN, 10_000), 690_000);
+    const stillHidden = hiddenBegan(hidden, 900_000);
+    const tasks = [
+      { startTime: 12_000, duration: 667_079 },
+      { startTime: 700_000, duration: 120 },
+      { startTime: 905_000, duration: 4_000 },
+    ];
+    const tally = tasks.reduce((sum, task) => longTaskAdded(sum, task, stillHidden), NO_STALLS);
+    const summary = stallSummary(tally, "/game/builds");
+    assert.equal(summary?.long_tasks, 1);
+    assert.equal(summary?.max_ms, 120);
+    assert.equal(summary?.total_ms, 120);
+    assert.equal(summary?.hidden_long_task_ms, 671_079);
+  });
+  it("still sends a summary that holds only tasks of a hidden window, with no stalls in it", () => {
+    const hidden = hiddenBegan(NOT_HIDDEN, 0);
+    const summary = stallSummary(longTaskAdded(NO_STALLS, { startTime: 5, duration: 570_555 }, hidden), "/game/live");
+    assert.equal(summary?.long_tasks, 0);
+    assert.equal(summary?.max_ms, 0);
+    assert.equal(summary?.hidden_long_task_ms, 570_555);
   });
   it("times a batch's work to the end of its task: what its microtasks queued counts", async () => {
     const order: string[] = [];

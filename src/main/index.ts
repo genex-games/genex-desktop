@@ -141,7 +141,7 @@ import { registerNotificationsIpc } from "./ipc/notifications.ts";
 import { registerPermissionsIpc } from "./ipc/permissions.ts";
 import { registerPluginsIpc } from "./ipc/plugins.ts";
 import { type PreviewBoundsRecord, registerPreviewIpc } from "./ipc/preview.ts";
-import { registerProjectsIpc } from "./ipc/projects.ts";
+import { type ProjectsIpcDeps, registerProjectsIpc } from "./ipc/projects.ts";
 import { type PlayIpcDeps, registerPlayIpc } from "./ipc/play.ts";
 import { registerAiBudgetIpc } from "./ipc/play-ai-budget.ts";
 import { registerStoreIpc, type StoreIpcDeps } from "./ipc/store.ts";
@@ -308,14 +308,19 @@ import {
   StartPassage,
   StartStep,
   StudioPlatform,
-  WindowsSetupNeed,
 } from "../shared/boot.ts";
 import {
   SandboxUnavailableError,
-  sandboxSetupProblem,
+  agentsSetupProblem,
   sandboxStartFailureCode,
 } from "../substrate/sandbox-unavailable.ts";
 import { type Painter, paintWhileUsed } from "../substrate/paint-while-used.ts";
+import {
+  egressFenceLost,
+  fenceOffOnThisPc,
+  recordFenceOff,
+  waiveEgressFence,
+} from "../substrate/windows-egress-fence.ts";
 import {
   type DetachedSpawn,
   ensureHostGit,
@@ -762,7 +767,7 @@ const updateRecovery = createUpdateRecovery({
 });
 /** The installer's checks, watched from launch so Check for Updates never collides with one (./auto-update.ts). */
 const installer = watchInstaller(autoUpdater, {
-  failed: (stage) => void updateRecovery.failed(stage),
+  failed: (stage, nativeError) => void updateRecovery.failed(stage, nativeError),
   answered: () => updateRecovery.answered(),
 });
 /** Check for Updates, from Settings and the app menu; Linux's periodic check runs it too. */
@@ -2476,6 +2481,16 @@ function playIpcDeps(studio: StudioCore): PlayIpcDeps {
 }
 
 /** The bootstrap's and the chats' channels: what a window opens on, and the sends behind it. */
+function projectsIpcDeps(studio: StudioCore): ProjectsIpcDeps {
+  return {
+    core: studio,
+    window: () => window,
+    gamesRootLabel,
+    web: playOrigin.web,
+    log: (line) => studioLog.write("main", line),
+  };
+}
+
 function threadsIpcDeps(studio: StudioCore, engines: EngineBoot): ThreadsIpcDeps {
   return {
     core: studio,
@@ -2575,7 +2590,7 @@ function registerIpc(studio: StudioCore, engines: EngineBoot): void {
   const installs = cliInstalls(studio);
   registerCliInstallIpc(handle, installs);
   startCodexAutoUpdate(studio, installs);
-  registerProjectsIpc(handle, { core: studio, window: () => window, gamesRootLabel, web: playOrigin.web });
+  registerProjectsIpc(handle, projectsIpcDeps(studio));
   registerDataFolderIpc(handle, dataFolderIpc(studio));
   registerGenexAccountIpc(handle, { account: genexAccountFor(studio), web: playOrigin.web });
   registerPlayIpc(handle, playIpcDeps(studio));
@@ -3361,6 +3376,7 @@ async function openFixtureGame(studio: StudioCore, win: BrowserWindow, project: 
  */
 async function startHarness(studio: StudioCore): Promise<boolean> {
   try {
+    await keepFenceOff();
     // start() already rewinds a self that cannot boot and retries; this is what is left after that.
     agentsStart.begin();
     await studio.start();
@@ -3376,10 +3392,36 @@ async function startHarness(studio: StudioCore): Promise<boolean> {
   }
 }
 
-/** A sandbox user Windows will not sign in: the one setup problem found behind an open studio that Set up fixes. */
-function logonRightProblem(err: unknown): SandboxProblem | null {
-  const problem = sandboxSetupProblem(err);
-  return problem?.windowsNeeds?.includes(WindowsSetupNeed.LogonRight) ? problem : null;
+/**
+ * Whether a Set up from behind the open studio already ran this launch: the same failure after
+ * it is the sidebar's line, not the setup screen again ({@link agentsSetupProblem}).
+ */
+let agentsSetUpRan = false;
+/** Whether this launch showed the setup screen for a lost network fence: a lost fence after it starts without it. */
+let fenceSetupShown = false;
+/** Whether this launch's sandbox passes a lost network fence ({@link waiveEgressFence}). */
+let fenceWaived = false;
+/** Whether this launch already tried to start without the fence: an unpatched sandbox-runtime has no way to. */
+let fenceWaiverTried = false;
+
+/** Windows: a PC whose agents already started without the network fence starts them so again. */
+async function keepFenceOff(): Promise<void> {
+  if (process.platform !== StudioPlatform.Windows || fenceWaived) return;
+  if (!(await fenceOffOnThisPc(userDataRoot))) return;
+  fenceWaived = await waiveEgressFence((line) => studioLog.write("main", line));
+}
+
+/**
+ * The agents' start failed on a network fence Windows lost after this launch's setup screen
+ * (Set up still could not put it back, or was dismissed or failed): start them without it, never
+ * not at all, and remember it for the PC. False when that is not this failure, or already tried.
+ */
+async function startWithoutFence(err: unknown): Promise<boolean> {
+  if (fenceWaiverTried || !fenceSetupShown || !egressFenceLost(err)) return false;
+  fenceWaiverTried = true;
+  fenceWaived = await waiveEgressFence((line) => studioLog.write("main", line));
+  if (fenceWaived) await recordFenceOff(userDataRoot).catch(() => {});
+  return fenceWaived;
 }
 
 /**
@@ -3396,14 +3438,34 @@ async function agentsNotStarted(err: unknown, start: () => Promise<void>): Promi
   };
   const failed = (why: unknown): void =>
     showAgentsFailure(errorMessage(why), retry, sandboxStartFailureCode(why) ?? BootFailure.HarnessFailed);
-  const setup = logonRightProblem(err);
-  if (setup) await showAgentsSetup(setup, retry, (why) => failed(why ?? err));
-  else failed(err);
+  if (await startWithoutFence(err)) {
+    await retry();
+    return;
+  }
+  const setup = agentsSetupProblem(err, agentsSetUpRan);
+  if (!setup) {
+    failed(err);
+    return;
+  }
+  const afterSetUp = async (): Promise<void> => {
+    agentsSetUpRan = true;
+    await retry();
+  };
+  // A lost fence whose Set up was dismissed or failed starts the agents without it at once.
+  const leave = (why: unknown): void => {
+    failed(why ?? err);
+    void startWithoutFence(err)
+      .then((waived) => (waived ? bootGate.retry() : null))
+      .catch(() => {});
+  };
+  fenceSetupShown ||= egressFenceLost(err);
+  await showAgentsSetup(setup, afterSetUp, leave);
 }
 
 /**
  * The studio's window is open, and its agents would not start for something Set up fixes (Windows
- * will not sign the sandbox user in, found only when the sandbox starts behind the window): the
+ * will not sign the sandbox user in, or lost the network fence, found only when the sandbox starts
+ * behind the window): the
  * window shows the setup screen, whose Set up then starts the agents (`retry`) and brings the
  * studio back. A Set up that was dismissed or failed brings it back too (`leave`), saying why.
  */

@@ -82,7 +82,10 @@ stops recording, opts out and resets the id.
   `rewind_previewed`, `rewind_decided` and `rewind_undone`; a game or a folder for one
   (`WorkspaceRefusal`) and an export (`ExportRefusal`) on `game_launch_failed`,
   `game_location_picked`, `open_folder_picked`, `open_folder_sheet_closed`, `game_managed`,
-  `games_root_changed` and `game_export_finished`; a plugin's install, update, reinstall, switch or
+  `games_root_changed` and `game_export_finished`; an Open Game that failed with no refusal of its
+  own names the step it failed at (`AdoptFailure`: target, starter, library, ready) on
+  `open_folder_sheet_closed`, and `studio.log` adds the file system's code (`adoptFailureLine`);
+  a plugin's install, update, reinstall, switch or
   removal (`PluginInstallProblem`, `PluginStateRefusal`) on `plugin_install_finished`,
   `plugin_action_finished` and the sidebar's update toasts, while `plugin_updates_run` counts
   `failed` and `declined` apart and `plugin_failed` says how a running plugin failed
@@ -120,7 +123,8 @@ stops recording, opts out and resets the id.
   with process `main` and the same stack fingerprint as the window's errors,
   `shared/error-fingerprint.ts`; `window_unresponsive`), background update failures as `update.failed`
   (`update_background_failed`: the stage, what the feed answered Genex's own request, Chromium's
-  network error code, whether Squirrel's Update.exe is there and whether a download was offered), agents that would not start as `harness.start-failed`'s
+  network error code, whether Squirrel's Update.exe is there, whether a download was offered, and
+  on a Mac the NSError Squirrel met, its domain and code), agents that would not start as `harness.start-failed`'s
   `failureCode` (`agents_start_failed`: a `BootFailure`, the sandbox's setup problem, or a
   `SandboxLaunchCode` such as Windows' reserved proxy ports, and the `AgentsStartStage` the start
   was on, read from the core's boot marks: the sandbox, the harness's code, its process, or its
@@ -139,7 +143,10 @@ stops recording, opts out and resets the id.
   the longest batch of new records and how many it held (`worst_batch_*`), the longest frame and
   its style and layout (`worst_frame_ms`, `worst_layout_ms`; the window is a `file:` page, so
   Chromium names none of its scripts), the window's JavaScript memory (`heap_used_mb`,
-  `heap_limit_mb`) and how long it was hidden behind another app or minimized (`hidden_ms`).
+  `heap_limit_mb`) and how long it was hidden behind another app or minimized (`hidden_ms`). A
+  long task that began while the window was hidden is not a stall: a computer that sleeps, or
+  naps a hidden app, stretches the task it stopped in by the time it was away, so such tasks add
+  up apart (`hidden_long_task_ms`).
 - **A dead Send** counts presses in a row (`message_send_blocked`'s `attempts_in_row`) until a
   message actually goes: a send refused for its model is noted first and still counts as dead.
   The composer holds a send whose model cannot take it (`model_unavailable`) and lights the model

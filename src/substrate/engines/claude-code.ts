@@ -1090,6 +1090,8 @@ export class ClaudeCodeEngine implements Engine {
         }
       },
       force,
+      // A Claude Code update keeps the sign-in: its last list stays while the new CLI reads its own.
+      JSON.stringify(login),
     );
   }
 

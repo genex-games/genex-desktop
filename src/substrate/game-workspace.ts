@@ -25,8 +25,9 @@ import { type CoverLook, firstCoverRecipe, rollCoverRecipe } from "../shared/cov
 import { assetFormat } from "../shared/game-assets.ts";
 import { t } from "../shared/i18n.ts";
 import { folderNameFromTitle, MAX_SLUG_LENGTH, PROJECT_NAME_RE, slugFromName } from "../shared/game-folder-name.ts";
-import { CodedError } from "../shared/errors.ts";
+import { CodedError, errorCode, errorMessage } from "../shared/errors.ts";
 import {
+  AdoptFailure,
   displayCover,
   ExportRefusal,
   validateGameCover,
@@ -451,6 +452,32 @@ function suggestedCandidate(candidates: GameCandidate[]): string | null {
   return null;
 }
 
+/**
+ * One step of opening a folder as a game (`AdoptFailure`): a failure with a code of its own keeps
+ * it; any other is named by the step it failed at, with its words, and the original as its `cause`.
+ */
+export async function adoptStep<T>(failure: AdoptFailure, step: () => Promise<T>): Promise<T> {
+  try {
+    return await step();
+  } catch (error) {
+    if (errorCode(error)) throw error;
+    throw Object.assign(new CodedError(failure, errorMessage(error)), { cause: error });
+  }
+}
+
+/** A Node error's own code (`EPERM`, `ENOTDIR`): a word of capitals, never a path or words. */
+const NODE_ERROR_CODE = /^E[A-Z]{2,20}$/;
+
+/**
+ * The log's line for an Open Game that failed: its code and, for a step that failed
+ * (`adoptStep`), the file system's code it failed with; never its words or a path.
+ */
+export function adoptFailureLine(error: unknown): string {
+  const cause = error instanceof Error ? error.cause : undefined;
+  const nodeCode = cause !== null && typeof cause === "object" ? (cause as { code?: unknown }).code : undefined;
+  const fsCode = typeof nodeCode === "string" && NODE_ERROR_CODE.test(nodeCode) ? `, ${nodeCode}` : "";
+  return `open game failed (${errorCode(error) ?? "no code"}${fsCode})`;
+}
 export class GameWorkspaces {
   /** Where new games are created and the folder listed as the library. `changeRoot` moves it. */
   root: string;
@@ -1030,21 +1057,15 @@ export class GameWorkspaces {
    * a folder of somebody's own project that is no web page (`#writesStarter`).
    */
   async adopt(dir: string, options: AdoptOptions = {}): Promise<GameProject> {
-    await this.loadIndex();
-    const resolved = await this.#adoptTarget(dir, options.subdir);
+    await adoptStep(AdoptFailure.Library, () => this.loadIndex());
+    const resolved = await adoptStep(AdoptFailure.Target, () => this.#adoptTarget(dir, options.subdir));
     // Re-adding a removed folder restores its stable identity, artwork and conversations.
     const saved = this.#presentation.get(resolved);
     if (saved?.removed) this.#presentation.set(resolved, { ...saved, removed: false });
-    const existing = await this.#listedAt(resolved);
-    if (existing) {
-      await this.touch(existing.name);
-      await this.#ensurePlayable(existing.dir, existing.name, options.title ?? existing.title, options);
-      await this.#rememberTrust(existing.dir, options.trustProjectSettings === true);
-      if (options.guardScripts) await this.#guardScripts(existing.dir, true);
-      return this.#describe(existing.name, existing.dir);
-    }
+    const existing = await adoptStep(AdoptFailure.Library, () => this.#listedAt(resolved));
+    if (existing) return this.#adoptListed(existing, options);
 
-    const taken = new Set((await this.list()).map((p) => p.name));
+    const taken = new Set((await adoptStep(AdoptFailure.Library, () => this.list())).map((p) => p.name));
     const name = uniqueName(slugFromName(path.basename(resolved)), taken);
     assertProjectName(name);
 
@@ -1052,12 +1073,30 @@ export class GameWorkspaces {
       this.#aliases.set(name, resolved);
     }
     const title = options.title ?? path.basename(resolved);
-    await this.#ensurePlayable(resolved, name, title, options);
-    await this.#rememberTrust(resolved, options.trustProjectSettings === true);
-    if (options.guardScripts) await this.#guardScripts(resolved, true);
-    await this.#saveIndex();
-    await this.touch(name);
-    return this.#describe(name, resolved);
+    await adoptStep(AdoptFailure.Starter, () => this.#ensurePlayable(resolved, name, title, options));
+    return adoptStep(AdoptFailure.Library, async () => {
+      await this.#rememberAdopted(resolved, options);
+      await this.#saveIndex();
+      await this.touch(name);
+      return this.#describe(name, resolved);
+    });
+  }
+
+  /** A folder the library already lists, opened again: its starter filled in and its consents kept. */
+  async #adoptListed(existing: GameProject, options: AdoptOptions): Promise<GameProject> {
+    await adoptStep(AdoptFailure.Library, () => this.touch(existing.name));
+    const title = options.title ?? existing.title;
+    await adoptStep(AdoptFailure.Starter, () => this.#ensurePlayable(existing.dir, existing.name, title, options));
+    return adoptStep(AdoptFailure.Library, async () => {
+      await this.#rememberAdopted(existing.dir, options);
+      return this.#describe(existing.name, existing.dir);
+    });
+  }
+
+  /** What the Open Game sheet's answer consented to: the project's own settings, and its scripts guarded. */
+  async #rememberAdopted(dir: string, options: AdoptOptions): Promise<void> {
+    await this.#rememberTrust(dir, options.trustProjectSettings === true);
+    if (options.guardScripts) await this.#guardScripts(dir, true);
   }
 
   /** The person trusts this game's setup scripts: its installs run them from now on. */

@@ -22,7 +22,7 @@ import { createInterface } from "node:readline";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { Writable } from "node:stream";
 import { promisify } from "node:util";
-import { CATALOG_DEADLINE_MS, ModelCatalog } from "./model-catalog.ts";
+import { CATALOG_DEADLINE_MS, ModelCatalog, SAME_ACCOUNT } from "./model-catalog.ts";
 import { cliVersion, resolveCodingCli } from "./external-cli.ts";
 import { runCommand } from "./claude-cli.ts";
 import { releaseStaleLocks } from "./ownership-locks.ts";
@@ -293,7 +293,12 @@ export class OpenCodeEngine implements Engine {
   async refreshModels(force = false): Promise<void> {
     const cli = await this.#resolveCli();
     if (!cli.ready) return;
-    await this.#catalog.refresh(`${cli.path ?? ""}\0${cli.version ?? ""}`, () => this.#readModels(cli), force);
+    await this.#catalog.refresh(
+      `${cli.path ?? ""}\0${cli.version ?? ""}`,
+      () => this.#readModels(cli),
+      force,
+      SAME_ACCOUNT,
+    );
   }
 
   async #readModels(cli: {

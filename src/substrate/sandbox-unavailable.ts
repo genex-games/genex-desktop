@@ -28,7 +28,7 @@ import {
  */
 const WINDOWS_SETUP_CODES: ReadonlyMap<string, WindowsSetupNeed | null> = new Map([
   ["not_provisioned", null],
-  ["wfp_fence_inactive", null],
+  ["wfp_fence_inactive", WindowsSetupNeed.Reinstall],
   ["reinstall_required", WindowsSetupNeed.Reinstall],
   ["seclogon_disabled", WindowsSetupNeed.LogonService],
 ]);
@@ -148,8 +148,8 @@ export function windowsProxyPortsError(error: unknown): SandboxLaunchError | nul
 export class SandboxUnavailableError extends Error {
   readonly problem: SandboxProblem;
 
-  constructor(problem: SandboxProblem) {
-    super(MESSAGE.Unavailable(problem));
+  constructor(problem: SandboxProblem, options?: ErrorOptions) {
+    super(MESSAGE.Unavailable(problem), options);
     this.problem = problem;
   }
 }
@@ -181,6 +181,26 @@ export function sandboxSetupProblem(error: unknown): SandboxProblem | null {
     current = current.cause;
   }
   return null;
+}
+
+/**
+ * The needs an open studio's setup screen is shown for: the ones whose Set up waits for its button
+ * (an administrator prompt out of nowhere over an open studio is not expected), the install again
+ * (a network fence Windows lost) and the sandbox user's sign-in right.
+ */
+const BEHIND_STUDIO_NEEDS: readonly WindowsSetupNeed[] = [WindowsSetupNeed.Reinstall, WindowsSetupNeed.LogonRight];
+
+/**
+ * The setup problem an open studio's failed agents' start shows the setup screen for: one whose
+ * Set up waits for its button ({@link BEHIND_STUDIO_NEEDS}), until a Set up already ran this launch
+ * (`setUpRan`), after which the same failure is the sidebar's line rather than the screen again;
+ * null for any other failure.
+ */
+export function agentsSetupProblem(error: unknown, setUpRan: boolean): SandboxProblem | null {
+  if (setUpRan) return null;
+  const problem = sandboxSetupProblem(error);
+  const needs = problem?.windowsNeeds ?? [];
+  return needs.some((need) => BEHIND_STUDIO_NEEDS.includes(need)) ? problem : null;
 }
 
 /** What the sandbox checks found, before `initialize`. */

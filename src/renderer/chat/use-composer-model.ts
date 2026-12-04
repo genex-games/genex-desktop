@@ -504,11 +504,28 @@ function sendRoles(model: Pick<ComposerModelView, "selectedEngine"> & { roles: R
   return model.roles && engine === model.selectedEngine?.id ? model.roles : null;
 }
 
-/** The model is offered and can be picked (no key asks for nothing). */
-function choiceAvailable(choices: ModelChoice[], key: string | null): boolean {
+/**
+ * The model is offered and can be picked (no key asks for nothing), or its ready provider has not
+ * listed it only because the list is not known yet (`awaitingListing`).
+ */
+function choiceAvailable(model: Pick<ComposerModelView, "choices" | "selectedEngine">, key: string | null): boolean {
   if (!key) return true;
-  const choice = resolveChoice(choices, key);
-  return Boolean(choice && !choice.disabled);
+  const choice = resolveChoice(model.choices, key);
+  if (choice && !choice.disabled) return true;
+  return awaitingListing(model.selectedEngine, key);
+}
+
+/**
+ * A pick its ready provider leaves out of a list that is loading, failed, stale or being read
+ * again (a CLI update rereads it): the list may still name it, so the send goes and the provider
+ * answers for the model. A listed model that cannot run (no tools) is not waiting on a list.
+ */
+function awaitingListing(engine: EngineDescriptor | undefined, key: string): boolean {
+  if (!engine?.catalog || engine.id !== parseModelKey(key).engine) return false;
+  if (engine.status.code !== EngineStatusCode.Ready) return false;
+  const listed = engine.models.some((row) => keyOf(engine.id, row.id) === key);
+  const settled = engine.catalog.state === ModelCatalogState.Ready && !engine.catalog.refreshing;
+  return !listed && !settled;
 }
 
 /**
@@ -516,8 +533,11 @@ function choiceAvailable(choices: ModelChoice[], key: string | null): boolean {
  * model never blocks a message: only the worker or judge call that needs it is refused.
  * `composerSendOptions` refuses exactly these.
  */
-export function sendBlockOf(model: Pick<ComposerModelView, "choices">, key: string | null): SendBlock | null {
-  return choiceAvailable(model.choices, key) ? null : SendBlock.ModelUnavailable;
+export function sendBlockOf(
+  model: Pick<ComposerModelView, "choices" | "selectedEngine">,
+  key: string | null,
+): SendBlock | null {
+  return choiceAvailable(model, key) ? null : SendBlock.ModelUnavailable;
 }
 
 /**
