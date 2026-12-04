@@ -3397,10 +3397,12 @@ async function startHarness(studio: StudioCore): Promise<boolean> {
  * it is the sidebar's line, not the setup screen again ({@link agentsSetupProblem}).
  */
 let agentsSetUpRan = false;
-/** Whether this launch showed the setup screen behind the open studio: a lost fence after it starts without it. */
-let agentsSetupShown = false;
+/** Whether this launch showed the setup screen for a lost network fence: a lost fence after it starts without it. */
+let fenceSetupShown = false;
 /** Whether this launch's sandbox passes a lost network fence ({@link waiveEgressFence}). */
 let fenceWaived = false;
+/** Whether this launch already tried to start without the fence: an unpatched sandbox-runtime has no way to. */
+let fenceWaiverTried = false;
 
 /** Windows: a PC whose agents already started without the network fence starts them so again. */
 async function keepFenceOff(): Promise<void> {
@@ -3415,7 +3417,8 @@ async function keepFenceOff(): Promise<void> {
  * not at all, and remember it for the PC. False when that is not this failure, or already tried.
  */
 async function startWithoutFence(err: unknown): Promise<boolean> {
-  if (fenceWaived || !agentsSetupShown || !egressFenceLost(err)) return false;
+  if (fenceWaiverTried || !fenceSetupShown || !egressFenceLost(err)) return false;
+  fenceWaiverTried = true;
   fenceWaived = await waiveEgressFence((line) => studioLog.write("main", line));
   if (fenceWaived) await recordFenceOff(userDataRoot).catch(() => {});
   return fenceWaived;
@@ -3451,9 +3454,11 @@ async function agentsNotStarted(err: unknown, start: () => Promise<void>): Promi
   // A lost fence whose Set up was dismissed or failed starts the agents without it at once.
   const leave = (why: unknown): void => {
     failed(why ?? err);
-    if (egressFenceLost(err)) void bootGate.retry().catch(() => {});
+    void startWithoutFence(err)
+      .then((waived) => (waived ? bootGate.retry() : null))
+      .catch(() => {});
   };
-  agentsSetupShown = true;
+  fenceSetupShown ||= egressFenceLost(err);
   await showAgentsSetup(setup, afterSetUp, leave);
 }
 

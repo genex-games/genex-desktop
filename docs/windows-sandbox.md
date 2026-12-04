@@ -100,9 +100,9 @@ the setup screen opens on `git-missing`. What differs from macOS:
   which runs. Reading account rights needs an administrator, so nothing says so before a start is
   refused: the session then raises a setup problem (`sandboxLogonTypeRefused`,
   `WindowsSetupNeed.LogonRight`) in plain words, and the log keeps srt-win's. The start runs behind
-  the open studio, so main shows the setup screen over it (`showAgentsSetup`) for any setup problem
-  (`agentsSetupProblem`), once a launch: the same failure after this launch's Set up is the
-  sidebar's line. For this need the screen waits for its Set up button instead of raising the
+  the open studio, so main shows the setup screen over it (`showAgentsSetup`) for a setup whose
+  button it waits for (this need and `Reinstall`, `agentsSetupProblem`), once a launch: the same
+  failure after this launch's Set up is the sidebar's line. For this need the screen waits for its Set up button instead of raising the
   prompt by itself. A prompt that
   is dismissed, or a Set up that fails, brings the studio back with the sidebar's line saying why
   (the hold's `leave`), and its Try again shows the setup screen again. Set up gives the account `SeInteractiveLogonRight` and takes its

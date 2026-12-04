@@ -131,7 +131,7 @@ describe("sandbox problem mapping", () => {
     assert.equal(sandboxSetupProblem("not an error"), null);
   });
 
-  it("an open studio's agents go to Set up for anything Set up fixes, once a launch", () => {
+  it("an open studio's agents go to Set up for a setup that waits for its button, once a launch", () => {
     const typed = (code: string) => Object.assign(new Error("anything at all"), { code });
     const setupFor = (code: string) => {
       const problem = windowsSetupProblem(typed(code));
@@ -140,11 +140,15 @@ describe("sandbox problem mapping", () => {
     };
     // Feedback 12-02 and 12-04: a network fence Windows lost (`wfp_fence_inactive`) held the agents
     // on the sidebar's Try again, which failed the same way every time; Set up reinstalls the fence.
-    for (const code of ["wfp_fence_inactive", "not_provisioned", "reinstall_required", "seclogon_disabled"]) {
+    for (const code of ["wfp_fence_inactive", "reinstall_required"]) {
       const held = new SandboxUnavailableError(setupFor(code));
       const wrapped = new Error("harness would not start", { cause: held });
       assert.equal(agentsSetupProblem(wrapped, false), held.problem, code);
       assert.equal(agentsSetupProblem(wrapped, true), null, `${code}: a Set up already ran this launch`);
+    }
+    // A Set up that would raise its prompt by itself stays the sidebar's line over an open studio.
+    for (const code of ["not_provisioned", "seclogon_disabled"]) {
+      assert.equal(agentsSetupProblem(new SandboxUnavailableError(setupFor(code)), false), null, code);
     }
     const logonRight = windowsNeedProblem(WindowsSetupNeed.LogonRight);
     assert.equal(agentsSetupProblem(new SandboxUnavailableError(logonRight), false), logonRight);
