@@ -14,6 +14,10 @@
  *    (EACCES), as when another program holds it (EADDRINUSE). Hyper-V, WSL, Docker and
  *    administrators reserve ports in that range (`netsh int ipv4 show excludedportrange
  *    protocol=tcp`), and SRT gave up on the first, so the agents never started.
+ * 6. The egress check hands a lost network fence (`wfp_fence_inactive`: the sandbox user's plain
+ *    connect got through) to Genex's waiver (`setStudioFenceWaiver`) before it rejects, and passes
+ *    it when the waiver says so: where Set up could not put the fence back, the agents start
+ *    without it rather than never. No other failure of the check is handed over.
  *
  * SRT 0.0.81 starts a Windows session off the event loop itself (its one `acl grant --persistent`
  * and the egress check are async, with ten minutes for a root's first walk), so 0.0.73's async
@@ -49,6 +53,7 @@ const STEP_MARKER = "// Studio: srt-win step times";
 const CLEANUP_MARKER = "// Studio: async ACL cleanup with synchronous exit fallback";
 const DEADLINE_MARKER = "// Studio: srt-win deadlines";
 const PORT_MARKER = "// Studio: refused proxy ports";
+const FENCE_MARKER = "// Studio: a lost fence Genex waives";
 
 /**
  * How long srt-win may take over releasing a session's grants and denies or the egress check. A
@@ -199,6 +204,45 @@ function patchDeadlines(original) {
   return `${fixed}\n${DEADLINE_MARKER}: ${SRT_WIN_TIMEOUT_MS} ms for the session release and the egress check.\n`;
 }
 
+/** The waiver the egress check hands a lost fence to. */
+const FENCE_WAIVER = `
+${FENCE_MARKER}: the egress check hands a lost fence here before it rejects.
+let studioFenceWaiver;
+/** Genex's say on a lost network fence (\`wfp_fence_inactive\`): true passes the egress check. */
+export function setStudioFenceWaiver(waive) {
+    studioFenceWaiver = waive;
+}
+function studioFenceChecked(interpret) {
+    try {
+        return interpret();
+    }
+    catch (e) {
+        if (e?.code !== 'wfp_fence_inactive' || studioFenceWaiver?.(e) !== true)
+            throw e;
+        return { target: undefined, stderr: '', probes: {}, residuals: [], warnings: [], studioFenceOff: true };
+    }
+}
+`;
+
+/** `verifyWindowsWfpEgress` handing a lost fence to {@link FENCE_WAIVER}. */
+function patchFence(original) {
+  const fixed = replaceOnce(
+    original,
+    [
+      [
+        "        const result = interpretWindowsWfpVerify(r, {\n",
+        "        const result = studioFenceChecked(() => interpretWindowsWfpVerify(r, {\n",
+      ],
+      [
+        "            allowLoopback: opts.allowLoopback,\n        });\n        for (const w of result.warnings) {",
+        "            allowLoopback: opts.allowLoopback,\n        }));\n        for (const w of result.warnings) {",
+      ],
+    ],
+    "srt-win's egress check",
+  );
+  return `${fixed}${FENCE_WAIVER}`;
+}
+
 /** `listenInRange` moving past a port Windows refuses as well as one in use. */
 function patchProxyPorts(original) {
   return replaceOnce(
@@ -248,6 +292,14 @@ export async function patchSandboxRuntime() {
     STEP_MARKER,
     (original) =>
       `${original}\n${STEP_MARKER}.\nexport { setStudioStepLog } from './sandbox/windows-sandbox-utils.js';\n`,
+  );
+  await patchFile(dist, "sandbox/windows-sandbox-utils.js", FENCE_MARKER, patchFence);
+  await patchFile(
+    dist,
+    "index.js",
+    FENCE_MARKER,
+    (original) =>
+      `${original}\n${FENCE_MARKER}.\nexport { setStudioFenceWaiver } from './sandbox/windows-sandbox-utils.js';\n`,
   );
   await patchCleanup(dist);
   await patchFile(dist, "sandbox/listen-in-range.js", PORT_MARKER, patchProxyPorts);

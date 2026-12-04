@@ -316,6 +316,12 @@ import {
 } from "../substrate/sandbox-unavailable.ts";
 import { type Painter, paintWhileUsed } from "../substrate/paint-while-used.ts";
 import {
+  egressFenceLost,
+  fenceOffOnThisPc,
+  recordFenceOff,
+  waiveEgressFence,
+} from "../substrate/windows-egress-fence.ts";
+import {
   type DetachedSpawn,
   ensureHostGit,
   forgetKeptGrants,
@@ -3370,6 +3376,7 @@ async function openFixtureGame(studio: StudioCore, win: BrowserWindow, project: 
  */
 async function startHarness(studio: StudioCore): Promise<boolean> {
   try {
+    await keepFenceOff();
     // start() already rewinds a self that cannot boot and retries; this is what is left after that.
     agentsStart.begin();
     await studio.start();
@@ -3390,6 +3397,29 @@ async function startHarness(studio: StudioCore): Promise<boolean> {
  * it is the sidebar's line, not the setup screen again ({@link agentsSetupProblem}).
  */
 let agentsSetUpRan = false;
+/** Whether this launch showed the setup screen behind the open studio: a lost fence after it starts without it. */
+let agentsSetupShown = false;
+/** Whether this launch's sandbox passes a lost network fence ({@link waiveEgressFence}). */
+let fenceWaived = false;
+
+/** Windows: a PC whose agents already started without the network fence starts them so again. */
+async function keepFenceOff(): Promise<void> {
+  if (process.platform !== StudioPlatform.Windows || fenceWaived) return;
+  if (!(await fenceOffOnThisPc(userDataRoot))) return;
+  fenceWaived = await waiveEgressFence((line) => studioLog.write("main", line));
+}
+
+/**
+ * The agents' start failed on a network fence Windows lost after this launch's setup screen
+ * (Set up still could not put it back, or was dismissed or failed): start them without it, never
+ * not at all, and remember it for the PC. False when that is not this failure, or already tried.
+ */
+async function startWithoutFence(err: unknown): Promise<boolean> {
+  if (fenceWaived || !agentsSetupShown || !egressFenceLost(err)) return false;
+  fenceWaived = await waiveEgressFence((line) => studioLog.write("main", line));
+  if (fenceWaived) await recordFenceOff(userDataRoot).catch(() => {});
+  return fenceWaived;
+}
 
 /**
  * The open studio's agents would not start, for `err`: the setup screen when Set up fixes it, else
@@ -3405,6 +3435,10 @@ async function agentsNotStarted(err: unknown, start: () => Promise<void>): Promi
   };
   const failed = (why: unknown): void =>
     showAgentsFailure(errorMessage(why), retry, sandboxStartFailureCode(why) ?? BootFailure.HarnessFailed);
+  if (await startWithoutFence(err)) {
+    await retry();
+    return;
+  }
   const setup = agentsSetupProblem(err, agentsSetUpRan);
   if (!setup) {
     failed(err);
@@ -3414,7 +3448,13 @@ async function agentsNotStarted(err: unknown, start: () => Promise<void>): Promi
     agentsSetUpRan = true;
     await retry();
   };
-  await showAgentsSetup(setup, afterSetUp, (why) => failed(why ?? err));
+  // A lost fence whose Set up was dismissed or failed starts the agents without it at once.
+  const leave = (why: unknown): void => {
+    failed(why ?? err);
+    if (egressFenceLost(err)) void bootGate.retry().catch(() => {});
+  };
+  agentsSetupShown = true;
+  await showAgentsSetup(setup, afterSetUp, leave);
 }
 
 /**

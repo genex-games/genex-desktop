@@ -148,8 +148,8 @@ export function windowsProxyPortsError(error: unknown): SandboxLaunchError | nul
 export class SandboxUnavailableError extends Error {
   readonly problem: SandboxProblem;
 
-  constructor(problem: SandboxProblem) {
-    super(MESSAGE.Unavailable(problem));
+  constructor(problem: SandboxProblem, options?: ErrorOptions) {
+    super(MESSAGE.Unavailable(problem), options);
     this.problem = problem;
   }
 }
