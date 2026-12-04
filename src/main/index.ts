@@ -141,7 +141,7 @@ import { registerNotificationsIpc } from "./ipc/notifications.ts";
 import { registerPermissionsIpc } from "./ipc/permissions.ts";
 import { registerPluginsIpc } from "./ipc/plugins.ts";
 import { type PreviewBoundsRecord, registerPreviewIpc } from "./ipc/preview.ts";
-import { registerProjectsIpc } from "./ipc/projects.ts";
+import { type ProjectsIpcDeps, registerProjectsIpc } from "./ipc/projects.ts";
 import { type PlayIpcDeps, registerPlayIpc } from "./ipc/play.ts";
 import { registerAiBudgetIpc } from "./ipc/play-ai-budget.ts";
 import { registerStoreIpc, type StoreIpcDeps } from "./ipc/store.ts";
@@ -2476,6 +2476,16 @@ function playIpcDeps(studio: StudioCore): PlayIpcDeps {
 }
 
 /** The bootstrap's and the chats' channels: what a window opens on, and the sends behind it. */
+function projectsIpcDeps(studio: StudioCore): ProjectsIpcDeps {
+  return {
+    core: studio,
+    window: () => window,
+    gamesRootLabel,
+    web: playOrigin.web,
+    log: (line) => studioLog.write("main", line),
+  };
+}
+
 function threadsIpcDeps(studio: StudioCore, engines: EngineBoot): ThreadsIpcDeps {
   return {
     core: studio,
@@ -2575,7 +2585,7 @@ function registerIpc(studio: StudioCore, engines: EngineBoot): void {
   const installs = cliInstalls(studio);
   registerCliInstallIpc(handle, installs);
   startCodexAutoUpdate(studio, installs);
-  registerProjectsIpc(handle, { core: studio, window: () => window, gamesRootLabel, web: playOrigin.web });
+  registerProjectsIpc(handle, projectsIpcDeps(studio));
   registerDataFolderIpc(handle, dataFolderIpc(studio));
   registerGenexAccountIpc(handle, { account: genexAccountFor(studio), web: playOrigin.web });
   registerPlayIpc(handle, playIpcDeps(studio));

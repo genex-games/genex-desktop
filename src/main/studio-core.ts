@@ -47,6 +47,7 @@ import { EventKind, ThreadKind, SnapshotScope } from "../shared/event-log.ts";
 import { assetKind, isAudioFile, type AssetDeliveredPayload } from "../shared/game-assets.ts";
 import { keepDeliveredPicture } from "./delivery-picture.ts";
 import {
+  AdoptFailure,
   coverFromBrief,
   ExportRefusal,
   replaceableCover,
@@ -126,6 +127,7 @@ import { EventStore } from "../substrate/event-store.ts";
 import { atomicWriteJson, ensureDir, ensureDirsWhereMade, readJsonIfExists } from "../substrate/fsx.ts";
 import type { ExportResult } from "../substrate/game-export.ts";
 import {
+  adoptStep,
   GameWorkspaces,
   readProjectShape,
   type AdoptOptions,
@@ -2768,7 +2770,7 @@ export class StudioCore {
   async adoptProject(dir: string, options: AdoptOptions = {}): Promise<GameProject> {
     await this.assertProjectAllowed(dir);
     const project = await this.games.adopt(dir, options);
-    return await this.#readyProject(project);
+    return await adoptStep(AdoptFailure.Ready, () => this.#readyProject(project));
   }
 
   async #readyProject(project: GameProject): Promise<GameProject> {

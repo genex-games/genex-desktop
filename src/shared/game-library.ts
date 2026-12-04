@@ -95,6 +95,20 @@ export const WorkspaceRefusal = {
 } as const;
 export type WorkspaceRefusal = (typeof WorkspaceRefusal)[keyof typeof WorkspaceRefusal];
 
+/**
+ * The step opening a folder as a game failed at, when what failed had no code of its own (a file
+ * the starter could not write, an index that would not save): finding the folder, writing the
+ * starter and bookkeeping into it, listing it in the library, or getting it ready (its writes
+ * granted, its snapshots set up).
+ */
+export const AdoptFailure = {
+  Target: "adopt_target_failed",
+  Starter: "adopt_starter_failed",
+  Library: "adopt_library_failed",
+  Ready: "adopt_ready_failed",
+} as const;
+export type AdoptFailure = (typeof AdoptFailure)[keyof typeof AdoptFailure];
+
 /** Why an export of a game's public copy stopped, as its code across IPC beside the words. */
 export const ExportRefusal = {
   NeedsBuild: "export_needs_build",

@@ -82,7 +82,10 @@ stops recording, opts out and resets the id.
   `rewind_previewed`, `rewind_decided` and `rewind_undone`; a game or a folder for one
   (`WorkspaceRefusal`) and an export (`ExportRefusal`) on `game_launch_failed`,
   `game_location_picked`, `open_folder_picked`, `open_folder_sheet_closed`, `game_managed`,
-  `games_root_changed` and `game_export_finished`; a plugin's install, update, reinstall, switch or
+  `games_root_changed` and `game_export_finished`; an Open Game that failed with no refusal of its
+  own names the step it failed at (`AdoptFailure`: target, starter, library, ready) on
+  `open_folder_sheet_closed`, and `studio.log` adds the file system's code (`adoptFailureLine`);
+  a plugin's install, update, reinstall, switch or
   removal (`PluginInstallProblem`, `PluginStateRefusal`) on `plugin_install_finished`,
   `plugin_action_finished` and the sidebar's update toasts, while `plugin_updates_run` counts
   `failed` and `declined` apart and `plugin_failed` says how a running plugin failed

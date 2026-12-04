@@ -6,7 +6,7 @@
  */
 import { DAY_MS, HOUR_MS } from "../../shared/duration.ts";
 import { errorCodeIn } from "../../shared/errors.ts";
-import { ExportRefusal, WorkspaceRefusal } from "../../shared/game-library.ts";
+import { AdoptFailure, ExportRefusal, WorkspaceRefusal } from "../../shared/game-library.ts";
 import type { FolderInspection, GameProject } from "../../shared/game-project.ts";
 import { ReasoningEffort } from "../../shared/model-preferences.ts";
 import { EngineId } from "../../shared/providers.ts";
@@ -185,6 +185,10 @@ export interface SheetFacts {
 /** The code a game or folder was refused with (`WorkspaceRefusal`), or null: never its words. */
 export const workspaceCode = (error: unknown): WorkspaceRefusal | null => errorCodeIn(WorkspaceRefusal, error);
 
+/** The code an Open Game failed with: its refusal's, or the step it failed at (`AdoptFailure`), or null. */
+export const adoptCode = (error: unknown): WorkspaceRefusal | AdoptFailure | null =>
+  workspaceCode(error) ?? errorCodeIn(AdoptFailure, error);
+
 /** The code an export was refused with: its own, or the library's for an unknown game. */
 export const exportCode = (error: unknown): ExportCode | null =>
   errorCodeIn(ExportRefusal, error) ?? errorCodeIn(WorkspaceRefusal, error);
@@ -222,7 +226,7 @@ export function sheetClosedProperties(
     trust_toggled: facts.trustToggled,
     kind: facts.kind,
     ...(adopted === undefined ? {} : { adopt_ms: elapsedMs(adopted, end.at) }),
-    ...(end.outcome === SheetOutcome.Failed ? { code: workspaceCode(end.failure) } : {}),
+    ...(end.outcome === SheetOutcome.Failed ? { code: adoptCode(end.failure) } : {}),
   };
 }
 

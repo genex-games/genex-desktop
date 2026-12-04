@@ -7,7 +7,7 @@ import { RewindBlock, RewindRefusal, UndoRewindRefusal } from "./chat-rewind.ts"
 import { CliInstallRefusal } from "./cli-install.ts";
 import { AssetInventoryFailure } from "./game-assets.ts";
 import { AnalyticsSaveRefusal } from "./game-analytics-asks.ts";
-import { ExportRefusal, WorkspaceRefusal } from "./game-library.ts";
+import { AdoptFailure, ExportRefusal, WorkspaceRefusal } from "./game-library.ts";
 import { ClaudeLoginRefusal } from "./claude-login.ts";
 import { SendFailure } from "./composer.ts";
 import { ModelInstallProblem, ModelPullProblem } from "./model-install.ts";
@@ -33,6 +33,7 @@ export type StudioErrorCode =
   | UndoRewindRefusal
   | HookRefusal
   | WorkspaceRefusal
+  | AdoptFailure
   | ExportRefusal
   | LiveLoadFailure
   | ResumeRefusal
@@ -57,6 +58,7 @@ export const studioErrorVocabularies = (): ReadonlyArray<Readonly<Record<string,
   UndoRewindRefusal,
   HookRefusal,
   WorkspaceRefusal,
+  AdoptFailure,
   ExportRefusal,
   LiveLoadFailure,
   ResumeRefusal,

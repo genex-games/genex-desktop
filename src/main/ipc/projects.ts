@@ -3,6 +3,7 @@ import path from "node:path";
 import { dialog, shell, type BrowserWindow } from "electron";
 import { tagGenexLink } from "../../plugins/genex/http.ts";
 import { browserMayOpen } from "../play/origins.ts";
+import { adoptFailureLine } from "../../substrate/game-workspace.ts";
 import { containedReal } from "../../substrate/paths.ts";
 import { ChatFileOpen } from "../../shared/chat-files.ts";
 import { CodedError } from "../../shared/errors.ts";
@@ -31,11 +32,13 @@ export interface ProjectsIpcDeps {
   gamesRootLabel(root: string): string;
   /** The website Play links to (`play/origins.ts`): a development profile's may be plain http on this Mac. */
   web: string;
+  /** Write one line to the app's log (`studio.log`). */
+  log?(line: string): void;
 }
 
 export function registerProjectsIpc(
   handle: IpcHandle,
-  { core, window: currentWindow, gamesRootLabel, web }: ProjectsIpcDeps,
+  { core, window: currentWindow, gamesRootLabel, web, log }: ProjectsIpcDeps,
 ): void {
   handle("studio:open-url", async (payload) => {
     if (!browserMayOpen(String(payload.url ?? ""), web)) throw new Error(MESSAGE.httpsOnly);
@@ -128,14 +131,20 @@ export function registerProjectsIpc(
   // The sheet's own button. `subdir` is a candidate the inspection listed (the nested game the
   // studio offers as *the* game); `template` is the answer to "may I write a starter game here";
   // `versionNested` is the consent a row that keeps a folder holding its own repository carries.
+  // A failure leaves its codes in the log, so a report sent after it says which step broke.
   handle("studio:project.adopt", async (payload) =>
-    core.adoptProject(payload.dir, {
-      ...(payload.subdir ? { subdir: payload.subdir } : {}),
-      ...(payload.title ? { title: payload.title } : {}),
-      ...(typeof payload.template === "boolean" ? { template: payload.template } : {}),
-      ...(payload.versionNested === true ? { versionNested: true } : {}),
-      trustProjectSettings: payload.trustProjectSettings === true,
-    }),
+    core
+      .adoptProject(payload.dir, {
+        ...(payload.subdir ? { subdir: payload.subdir } : {}),
+        ...(payload.title ? { title: payload.title } : {}),
+        ...(typeof payload.template === "boolean" ? { template: payload.template } : {}),
+        ...(payload.versionNested === true ? { versionNested: true } : {}),
+        trustProjectSettings: payload.trustProjectSettings === true,
+      })
+      .catch((error: unknown) => {
+        log?.(adoptFailureLine(error));
+        throw error;
+      }),
   );
 
   handle("studio:project.open", async (payload) => {

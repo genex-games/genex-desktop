@@ -12,7 +12,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { CodedError, errorCodeIn, errorMessage } from "../../src/shared/errors.ts";
-import { ExportRefusal, WorkspaceRefusal } from "../../src/shared/game-library.ts";
+import { AdoptFailure, ExportRefusal, WorkspaceRefusal } from "../../src/shared/game-library.ts";
 import { exportPublicGame } from "../../src/substrate/game-export.ts";
 import {
   exportCode,
@@ -33,6 +33,7 @@ import {
 } from "../../src/renderer/analytics/workspace-vocabulary.ts";
 import { inspectPickedFolder } from "../../src/renderer/open-folder.ts";
 import { inventoryFailure } from "../../src/main/game-assets.ts";
+import { adoptFailureLine } from "../../src/substrate/game-workspace.ts";
 import { BuildsEvent, inventoryFailures, type InventoryStreaks } from "../../src/renderer/analytics/events/builds.ts";
 import { assetsFailed, initialLibrary } from "../../src/renderer/state/library.ts";
 import { AssetInventoryFailure } from "../../src/shared/game-assets.ts";
@@ -107,6 +108,37 @@ describe("phase 3 analytics: a refused game or folder says why", () => {
       });
       const leaked = await refusalOf(secret);
       assert.equal(exportCode(leaked), ExportRefusal.SecretLeaked);
+    } finally {
+      await lite.close();
+    }
+  });
+
+  it("an Open Game that fails without a refusal of its own says the step it failed at, and keeps its words", async () => {
+    // Field case (0.2.12, Windows, and a Mac on 0.2.10): Open Game on a folder with no game in it
+    // failed with no code, so nothing said which step broke.
+    const lite = await coreLite();
+    const { core } = lite;
+    try {
+      const folder = path.join(lite.gamesRoot, "picked");
+      await mkdir(folder);
+      await writeFile(path.join(folder, "notes.txt"), "x\n");
+      const facts = { shownAt: 0, changedOption: false, detailsOpened: false, trustToggled: false, kind: null };
+      const closed = { outcome: SheetOutcome.Failed, at: 9, adoptStartedAt: 4 };
+      const codeAt = async (adopting: Promise<unknown>) =>
+        sheetClosedProperties(facts, { ...closed, failure: await refusalOf(adopting) }).code;
+      assert.equal(await codeAt(core.adoptProject(path.join(folder, "notes.txt"))), AdoptFailure.Target);
+      const starter = await refusalOf(core.adoptProject(folder, { subdir: "notes.txt" }));
+      assert.equal(sheetClosedProperties(facts, { ...closed, failure: starter }).code, AdoptFailure.Starter);
+      assert.notEqual(errorMessage(starter), AdoptFailure.Starter, "the words stay the file system's");
+      const line = adoptFailureLine(await core.adoptProject(folder, { subdir: "notes.txt" }).catch((e: unknown) => e));
+      assert.match(
+        line,
+        /^open game failed \(adopt_starter_failed, E[A-Z]+\)$/,
+        "the log says the step and the file system's code",
+      );
+      assert.ok(!line.includes(lite.gamesRoot), "and no path");
+      const nowhere = core.adoptProject(folder, { subdir: "nowhere" });
+      assert.equal(await codeAt(nowhere), WorkspaceRefusal.NoSuchSubdir, "a refusal keeps its own code");
     } finally {
       await lite.close();
     }
