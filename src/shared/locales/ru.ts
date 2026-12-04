@@ -2345,6 +2345,7 @@ export default {
   "Needs setup": "Нужна настройка",
   "Needs ~{need} GB to run": "Для запуска нужно ~{need} ГБ",
   "Neon rings": "Неоновые кольца",
+  "Network guard is off": "Сетевая защита выключена",
   "Never asks, stays sandboxed": "Не спрашивает, работает в песочнице",
   "Never asks, works anywhere": "Не спрашивает, работает везде",
   "Never marked desktop only": "Без метки «только на компьютере»",
@@ -4571,6 +4572,8 @@ export default {
   "Windows will ask you to allow it once.": "Windows один раз попросит это разрешить.",
   "Windows will ask you to allow this once. If it asks for a password, an administrator of this PC can enter theirs. Agents work in their own protected space, away from your files.":
     "Windows один раз попросит это разрешить. Если спросит пароль, его может ввести администратор этого компьютера. Агенты работают в своём защищённом пространстве, вдали от твоих файлов.",
+  "Windows won’t keep Genex’s network guard on for this PC, so agents started without it. Your files stay protected, but agents can reach the internet directly.":
+    "Windows не держит сетевую защиту Genex на этом ПК, поэтому агенты запустились без неё. Твои файлы по-прежнему защищены, но агенты могут выходить в интернет напрямую.",
   "Windows wouldn’t start Genex’s protected space.": "Windows не запустила защищённое пространство Genex.",
   "Wireframe terrain flying by at dusk": "Каркасный рельеф проносится мимо в сумерках",
   "Withdrawn by a restart": "Отозвано из-за перезапуска",

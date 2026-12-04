@@ -2288,6 +2288,7 @@ export default {
   "Needs setup": "설정 필요",
   "Needs ~{need} GB to run": "실행하려면 약 {need}GB 필요",
   "Neon rings": "네온 링",
+  "Network guard is off": "네트워크 보호가 꺼져 있습니다",
   "Never asks, stays sandboxed": "묻지 않고 샌드박스 안에서 작업",
   "Never asks, works anywhere": "묻지 않고, 어디서나 작동해요",
   "Never marked desktop only": "데스크톱 전용으로 표시하지 않아요",
@@ -4491,6 +4492,8 @@ export default {
   "Windows will ask you to allow it once.": "Windows가 한 번 허용을 요청해요.",
   "Windows will ask you to allow this once. If it asks for a password, an administrator of this PC can enter theirs. Agents work in their own protected space, away from your files.":
     "Windows가 한 번 허용을 요청해요. 비밀번호를 물으면 이 PC의 관리자가 자기 비밀번호를 입력하면 돼요. 에이전트는 내 파일과 떨어진 전용 보호 공간에서 작업해요.",
+  "Windows won’t keep Genex’s network guard on for this PC, so agents started without it. Your files stay protected, but agents can reach the internet directly.":
+    "이 PC에서는 Windows가 Genex의 네트워크 보호를 유지하지 않아 에이전트가 보호 없이 시작되었습니다. 파일은 계속 보호되지만 에이전트가 인터넷에 직접 연결할 수 있습니다.",
   "Windows wouldn’t start Genex’s protected space.": "Windows가 Genex 보호 공간을 시작하지 않았어요.",
   "Wireframe terrain flying by at dusk": "해 질 녘 스쳐 지나가는 와이어프레임 지형",
   "Withdrawn by a restart": "다시 시작되어 취소됨",

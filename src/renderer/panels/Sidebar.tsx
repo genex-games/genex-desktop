@@ -295,8 +295,8 @@ function SidebarFooter({
 }: Props): JSX.Element | null {
   const pluginsWait = pluginUpdates.length > 0 || updatingPlugins;
   const genexTerms = usePeople((s) => s.genexTermsPending);
-  const agentsFailed = useAgentsStart((s) => s.failure !== null);
-  const waiting = Boolean(update) || pluginsWait || genexTerms || agentsFailed;
+  const agentsSay = useAgentsStart((s) => s.failure !== null || s.fenceOff);
+  const waiting = Boolean(update) || pluginsWait || genexTerms || agentsSay;
   if (!waiting) return null;
   return (
     <div className="sidebar-footer">

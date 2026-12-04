@@ -3404,11 +3404,17 @@ let fenceWaived = false;
 /** Whether this launch already tried to start without the fence: an unpatched sandbox-runtime has no way to. */
 let fenceWaiverTried = false;
 
+/** The sandbox passed a lost network fence: the log says why, and the sidebar that the agents run without it. */
+function fenceOffNow(line: string): void {
+  studioLog.write("main", line);
+  bootGate.fenceOff();
+}
+
 /** Windows: a PC whose agents already started without the network fence starts them so again. */
 async function keepFenceOff(): Promise<void> {
   if (process.platform !== StudioPlatform.Windows || fenceWaived) return;
   if (!(await fenceOffOnThisPc(userDataRoot))) return;
-  fenceWaived = await waiveEgressFence((line) => studioLog.write("main", line));
+  fenceWaived = await waiveEgressFence(fenceOffNow);
 }
 
 /**
@@ -3419,7 +3425,7 @@ async function keepFenceOff(): Promise<void> {
 async function startWithoutFence(err: unknown): Promise<boolean> {
   if (fenceWaiverTried || !fenceSetupShown || !egressFenceLost(err)) return false;
   fenceWaiverTried = true;
-  fenceWaived = await waiveEgressFence((line) => studioLog.write("main", line));
+  fenceWaived = await waiveEgressFence(fenceOffNow);
   if (fenceWaived) await recordFenceOff(userDataRoot).catch(() => {});
   return fenceWaived;
 }
