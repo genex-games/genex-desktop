@@ -3,7 +3,7 @@
 Studio offers Bonsai 2 27B on Apple Silicon Macs with at least 16 GiB RAM. PQ2_0 is the Best fit on
 Macs up to 47 GB; PTQ1_0 is the smaller alternative. From 48 GB, Best fit on Apple Silicon is
 Inkling 2 Mini (`inkling-2-mini:26b-a5b`, through Ollama 0.40.17 or later, vision and tools), with
-Bonsai PQ2_0 next up to 96 GB. While Ollama does not answer, the welcome's local screen offers the
+Bonsai PQ2_0 next at 48 GB and Qwen 4 35B next from 64 GB. While Ollama does not answer, the welcome's local screen offers the
 first pick that installs without it (Bonsai), since that screen cannot install Ollama; Settings
 keeps the ranking. A model the running Ollama is too old to pull (the catalog's `requiresOllama`,
 such as Inkling before 0.40.17) is never a pick there or in Settings; it stays under More models.
@@ -34,8 +34,9 @@ welcome screen and the model pickers say "Inkling 2 Mini" for `inkling-2-mini:26
 model added from Ollama by name has no catalog name and keeps its tag. Measurement evidence lives in `notes`, which is never
 displayed. Each RAM tier ranks model ids; `recommendModels` shows the ranked models that fit, and
 the first is Best fit. From 64 GB, Qwen 4 35B (`qwen4:35b-a3b`, MLX `qwen4:35b-a3b-nvfp4`, Ollama
-0.40.21 or later, vision and tools) follows Inkling 2 Mini: Ollama loads its 20B n-gram embedding
-table with the weights, so 34 GB does not fit a 48 GB Mac. From 128 GB, Qwen 3.5 122B follows them;
+0.40.21 or later, vision and tools) follows Inkling 2 Mini on Apple Silicon: Ollama loads its 20B
+n-gram embedding table with the weights, so 34 GB does not fit a 48 GB Mac. On a PC, where no team
+machine has measured it, its portable build ranks last in those tiers and is never Best fit. From 128 GB, Qwen 3.5 122B follows them;
 192 GB adds Qwen 3.8 Flash Next. Flint 1.1 and Nemotron 3.5 Bolt (2-bit) are in no tier until a
 machine measures them. Every other model the architecture can run is under More models, smallest
 first, with "Needs a N GB Mac" when it does not fit (on a PC, "Needs ~N GB to run"). Download is

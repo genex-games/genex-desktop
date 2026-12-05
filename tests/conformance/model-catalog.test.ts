@@ -167,11 +167,17 @@ describe("model catalog", () => {
       assert.equal(defaultModel, "inkling-2-mini:26b-a5b", `${ram} GB`);
       assert.equal(picks[1]?.model, "qwen4:35b-a3b-nvfp4", `${ram} GB`);
     }
-    const pc64 = await recommendModels(machine(64, false), "0.40.21");
-    assert.ok(
-      pc64.picks.some((p) => p.model === "qwen4:35b-a3b"),
-      "a 64 GB PC ranks the portable build",
-    );
+    // Unmeasured on any PC, and Inkling ranks in no PC tier: the portable build must not lead there.
+    for (const ram of [64, 96, 128]) {
+      const pcRam = await recommendModels(machine(ram, false), "0.40.21");
+      assert.ok(
+        pcRam.picks.some((p) => p.model === "qwen4:35b-a3b"),
+        `a ${ram} GB PC ranks the portable build`,
+      );
+      assert.notEqual(pcRam.defaultModel, "qwen4:35b-a3b", `${ram} GB PC`);
+    }
+    const twoCards = await recommendModels(pc(64, [RTX_24, RTX_24]), "0.40.21");
+    assert.notEqual(twoCards.defaultModel, "qwen4:35b-a3b");
     const mac48 = await recommendModels(machine(48, true));
     const qwen48 = mac48.more.find((p) => p.model === "qwen4:35b-a3b-nvfp4");
     assert.equal(qwen48?.fits, false);
