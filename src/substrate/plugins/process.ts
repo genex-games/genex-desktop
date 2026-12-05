@@ -1,7 +1,13 @@
 import { fork, type ChildProcess } from "node:child_process";
 import { outlivesHarness } from "../../shared/plugin-hooks.ts";
-import { CallCutOff, type PluginBinding, PluginFailure, pluginErrorCode } from "../../shared/plugins.ts";
-import { errorMessage } from "../../shared/errors.ts";
+import {
+  CallCutOff,
+  EngineSetupFailure,
+  type PluginBinding,
+  PluginFailure,
+  pluginErrorCode,
+} from "../../shared/plugins.ts";
+import { CodedError, errorCodeIn, errorMessage } from "../../shared/errors.ts";
 import { activeCatalog, currentLocale } from "../../shared/i18n.ts";
 import type { Locale } from "../../shared/locale.ts";
 import { SECOND_MS } from "../../shared/duration.ts";
@@ -82,6 +88,17 @@ export class PluginBackendError extends Error {
     super(message);
     this.pluginCode = pluginErrorCode(code);
   }
+}
+
+/**
+ * A plugin action's failure as main answers it across IPC: a backend's setup step that failed with
+ * one of the app's setup codes (`EngineSetupFailure`) becomes the app's own coded error with the same
+ * words, so the renderer can count it; any other failure, and any other plugin code, stays as it was.
+ */
+export function asSetupFailure(error: unknown): unknown {
+  if (!(error instanceof PluginBackendError)) return error;
+  const code = errorCodeIn(EngineSetupFailure, { code: error.pluginCode });
+  return code ? new CodedError(code, error.message) : error;
 }
 
 /**

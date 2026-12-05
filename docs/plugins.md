@@ -3160,7 +3160,8 @@ The plugin makes, sets up and opens that project itself (`backend.ts`), with no 
   read-only, copies `Unity Hub.app` into Applications only when `codesign` accepts it against
   Apple's Developer ID chain with Unity's team (`9QW8UQUTAA`) in the leaf and Gatekeeper
   (`spctl --assess`) accepts it (`substrate/app-install.ts`), and unmounts it; elsewhere than a Mac
-  it opens Unity's page.
+  it opens Unity's page, which is the step done (no failure), and Do it for me ends there until Hub
+  is installed.
   `open-hub` opens Hub for the sign-in, which stays the person's. `install-unity` checks for about
   12 GB free, asks Hub for its releases (`-- --headless editors --releases --json`), picks the
   newest final release of the line Genex was measured on (`INSTALL_LINE`, Unity 6.6; else the newest final

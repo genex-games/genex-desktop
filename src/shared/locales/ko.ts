@@ -1602,8 +1602,6 @@ export default {
   "Genex hasn’t confirmed it yet. {game} finishes the purchase once it does. You won’t be charged twice.":
     "Genex가 아직 확인하지 않았어요. 확인되면 {game}에서 구매를 마무리해요. 두 번 청구되지 않아요.",
   "Genex installs Epic's launcher itself on Windows only.": "Genex가 Epic 런처를 직접 설치하는 건 Windows에서만이에요.",
-  "Genex installs Unity Hub on a Mac only: get it from Unity's page.":
-    "Genex는 Mac에서만 Unity Hub를 설치해요. Unity 페이지에서 받으세요.",
   "Genex is already getting Roblox Studio.": "Genex가 이미 Roblox Studio를 받고 있어요.",
   "Genex is already open, or its data folder is locked.": "Genex가 이미 열려 있거나 데이터 폴더가 잠겨 있어요.",
   "Genex is connected": "Genex가 연결됐어요",

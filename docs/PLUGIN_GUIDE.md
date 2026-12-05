@@ -316,6 +316,9 @@ with Do it for me (Genex's computer control in Studio) as a step's button:
    the chat continues (say which tool to call next). When a step Genex ran stops, `stuckSays` reaches
    it once: say what stopped and, where the vendor's own window could finish it, that the agent may
    do so with the `desktop` tool when computer control is on.
+6. **Say why a press failed.** A row's or Do it for me's action that fails throws an error whose
+   `code` is an `EngineSetupFailure` (`shared/plugins.ts`: no space, no launcher, a download that
+   failed…), so Genex counts which way it failed beside your words, which the toast shows.
 
 Turning on a plugin the agent suggested also continues the chat by itself, so a setup that starts
 with **Turn on** needs no message from the person. `STUDIO_ENGINE_TEST_ROOT` points a development

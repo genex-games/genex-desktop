@@ -756,6 +756,35 @@ export const PluginChangeReason = {
 export type PluginChangeReason = (typeof PluginChangeReason)[keyof typeof PluginChangeReason];
 
 /**
+ * Why a step of an engine plugin's setup card failed (a Download, Install or Open button, or Do it
+ * for me): the `code` its backend throws with, which main carries across IPC as the app's own
+ * (`asSetupFailure`), so `engine_setup_button_pressed` and the toast say which without the words.
+ */
+export const EngineSetupFailure = {
+  /** The engine's launcher (Unity Hub) did not download. */
+  DownloadFailed: "setup_download_failed",
+  /** The download is not signed by the engine's maker, so it was not installed. */
+  NotSigned: "setup_not_signed",
+  /** The launcher could not be put in Applications. */
+  CopyFailed: "setup_copy_failed",
+  /** A step that needs the launcher found none. */
+  LauncherMissing: "setup_launcher_missing",
+  /** The launcher or the engine's page did not open. */
+  OpenFailed: "setup_open_failed",
+  /** The launcher could not list the engine's releases. */
+  ReleasesFailed: "setup_releases_failed",
+  /** The launcher listed no release to install. */
+  NoRelease: "setup_no_release",
+  /** Not enough free disk space for the engine. */
+  NoSpace: "setup_no_space",
+  /** The person pressed Stop. */
+  Stopped: "setup_stopped",
+  /** Anything else the step failed with. */
+  Failed: "setup_failed",
+} as const;
+export type EngineSetupFailure = (typeof EngineSetupFailure)[keyof typeof EngineSetupFailure];
+
+/**
  * Why installing, updating or reinstalling a plugin was refused: the code that crosses IPC beside
  * main's own words (`shared/error-codes.ts`).
  */

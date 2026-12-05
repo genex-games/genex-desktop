@@ -86,7 +86,13 @@ import { agentsSetting, setAgentsSetting } from "../../substrate/engine-agents.t
 import { newestUnity6, readinessOf } from "./readiness.ts";
 import { pipelineVersionOf, SetupError, SetupRefusal, setUpProject, undoSetup } from "./setup.ts";
 import { readFacts, SetupAction, setupCard, skippedCard } from "./setup-steps.ts";
-import { createInstaller, type InstallDeps, type Installer, systemInstallDeps } from "./unity-install.ts";
+import {
+  createInstaller,
+  type InstallDeps,
+  type Installer,
+  systemInstallDeps,
+  withSetupCode,
+} from "./unity-install.ts";
 
 /** The host services this backend calls, by their public SDK names. */
 const HostService = {
@@ -614,16 +620,19 @@ async function skip(installer: Installer, context: PluginContext): Promise<void>
   await writeFile(file, "");
 }
 
-/** The setup card's buttons and its own reading, over one installer. */
+/** The setup card's buttons, each failing with a setup code (`withSetupCode`), and its own reading, over one installer. */
 function setupActions(deps: UnityBackendDeps, installer: (context: PluginContext) => Promise<Installer>) {
+  const press =
+    (step: (installing: Installer, context: PluginContext) => Promise<unknown> | unknown) => (context: PluginContext) =>
+      withSetupCode(async () => step(await installer(context), context));
   return {
     [UnityAction.Steps]: async (context: PluginContext) => stepsOf(deps, await installer(context), context),
-    [UnityAction.GetHub]: async (context: PluginContext) => (await installer(context)).getHub(),
-    [UnityAction.OpenHub]: async (context: PluginContext) => (await installer(context)).openHub(),
-    [UnityAction.InstallUnity]: async (context: PluginContext) => (await installer(context)).installEditor(),
-    [UnityAction.SetUp]: async (context: PluginContext) => (await installer(context)).setUp(),
-    [UnityAction.Stop]: async (context: PluginContext) => (await installer(context)).stop(),
-    [UnityAction.Skip]: async (context: PluginContext) => skip(await installer(context), context),
+    [UnityAction.GetHub]: press((installing) => installing.getHub()),
+    [UnityAction.OpenHub]: press((installing) => installing.openHub()),
+    [UnityAction.InstallUnity]: press((installing) => installing.installEditor()),
+    [UnityAction.SetUp]: press((installing) => installing.setUp()),
+    [UnityAction.Stop]: press((installing) => installing.stop()),
+    [UnityAction.Skip]: press((installing, context) => skip(installing, context)),
   };
 }
 

@@ -89,7 +89,10 @@ stops recording, opts out and resets the id.
   removal (`PluginInstallProblem`, `PluginStateRefusal`) on `plugin_install_finished`,
   `plugin_action_finished` and the sidebar's update toasts, while `plugin_updates_run` counts
   `failed` and `declined` apart and `plugin_failed` says how a running plugin failed
-  (`PluginChange.failure`, a `PluginFailure`). A catalog plugin's call names the tool it asked for
+  (`PluginChange.failure`, a `PluginFailure`); a failed press on an engine's setup card says why on
+  `engine_setup_button_pressed` (`code`, an `EngineSetupFailure` its backend threw, such as no
+  space or no launcher, which main carries across as the app's own: `asSetupFailure`; Unity's steps
+  give an uncoded failure the catch-all `setup_failed`). A catalog plugin's call names the tool it asked for
   (`plugin_tool_finished.plugin_tool`, such as Godot's `run-scene`); a plugin the person brought
   stays unnamed.
   A game's asset inventory that could not be read crosses with the file system's why

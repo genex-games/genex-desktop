@@ -1545,8 +1545,6 @@ export default {
   "Genex hasn’t confirmed it yet. {game} finishes the purchase once it does. You won’t be charged twice.":
     "Genex 尚未确认。确认后，{game} 会完成这次购买。你不会被重复扣费。",
   "Genex installs Epic's launcher itself on Windows only.": "Genex 只在 Windows 上自己安装 Epic 的启动器。",
-  "Genex installs Unity Hub on a Mac only: get it from Unity's page.":
-    "Genex 只在 Mac 上安装 Unity Hub：请从 Unity 的页面获取。",
   "Genex is already getting Roblox Studio.": "Genex 已经在获取 Roblox Studio。",
   "Genex is already open, or its data folder is locked.": "Genex 已经打开，或它的数据文件夹已被锁定。",
   "Genex is connected": "Genex 已连接",

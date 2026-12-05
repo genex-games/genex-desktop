@@ -1588,7 +1588,6 @@ export const MESSAGES = [
   "Genex hasn’t confirmed it yet. It shows under My items once it does. You won’t be charged twice.",
   "Genex hasn’t confirmed it yet. {game} finishes the purchase once it does. You won’t be charged twice.",
   "Genex installs Epic's launcher itself on Windows only.",
-  "Genex installs Unity Hub on a Mac only: get it from Unity's page.",
   "Genex is already getting Roblox Studio.",
   "Genex is already open, or its data folder is locked.",
   "Genex is checking the {app, select, mac {Mac app} windows {Windows app} linux {Linux app} other {apps}}. Usually a few minutes.",

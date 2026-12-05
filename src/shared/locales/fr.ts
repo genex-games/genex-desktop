@@ -1695,8 +1695,6 @@ export default {
     "Genex ne l’a pas encore confirmé. {game} finalisera l’achat dès que ce sera fait. Rien ne sera débité deux fois.",
   "Genex installs Epic's launcher itself on Windows only.":
     "Genex installe lui-même le launcher d’Epic sur Windows seulement.",
-  "Genex installs Unity Hub on a Mac only: get it from Unity's page.":
-    "Genex installe Unity Hub sur Mac uniquement : télécharge-le sur la page d’Unity.",
   "Genex is already getting Roblox Studio.": "Genex est déjà en train d’installer Roblox Studio.",
   "Genex is already open, or its data folder is locked.":
     "Genex est déjà ouvert, ou son dossier de données est verrouillé.",

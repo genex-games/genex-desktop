@@ -18,6 +18,10 @@
  *    connect got through) to Genex's waiver (`setStudioFenceWaiver`) before it rejects, and passes
  *    it when the waiver says so: where Set up could not put the fence back, the agents start
  *    without it rather than never. No other failure of the check is handed over.
+ * 7. SRT's advice to run its own install from a terminal (`npx sandbox-runtime windows-install`,
+ *    `srt-win install`) names Genex's Set up instead: a player has no Node and no terminal, and Set
+ *    up runs that install. The messages reach the setup screen's details and the sidebar's line
+ *    (feedback 12-04); what SRT checks and installs is unchanged.
  *
  * SRT 0.0.81 starts a Windows session off the event loop itself (its one `acl grant --persistent`
  * and the egress check are async, with ten minutes for a root's first walk), so 0.0.73's async
@@ -54,6 +58,7 @@ const CLEANUP_MARKER = "// Studio: async ACL cleanup with synchronous exit fallb
 const DEADLINE_MARKER = "// Studio: srt-win deadlines";
 const PORT_MARKER = "// Studio: refused proxy ports";
 const FENCE_MARKER = "// Studio: a lost fence Genex waives";
+const ADVICE_MARKER = "// Studio: install advice names Set up";
 
 /**
  * How long srt-win may take over releasing a session's grants and denies or the egress check. A
@@ -243,6 +248,47 @@ function patchFence(original) {
   return `${fixed}${FENCE_WAIVER}`;
 }
 
+/** What SRT's not-set-up messages tell a player to do, in place of its own install command. */
+const SET_UP_ADVICE = "press Set up or Update in Genex (one Windows approval prompt)";
+
+/** SRT's install advice in the Windows checks naming {@link SET_UP_ADVICE} (patch 7). */
+function patchInstallAdvice(original) {
+  const fixed = replaceOnce(
+    original,
+    [
+      [
+        "`blocked [${summary}]. Re-run \\`` +\n            windowsInstallCommand(session, false) +\n            `\\` (one UAC prompt). (${r.stderr})`",
+        `\`blocked [\${summary}]. To put it back, ${SET_UP_ADVICE}. (\${r.stderr})\``,
+      ],
+      [
+        "The fence may be absent. Re-run ` +\n            `\\`srt-win install\\`. (${r.stderr})`",
+        `The fence may be absent. To put it back, ${SET_UP_ADVICE}. \` +\n            \`(\${r.stderr})\``,
+      ],
+      [
+        "    return (`  npx sandbox-runtime windows-install${flags}\\n` +\n        `  — or call installWindowsSandbox(), or run ` +\n        `\\`srt-win.exe install${flags}\\` directly.\\n`);",
+        `    return \`  To do it, ${SET_UP_ADVICE}.\\n\`;`,
+      ],
+    ],
+    "SRT's Windows install advice",
+  );
+  return `${fixed}\n${ADVICE_MARKER}.\n`;
+}
+
+/** SRT's `initialize` refusing an unprovisioned sandbox user with {@link SET_UP_ADVICE} (patch 7). */
+function patchProvisionAdvice(original) {
+  const fixed = replaceOnce(
+    original,
+    [
+      [
+        "Run \\`npx ` +\n                `sandbox-runtime windows-install\\` (one UAC prompt) to ` +\n                `provision it.`",
+        `To provision it, ${SET_UP_ADVICE}.\``,
+      ],
+    ],
+    "SRT's unprovisioned sandbox user",
+  );
+  return `${fixed}\n${ADVICE_MARKER}.\n`;
+}
+
 /** `listenInRange` moving past a port Windows refuses as well as one in use. */
 function patchProxyPorts(original) {
   return replaceOnce(
@@ -301,6 +347,8 @@ export async function patchSandboxRuntime() {
     (original) =>
       `${original}\n${FENCE_MARKER}.\nexport { setStudioFenceWaiver } from './sandbox/windows-sandbox-utils.js';\n`,
   );
+  await patchFile(dist, "sandbox/windows-sandbox-utils.js", ADVICE_MARKER, patchInstallAdvice);
+  await patchFile(dist, "sandbox/sandbox-manager.js", ADVICE_MARKER, patchProvisionAdvice);
   await patchCleanup(dist);
   await patchFile(dist, "sandbox/listen-in-range.js", PORT_MARKER, patchProxyPorts);
   // Last, so the async twins above carry the deadline too.

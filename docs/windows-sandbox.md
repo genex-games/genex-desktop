@@ -135,7 +135,10 @@ the setup screen opens on `git-missing`. What differs from macOS:
   (`setStudioFenceWaiver`), the log says so, and `sandbox-network-fence-off.json` in Genex's data
   folder lets later launches start the same way without the screen. Files stay protected; a
   command's own connections can then go out directly, as a Windows game in Play's do. A check that
-  passes again uses the fence. The same need also covers a sandbox user that is not in the
+  passes again uses the fence. sandbox-runtime's own words for a lost or unproven fence, an
+  unprovisioned sandbox user and an install of another setup version tell the reader to run its
+  installer from a terminal; the same patch makes them say to press Set up or Update in Genex,
+  since those words reach the setup screen's details and the sidebar's line. The same need also covers a sandbox user that is not in the
   `sandbox-runtime-users` group (an install another program's srt-win made): without the group
   Genex cannot set its own entries, srt-win then stamps every deny, walking the profile, and a
   real-time antivirus can hold that past its deadline. The log says why own entries are off (no

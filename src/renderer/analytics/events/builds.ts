@@ -7,7 +7,13 @@
  * hooks with the builders in `builds-stage.ts`. Every value is a code from the app's vocabularies,
  * a switch, a count or a duration: never a title, a task, a reason, a path or a name.
  */
-import { CallCutOff, PluginCallFailure, PluginSourceKind, pluginErrorCode } from "../../../shared/plugins.ts";
+import {
+  CallCutOff,
+  type EngineSetupFailure,
+  PluginCallFailure,
+  PluginSourceKind,
+  pluginErrorCode,
+} from "../../../shared/plugins.ts";
 import {
   AutoResumeCause,
   CustomEvent,
@@ -508,6 +514,8 @@ export type BuildsEventProperties = {
     button: SetupButton;
     step_id: string | null;
     outcome: PressOutcome;
+    /** Why a failed press failed, when its step said (`EngineSetupFailure`); null otherwise. */
+    code: EngineSetupFailure | null;
   };
   [BuildsEvent.EngineSetupEnded]: {
     plugin_ref: PluginRef;
