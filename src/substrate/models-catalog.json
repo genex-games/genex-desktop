@@ -125,7 +125,7 @@
       "vision": true,
       "mlx": "qwen4:35b-a3b-nvfp4",
       "about": "Newest Qwen, strong at code: 3B parameters active.",
-      "notes": "Alibaba, 3-4 Dec 2026, Apache 2.0. 35B mixture-of-experts with 3B active, plus a 20B n-gram embedding table and a 2B multi-token-prediction head; hybrid linear and sparse attention, 1M context; vision, tools and thinking (effort off, low, high by default, xhigh; its card warns that low effort can make multi-turn agent work slower overall). Portable Q4_K_M GGUF with its BF16 projector: 36,981,025,185 bytes (registry.ollama.ai, 5 Dec 2026). Needs Ollama >= 0.40.21, which added the architecture. Vendor-reported DeepSWE v1.1 61.8 (Qwen 3.8 27B: 42.2; Inkling 2 Mini: 48.2). Under Ollama the n-gram table loads with the weights, so it needs a 64 GB Mac; llama.cpp can leave that table on disk (about 22 GB on the GPU). Not measured in Studio: no team machine has 64 GB. So on a PC (no Inkling there) the portable build ranks last in its tiers, never a Best fit, until a PC measures it."
+      "notes": "Alibaba, 3-4 Dec 2026, Apache 2.0. 35B mixture-of-experts with 3B active, plus a 20B n-gram embedding table and a 2B multi-token-prediction head; hybrid linear and sparse attention, 1M context; vision, tools and thinking (effort off, low, high by default, xhigh; its card warns that low effort can make multi-turn agent work slower overall). Portable Q4_K_M GGUF with its BF16 projector: 36,981,025,185 bytes (registry.ollama.ai, 5 Dec 2026). Needs Ollama >= 0.40.21, which added the architecture. Vendor-reported DeepSWE v1.1 61.8 (Qwen 3.8 27B: 42.2; Inkling 2 Mini: 48.2). Under Ollama the n-gram table loads with the weights, so it needs a 64 GB Mac; llama.cpp can leave that table on disk (about 22 GB on the GPU). Not measured in Studio: no team machine has 64 GB. So the portable build is in no tier: on a PC it sits under More models until a PC measures it, as Inkling's PC build does."
     },
     "qwen4:35b-a3b-nvfp4": {
       "name": "Qwen 4 35B",
@@ -251,8 +251,7 @@
         "qwen3.8:27b",
         "qwen3.6:35b",
         "gemma4:31b",
-        "nemotron-3.5-lightning:30b",
-        "qwen4:35b-a3b"
+        "nemotron-3.5-lightning:30b"
       ]
     },
     {
@@ -267,8 +266,7 @@
         "qwen3-coder-next",
         "qwen3.8:27b-mlx",
         "qwen3.8:27b",
-        "qwen3.6:35b",
-        "qwen4:35b-a3b"
+        "qwen3.6:35b"
       ]
     },
     {
@@ -284,8 +282,7 @@
         "qwen3-coder-next",
         "qwen3.8:27b-mlx",
         "qwen3.8:27b",
-        "bonsai-2:27b-pq2_0",
-        "qwen4:35b-a3b"
+        "bonsai-2:27b-pq2_0"
       ]
     },
     {
@@ -301,8 +298,7 @@
         "gpt-oss:120b",
         "qwen3-coder-next",
         "qwen3.8:27b-mlx",
-        "bonsai-2:27b-pq2_0",
-        "qwen4:35b-a3b"
+        "bonsai-2:27b-pq2_0"
       ]
     }
   ],

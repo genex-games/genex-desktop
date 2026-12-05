@@ -35,8 +35,8 @@ model added from Ollama by name has no catalog name and keeps its tag. Measureme
 displayed. Each RAM tier ranks model ids; `recommendModels` shows the ranked models that fit, and
 the first is Best fit. From 64 GB, Qwen 4 35B (`qwen4:35b-a3b`, MLX `qwen4:35b-a3b-nvfp4`, Ollama
 0.40.21 or later, vision and tools) follows Inkling 2 Mini on Apple Silicon: Ollama loads its 20B
-n-gram embedding table with the weights, so 34 GB does not fit a 48 GB Mac. On a PC, where no team
-machine has measured it, its portable build ranks last in those tiers and is never Best fit. From 128 GB, Qwen 3.5 122B follows them;
+n-gram embedding table with the weights, so 34 GB does not fit a 48 GB Mac. Its portable build is in
+no tier: on a PC it is under More models until a PC has measured it. From 128 GB, Qwen 3.5 122B follows them;
 192 GB adds Qwen 3.8 Flash Next. Flint 1.1 and Nemotron 3.5 Bolt (2-bit) are in no tier until a
 machine measures them. Every other model the architecture can run is under More models, smallest
 first, with "Needs a N GB Mac" when it does not fit (on a PC, "Needs ~N GB to run"). Download is
