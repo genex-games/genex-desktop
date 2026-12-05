@@ -5723,6 +5723,7 @@ export const MESSAGES = [
   "{model} (selected)",
   "{model} animations",
   "{model} can't run on this computer.",
+  "{model} installed · starts on demand",
   "{model} is not installed in Ollama.",
   "{model} ready",
   "{more, plural, one {{values}, and {shown} more} other {{values}, and {shown} more}}",

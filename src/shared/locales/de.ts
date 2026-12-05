@@ -7390,6 +7390,7 @@ export default {
   "Download Inkling 2 Mini in Settings › Local Models.":
     "Lade Inkling 2 Mini unter Einstellungen › Lokale Modelle herunter.",
   "Download Inkling 2 Mini to build locally": "Lade Inkling 2 Mini herunter, um lokal zu bauen",
+  "{model} installed · starts on demand": "{model} installiert · startet bei Bedarf",
   "Inkling 2 Mini installed · starts on demand": "Inkling 2 Mini installiert · startet bei Bedarf",
   "Local models need an Apple Silicon Mac or a 64-bit Windows or Linux PC":
     "Lokale Modelle brauchen einen Mac mit Apple Silicon oder einen 64-Bit-PC mit Windows oder Linux",

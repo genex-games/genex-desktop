@@ -6828,6 +6828,7 @@ export default {
     "本地模型正在回复对话或构建。请等它完成后再删除模型。",
   "Download Inkling 2 Mini in Settings › Local Models.": "请在“设置 › 本地模型”中下载 Inkling 2 Mini。",
   "Download Inkling 2 Mini to build locally": "下载 Inkling 2 Mini 即可在本地构建",
+  "{model} installed · starts on demand": "{model} 已安装 · 按需启动",
   "Inkling 2 Mini installed · starts on demand": "Inkling 2 Mini 已安装 · 按需启动",
   "Local models need an Apple Silicon Mac or a 64-bit Windows or Linux PC":
     "本地模型需要搭载 Apple 芯片的 Mac，或 64 位 Windows / Linux 电脑",
