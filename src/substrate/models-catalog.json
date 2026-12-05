@@ -136,6 +136,16 @@
       "about": "Newest Qwen, strong at code: 3B parameters active.",
       "notes": "Ollama's MLX build of qwen4:35b-a3b in NVFP4: 35,891,786,424 bytes (registry.ollama.ai, 5 Dec 2026). Not measured in Studio."
     },
+    "qwen4:gguf-iq4_xs": {
+      "engine": "bonsai",
+      "name": "Qwen 4 35B",
+      "sizeGb": 30.7,
+      "memoryGb": 20.6,
+      "tools": true,
+      "vision": true,
+      "about": "Runs without Ollama; reads part of itself from disk.",
+      "notes": "Studio's own mainline llama.cpp b13016 (Metal on Apple Silicon, Vulkan on x64 PCs) with Unsloth's UD-IQ4_XS: shard 1 holds the weights and MTP head (20,516,282,464 bytes), shard 2 the n-gram (Engram) table (11,520,258,240 bytes), plus the BF16 projector (902,822,144 bytes); download 30.7 GiB. llama-server keeps the table on the CPU side and reads its rows from disk (--load-mode mmap --lazy-mode on -ot per_layer_token_embd=CPU), so the model budget holds shard 1, the projector and a 64K cache (10 of 40 layers keep KV, 2 heads): about 20.6 GiB, an estimate. Unsloth names this quant for 24 GB GPUs and Macs. Not measured in Studio, so in no tier: a 32 GB Mac's Metal budget (~24.5 GiB measured) leaves little room, the way Inkling 2 Mini ran out of it."
+    },
     "flint-1.1:40b-a2b": {
       "name": "Flint 1.1",
       "sizeGb": 22.5,

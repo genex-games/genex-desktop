@@ -35,6 +35,16 @@ const SMALL_CONTEXT_TOKENS = 16384;
  * about 2 GB at this size, and Genex's first prompt alone is ~18K tokens.
  */
 const INKLING_CONTEXT_TOKENS = 65536;
+/**
+ * Qwen 4's: only 10 of its 40 layers keep a KV cache (2 heads), the rest are linear attention, so
+ * this window costs well under a gigabyte; the 32 GB Mac's GPU budget goes to the weights.
+ */
+const QWEN4_CONTEXT_TOKENS = 65536;
+/** Windows that do not follow the machine's memory, per family. */
+const FAMILY_CONTEXT_TOKENS: Partial<Record<ManagedFamily, number>> = {
+  [ManagedFamily.Inkling]: INKLING_CONTEXT_TOKENS,
+  [ManagedFamily.Qwen4]: QWEN4_CONTEXT_TOKENS,
+};
 /** Bonsai's minimum machine; Inkling's is the fit rule Settings applies before offering a download. */
 const MIN_MEMORY_BYTES = 16 * GIB;
 /** Temporary extraction needs several times the runtime archive, plus a fixed reserve. */
@@ -140,9 +150,29 @@ const INKLING_SERVER_TUNING = [
   `http://${LOOPBACK_HOST}`,
 ] as const;
 
+/**
+ * Qwen 4's: Inkling's, plus its n-gram (Engram) table kept on the CPU side and read from disk row
+ * by row (`--lazy-mode on` needs the mmap load), and its built-in multi-token-prediction head
+ * drafting two tokens, Unsloth's recommended depth. Effort travels in `chat_template_kwargs`.
+ */
+const QWEN4_SERVER_TUNING = [
+  ...INKLING_SERVER_TUNING,
+  "--load-mode",
+  "mmap",
+  "--lazy-mode",
+  "on",
+  "-ot",
+  "per_layer_token_embd=CPU",
+  "--spec-type",
+  "draft-mtp",
+  "--spec-draft-n-max",
+  "2",
+] as const;
+
 const SERVER_TUNING: Record<ManagedFamily, readonly string[]> = {
   [ManagedFamily.Bonsai]: BONSAI_SERVER_TUNING,
   [ManagedFamily.Inkling]: INKLING_SERVER_TUNING,
+  [ManagedFamily.Qwen4]: QWEN4_SERVER_TUNING,
 };
 
 /** The install phase a download progress report puts the job in. */
@@ -365,7 +395,7 @@ export class BonsaiRuntime {
   }
   /** The working window `id` runs with on this machine. */
   contextWindowFor(id: string): number {
-    return managedModel(id).family === ManagedFamily.Inkling ? INKLING_CONTEXT_TOKENS : this.contextWindow;
+    return FAMILY_CONTEXT_TOKENS[managedModel(id).family] ?? this.contextWindow;
   }
   async installStatus(): Promise<ModelInstallJob | null> {
     if (this.#job) return { ...this.#job };
@@ -446,13 +476,18 @@ export class BonsaiRuntime {
       return (
         receipt.runtime === build.name &&
         receipt.sha256 === spec.file.sha256 &&
-        (await stat(path.join(this.root, "models", spec.file.name))).size === spec.file.bytes &&
-        (await stat(path.join(this.root, "models", spec.projector.name))).size === spec.projector.bytes &&
+        (await this.#allPresent([spec.file, ...spec.shards, spec.projector])) &&
         Boolean(await this.#binaryOf(build))
       );
     } catch {
       return false;
     }
+  }
+  /** Whether each of `files` is in `models` at its pinned size. */
+  async #allPresent(files: readonly DownloadFile[]): Promise<boolean> {
+    for (const file of files)
+      if ((await stat(path.join(this.root, "models", file.name))).size !== file.bytes) return false;
+    return true;
   }
   /** The server binary `id` runs (by default the first model this machine runs), once unpacked. */
   async binary(id?: string): Promise<string | null> {
@@ -478,7 +513,7 @@ export class BonsaiRuntime {
     if (this.#leases || this.#starting) throw new Error(MESSAGE.RemoveWhileAnswering());
     await rm(this.#receiptFile(id), { force: true });
     if (this.#model === id) await this.#stopProcess();
-    await this.#removeDownload(spec.file);
+    for (const file of [spec.file, ...spec.shards]) await this.#removeDownload(file);
     await this.#forgetJob(id);
     await this.#removeUnneeded(await this.#modelsKeepingBytes(id));
   }
@@ -550,7 +585,7 @@ export class BonsaiRuntime {
     const controller = new AbortController();
     this.#install = controller;
     try {
-      const files = [...build.archives, ...model.notices, model.file, model.projector];
+      const files = [...build.archives, ...model.notices, model.file, ...model.shards, model.projector];
       const total = totalBytes(files);
       await this.#preflight(model, build, files, total);
       await this.#downloadAll(build, files, total, controller.signal, progress);
@@ -761,6 +796,7 @@ export class BonsaiRuntime {
     return [
       "--model",
       path.join(this.root, "models", model.file.name),
+      ...model.shards.flatMap((shard) => ["--shard", path.join(this.root, "models", shard.name)]),
       "--mmproj",
       path.join(this.root, "models", model.projector.name),
       "--alias",
