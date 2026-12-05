@@ -157,8 +157,8 @@ stops recording, opts out and resets the id.
 - **Every event** carries app version, platform, language, a per-launch id, first launch, the
   ready engines and whether a Genex account is signed in. On Linux it also carries the desktop
   (`linux_desktop`, one word of the fixed list in `shared/linux-desktop.ts`: anything else is
-  `other`) and whether the session is Omarchy's (`omarchy`, from its `OMARCHY_PATH`). There is no `identify()`: the id is
-  random and kept in the renderer's storage.
+  `other`) and whether the session is Omarchy's (`omarchy`, from its `OMARCHY_PATH`). There is
+  no `identify()`: the id is random and kept in the renderer's storage.
 
 Never sent: prompts, chats, answers, plans, tool inputs, game, folder, chat, account or
 plugin-author names, paths, URLs, models a person typed, server hosts, ids of theirs or English

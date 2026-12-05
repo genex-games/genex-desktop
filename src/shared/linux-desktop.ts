@@ -85,7 +85,7 @@ export function isOmarchy(env: SessionEnv): boolean {
   return (env.OMARCHY_PATH ?? "").trim() !== "";
 }
 
-/** The Linux facts of Settings → About and analytics; off Linux both are null. */
+/** The Linux facts analytics sends (through `AppAbout`); off Linux both are null. */
 export function linuxSession(
   platform: string,
   env: SessionEnv,
