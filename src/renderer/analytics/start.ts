@@ -4,6 +4,7 @@
  * carries kept current from the stores. Which screen the person is on comes from the shell
  * (`shell/use-analytics-screen.ts`).
  */
+import type { AppAbout } from "../../shared/app-update.ts";
 import { EngineStatusCode } from "../../shared/engine-descriptor.ts";
 import type { EngineDescriptor } from "../../shared/engine-descriptor.ts";
 import { currentLocale } from "../../shared/i18n.ts";
@@ -13,7 +14,7 @@ import type { Studio } from "../state/studio.ts";
 import type { KeyValueStorage } from "../storage.ts";
 import { guarded, registerSuperProperties, startAnalytics, stopAnalytics, track } from "./client.ts";
 import { ANALYTICS_CONSENT_VERSION, AnalyticsChoice } from "./consent.ts";
-import { AnalyticsEvent } from "./events.ts";
+import { AnalyticsEvent, type SuperProperties } from "./events.ts";
 import type { ConsentSurface } from "./events/core.ts";
 import { startObservers } from "./observers.ts";
 
@@ -40,6 +41,14 @@ export function settled(state: Pick<SessionState, "status" | "analytics" | "anal
   return state.analyticsChoice === AnalyticsChoice.On ? Settled.On : Settled.Waiting;
 }
 
+/** The platform facts every event carries; on Linux also its desktop and whether it is Omarchy. */
+export function aboutProperties(about: AppAbout): Partial<SuperProperties> {
+  const properties: Partial<SuperProperties> = { os: about.platform, arch: about.arch };
+  if (about.linuxDesktop !== null) properties.linux_desktop = about.linuxDesktop;
+  if (about.omarchy !== null) properties.omarchy = about.omarchy;
+  return properties;
+}
+
 /** A random id for one launch, in memory only. */
 const launchId = (random: () => number): string => Math.floor(random() * Number.MAX_SAFE_INTEGER).toString(36);
 
@@ -51,7 +60,7 @@ export function startUsageAnalytics(
   registerSuperProperties({ launch_id: launchId(random), locale: currentLocale() });
   void app.api
     .appAbout()
-    .then((about) => registerSuperProperties({ os: about.platform, arch: about.arch }))
+    .then((about) => registerSuperProperties(aboutProperties(about)))
     .catch(() => undefined);
   let last: Settled = Settled.Waiting;
   const follow = (state: SessionState): void => {

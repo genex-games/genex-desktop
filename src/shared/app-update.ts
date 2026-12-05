@@ -4,6 +4,7 @@
  * chooses, or at the next quit; on Linux, where nothing installs it in place, it is a newer
  * release the person downloads (`main/release-check.ts`).
  */
+import type { LinuxDesktop } from "./linux-desktop.ts";
 
 /** What the person does with a waiting update. */
 export const UpdateAction = {
@@ -88,6 +89,10 @@ export interface AppAbout {
   version: string | null;
   platform: string;
   arch: string;
+  /** Linux: the session's desktop (`shared/linux-desktop.ts`); null elsewhere. */
+  linuxDesktop: LinuxDesktop | null;
+  /** Linux: whether the session is Omarchy's; null elsewhere. */
+  omarchy: boolean | null;
 }
 
 /** A new version waiting for the person: downloaded for a restart, or published for a download. */

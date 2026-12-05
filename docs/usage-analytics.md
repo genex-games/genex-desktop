@@ -155,7 +155,9 @@ stops recording, opts out and resets the id.
   The composer holds a send whose model cannot take it (`model_unavailable`) and lights the model
   button with why; a menu opened while it is lit closes as `model_menu_closed` from `send_held`.
 - **Every event** carries app version, platform, language, a per-launch id, first launch, the
-  ready engines and whether a Genex account is signed in. There is no `identify()`: the id is
+  ready engines and whether a Genex account is signed in. On Linux it also carries the desktop
+  (`linux_desktop`, one word of the fixed list in `shared/linux-desktop.ts`: anything else is
+  `other`) and whether the session is Omarchy's (`omarchy`, from its `OMARCHY_PATH`). There is no `identify()`: the id is
   random and kept in the renderer's storage.
 
 Never sent: prompts, chats, answers, plans, tool inputs, game, folder, chat, account or

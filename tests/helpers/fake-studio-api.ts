@@ -412,7 +412,7 @@ function defaults(): Partial<Record<StudioMethod, () => unknown>> {
     designMarks: () => ({ places: {}, notes: [], picks: {}, choices: [] }),
     saveDesignMarks: () => true,
     typeSafeKeyStatus: () => ({ state: "missing" }),
-    appAbout: () => ({ version: "0.1.0", platform: "darwin", arch: "arm64" }),
+    appAbout: () => ({ version: "0.1.0", platform: "darwin", arch: "arm64", linuxDesktop: null, omarchy: null }),
     bootstrap: () => ({
       threadId: "thread-main",
       layout: {},

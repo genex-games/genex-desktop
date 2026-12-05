@@ -167,6 +167,7 @@
   "tests/conformance/kept-thumbnails.test.ts",
   "tests/conformance/known-secrets.test.ts",
   "tests/conformance/link-policy.test.ts",
+  "tests/conformance/linux-desktop.test.ts",
   "tests/conformance/live-tool-results.test.ts",
   "tests/conformance/loop-health.test.ts",
   "tests/conformance/loop-outcomes.test.ts",

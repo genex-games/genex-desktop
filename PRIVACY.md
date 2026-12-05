@@ -253,8 +253,9 @@ something was refused (as a code, never its message), and how the last session e
 updated, or closed unexpectedly, with counts of crashed pages and hangs). For that last one, a
 build that can share keeps a small file of those counts and codes in Genex's data folder; it
 leaves this computer only after Share. Events
-carry the app version, platform, language, the ready engines and whether a Genex account is
-signed in (never which), under a random id kept on this computer; they are never linked to a
+carry the app version, platform (on Linux also which desktop, such as GNOME or Hyprland, and
+whether it is Omarchy), language, the ready engines and whether a Genex account is signed in
+(never which), under a random id kept on this computer; they are never linked to a
 Genex account, and turning sharing off ends the id, so a later yes starts a new one.
 
 One new install in five, drawn once at its first launch, also records a **replay of its first
