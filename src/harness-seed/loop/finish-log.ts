@@ -8,10 +8,10 @@
  */
 import type { HarnessCtx, HarnessEvent } from "../types/harness.d.ts";
 import { FINISH_CHECK_EVENT } from "./finish-contract.ts";
-import { HostMethod } from "./host-methods.ts";
 import { messageQueueState } from "./message-queue.ts";
 import { EventKind, RunEvent } from "./run-events.ts";
 import { SteerDelivery } from "./steer-delivery.ts";
+import { readChatLog } from "./log-reads.ts";
 
 /** The run's messages, split by whose words they are, and the newest round recorded. */
 export interface FinishLog {
@@ -74,7 +74,7 @@ export async function readFinishLog(
   runId: string,
   listed: readonly string[],
 ): Promise<FinishLog> {
-  const answer = await ctx.call(HostMethod.EventsList, { threadId }).catch(() => null);
+  const answer = await readChatLog(ctx, threadId).catch(() => null);
   const events: HarnessEvent[] = Array.isArray(answer) ? answer : [];
   const person = personsWords(events, runId);
   const said = listed.filter((text) => person.has(textOf(text)));

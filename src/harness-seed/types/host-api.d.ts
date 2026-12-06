@@ -1694,7 +1694,16 @@ export interface JobView {
 export interface HarnessHostApi {
   // — event log —
   "events.append": { params: { threadId?: string; batch: EventData[] }; result: string };
-  "events.list": { params: { threadId?: string; after?: string; limit?: number }; result: EventEnvelope[] };
+  /**
+   * The log, after `after` and at most `limit` events. `omit` leaves kinds out (a custom event's
+   * `event_type`, any other's `data.type`; an entry ending in "." names a family, as `delegated.`
+   * does): pass `ENGINE_TELEMETRY` when the conversation, its runs or its queue is all you read,
+   * since an engine's trace is most of a long chat's log. A limit counts only the events kept.
+   */
+  "events.list": {
+    params: { threadId?: string; after?: string; limit?: number; omit?: string[] };
+    result: EventEnvelope[];
+  };
   "events.head": { params: { threadId?: string }; result: string | null };
   "events.messages": { params: { threadId?: string }; result: Message[] };
   /**
@@ -2132,6 +2141,13 @@ export type HarnessParams<K extends HarnessHostMethod> = HarnessHostApi[K]["para
 // ↑ src/shared/harness-api.ts
 
 export type HarnessResult<K extends HarnessHostMethod> = HarnessHostApi[K]["result"];
+// ↑ src/shared/harness-api.ts
+
+/** What the host tells a handler about the call it serves. */
+export interface HostCallContext {
+  /** Aborted once nobody waits for the answer: its deadline passed, or the harness that asked exited. */
+  signal: AbortSignal;
+}
 // ↑ src/shared/harness-api.ts
 
 export type HostRefusal = 'UnknownMethod' | 'InvalidParams';

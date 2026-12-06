@@ -207,6 +207,19 @@ type UnlistedEventKind = Exclude<EventKind, (typeof EventKind)[keyof typeof Even
 const eventKindsAreListed: [UnlistedEventKind] extends [never] ? true : { unlisted: UnlistedEventKind } = true;
 void eventKindsAreListed;
 
+/**
+ * What a read can leave out an event by (`omit` of `events.list`): a custom event's `event_type`,
+ * any other event's `data.type`. No custom event type spells one of `EventKind`'s values.
+ */
+export function recordKindOf(data: { type: string; event_type?: unknown }): string {
+  return data.type === EventKind.Custom && typeof data.event_type === "string" ? data.event_type : data.type;
+}
+
+/** Whether `kind` is one of `kinds`; an entry that ends in "." names every kind that starts with it. */
+export function kindListed(kind: string, kinds: readonly string[]): boolean {
+  return kinds.some((entry) => (entry.endsWith(".") ? kind.startsWith(entry) : kind === entry));
+}
+
 /** What a thread is for, as its `metadata.kind` records it. Persisted: never rename a value. */
 export const ThreadKind = {
   /** The studio's own conversation. */

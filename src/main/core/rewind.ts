@@ -38,7 +38,7 @@ import {
   withoutRewound,
 } from "../../shared/chat-rewind.ts";
 import { type PlanReview, SendFailure } from "../../shared/composer.ts";
-import { CustomEvent, customEventData, customRecord } from "../../shared/custom-events.ts";
+import { CustomEvent, customEventData, customRecord, ENGINE_TELEMETRY } from "../../shared/custom-events.ts";
 import { MINUTE_MS, SECOND_MS } from "../../shared/duration.ts";
 import { CodedError, errorMessage } from "../../shared/errors.ts";
 import { t } from "../../shared/i18n.ts";
@@ -520,8 +520,10 @@ export class ChatRewindService {
   }
 
   /** The messages of a thread as the conversation reads after its rewinds. */
-  async harnessMessages(threadId: string): Promise<Message[]> {
-    const events = await this.harnessView(threadId, await this.#core.store.listEvents(threadId));
+  async harnessMessages(threadId: string, signal?: AbortSignal): Promise<Message[]> {
+    // Only message events answer: an engine's telemetry, most of a long chat's log, is never opened.
+    const read = await this.#core.store.listEvents(threadId, { omit: ENGINE_TELEMETRY, ...(signal ? { signal } : {}) });
+    const events = await this.harnessView(threadId, read);
     return events.flatMap((event) => (event.data.type === EventKind.Messages ? event.data.messages : []));
   }
 

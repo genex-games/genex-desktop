@@ -11,6 +11,7 @@ import { nextLoopOf, type NextLoop } from "./next-loop-record.ts";
 import { startAutopilot } from "./start-autopilot.ts";
 import type { AnyRecord, Run } from "../types/harness.d.ts";
 import type { Studio } from "./studio-state.ts";
+import { readChatLog } from "./log-reads.ts";
 
 /** What the chat is told when the new Loop can't start. */
 const MESSAGE = {
@@ -23,7 +24,7 @@ const MESSAGE = {
  */
 export async function startNextLoop(studio: Studio, threadId: string, run: Run): Promise<void> {
   if (studio.cancels.has(threadId)) return;
-  const events = await studio.host.call(HostMethod.EventsList, { threadId }).catch(() => []);
+  const events = await readChatLog(studio.host, threadId).catch(() => []);
   const next = nextLoopOf(Array.isArray(events) ? events : [], run.runId);
   if (!next) return;
   const ctx = studio.scoped(threadId);

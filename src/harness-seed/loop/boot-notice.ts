@@ -12,6 +12,7 @@ import type { Studio } from "./studio-state.ts";
 import type { MessageQueue } from "./message-queue.ts";
 import type { AnyRecord, HarnessEvent, Host } from "../types/harness.d.ts";
 import type { BootNotice } from "../types/host-api.d.ts";
+import { readChatLog } from "./log-reads.ts";
 
 /** Why the host started this harness (`BootNotice.reason`). Wire values: never rename one. */
 export const BootReason = {
@@ -91,7 +92,7 @@ async function closeRunsOrphanedByCrash(studio: Studio, runIds: string[] | null 
   if (wanted.size === 0) return;
   const { host } = studio;
   for (const thread of await host.call(HostMethod.ThreadList, {}).catch(() => [])) {
-    const events = await host.call(HostMethod.EventsList, { threadId: thread.id }).catch(() => []);
+    const events = await readChatLog(host, thread.id).catch(() => []);
     const { started, closed } = runsIn(events);
     for (const [runId, payload] of started) {
       if (!wanted.has(runId)) continue;

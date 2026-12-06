@@ -13,7 +13,13 @@ import {
   RunControlAction,
   runSnapshot,
 } from "../../shared/chat-run.ts";
-import { CustomEvent, customEventData, customRecord, type AnyCustomPayload } from "../../shared/custom-events.ts";
+import {
+  CustomEvent,
+  customEventData,
+  customRecord,
+  type AnyCustomPayload,
+  ENGINE_TELEMETRY,
+} from "../../shared/custom-events.ts";
 import { MessageFrom } from "../../shared/engine-requests.ts";
 import { EventKind, ThreadKind, type ConversationRecord, type EventEnvelope } from "../../shared/event-log.ts";
 import { t } from "../../shared/i18n.ts";
@@ -357,7 +363,8 @@ export class ConversationService {
    */
   async #continuingRun(threadId: string): Promise<boolean> {
     if ([...this.#x.activeDelegations.values()].some((delegation) => delegation.threadId === threadId)) return true;
-    const run = latestRun(await this.#x.rewind.harnessView(threadId, await this.#core.store.listEvents(threadId)));
+    const events = await this.#core.store.listEvents(threadId, { omit: ENGINE_TELEMETRY });
+    const run = latestRun(await this.#x.rewind.harnessView(threadId, events));
     if (run && run.state !== RunState.Finished) return true;
     return run?.runId !== undefined && this.#x.activeRunIds.has(run.runId);
   }

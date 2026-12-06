@@ -38,7 +38,7 @@ import type { GameSoundRequest } from "../shared/game-sound.ts";
 import { latestRun } from "../shared/chat-run.ts";
 import { validateCoverSurface } from "../shared/cover-shader.ts";
 import { coverLookName, coverRecipeFromTool } from "../shared/cover-recipe.ts";
-import { CustomEvent, customEventData, customPayload } from "../shared/custom-events.ts";
+import { CustomEvent, customEventData, customPayload, ENGINE_TELEMETRY } from "../shared/custom-events.ts";
 import { MINUTE_MS, SECOND_MS } from "../shared/duration.ts";
 import { EngineStatusCode } from "../shared/engine-descriptor.ts";
 import { CodedError, errorMessage } from "../shared/errors.ts";
@@ -842,7 +842,8 @@ export class StudioCore {
   #createFinishReviews(): FinishReviews {
     return new FinishReviews({
       runningChat: (project, runId) => this.#delegation.chatOfRunningGameRun(project, runId),
-      history: async (threadId, runId) => finishHistory(await this.store.listEvents(threadId), runId),
+      history: async (threadId, runId) =>
+        finishHistory(await this.store.listEvents(threadId, { omit: ENGINE_TELEMETRY }), runId),
       append: (threadId, payload) => this.append([customEventData(CustomEvent.FinishCheck, { ...payload })], threadId),
       delegate: (params) => this.#delegation.delegate(params),
     });
@@ -2288,7 +2289,7 @@ export class StudioCore {
       const project = gameOfThread((await this.store.getRecord(threadId).catch(() => null))?.metadata);
       if (!project) return;
       if (!(await this.games.kindOf(project).catch(() => null))) return;
-      const ask = coverStepAsk(threadId, await this.store.listEvents(threadId), runId);
+      const ask = coverStepAsk(threadId, await this.store.listEvents(threadId, { omit: ENGINE_TELEMETRY }), runId);
       if (ask) await this.sendUserMessage(ask.text, ask.options);
     } catch (err) {
       this.options.onLog?.(

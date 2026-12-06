@@ -18,6 +18,7 @@ import { forgetProviderLosses } from "./provider-loss.ts";
 import { GenexLine, genexLineRecord } from "./genex-lines.ts";
 import type { AnyRecord, ForwardedCall, HarnessCtx, HarnessEvent, Host, HostCall, Run } from "../types/harness.d.ts";
 import type { EngineDescriptor, GameProject } from "../types/host-api.d.ts";
+import { readChatLog } from "./log-reads.ts";
 
 /**
  * Why a run's start was refused (`refusal` on `run_start_blocked`, beside its `reason` for the
@@ -180,7 +181,7 @@ async function refusedRun(
 
 /** The run's latest close (`run_finished`) on its thread, as its report; null when none could be read. */
 async function latestClose(ctx: HarnessCtx, threadId: string, runId: string): Promise<AnyRecord | null> {
-  const events: HarnessEvent[] = await ctx.call(HostMethod.EventsList, { threadId }).catch(() => []);
+  const events: HarnessEvent[] = await readChatLog(ctx, threadId).catch(() => []);
   const close = events.findLast((event) => closesRun(event, runId));
   const payload = close?.data?.payload;
   return payload && typeof payload === "object" ? (payload as AnyRecord) : null;
@@ -537,7 +538,7 @@ async function closeFailedRun(host: Host, ctx: HarnessCtx, run: Run, err: any): 
     // overwrite its outcome in every reader that keeps the last word. Only this session's close
     // counts: a run started again (a Resume) has an earlier session's close in the log, which is
     // not this one's.
-    const events = await host.call(HostMethod.EventsList, { threadId }).catch(() => []);
+    const events = await readChatLog(host, threadId).catch(() => []);
     const alreadyClosed = closedThisSession(events, run.runId);
     const closing = customEvent(RunEvent.RunFinished, {
       runId: run.runId,

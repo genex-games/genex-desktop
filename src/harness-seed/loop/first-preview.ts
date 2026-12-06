@@ -8,6 +8,7 @@ import { HostMethod } from "./host-methods.ts";
 import { EventKind, RunEvent } from "./run-events.ts";
 import type { AnyRecord, HarnessCtx } from "../types/harness.d.ts";
 import type { ReadyResult } from "../types/host-api.d.ts";
+import { readChatLog } from "./log-reads.ts";
 
 /** The build a ready preview belongs to: its thread, project and run, and when it started. */
 export interface BuildStart {
@@ -55,7 +56,7 @@ export async function recordFirstPreview(
   const payload = firstPreviewPayload(build, ready, readyAt);
   if (!payload || !RunEvent.PreviewReady) return false;
   try {
-    const events = await ctx.call(HostMethod.EventsList, { threadId: build.threadId });
+    const events = await readChatLog(ctx, build.threadId);
     if (recordedBefore(events as AnyRecord[], build.project)) return false;
     await ctx.call(HostMethod.EventsAppend, {
       threadId: build.threadId,

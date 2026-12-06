@@ -8,6 +8,7 @@ import { MINUTE_MS } from "./time.ts";
 import { TurnStop } from "./turn-record.ts";
 import { OMITTED_HISTORY, studioSystemPrompt } from "./studio-chat-prompts.ts";
 import { RoleKey } from "./model-roles.ts";
+import { readChatLog } from "./log-reads.ts";
 
 /** How long one Studio reply may take. */
 const REPLY_TIMEOUT_MS = 2 * MINUTE_MS;
@@ -44,10 +45,7 @@ export async function runStudioTurn(ctx: HarnessCtx, options: StudioTurnOptions)
     await ctx.call(HostMethod.TurnAppend, { turnId, batch: [{ type: EventKind.Error, message: "cancelled" }] });
     return { stopped: TurnStop.Cancelled, round: 0, engine };
   };
-  const [events, context] = await Promise.all([
-    ctx.call(HostMethod.EventsList, { threadId }),
-    ctx.call(HostMethod.StudioContext),
-  ]);
+  const [events, context] = await Promise.all([readChatLog(ctx, threadId), ctx.call(HostMethod.StudioContext)]);
   if (ctx.cancelled) return cancelled();
   const messages = studioMessages(events, options);
   ctx.setStatus?.("thinking");

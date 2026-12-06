@@ -41,6 +41,7 @@ import {
   type WorkerScope,
   WorkerState,
 } from "./records.ts";
+import { readChatLog } from "../log-reads.ts";
 
 /** How often `worker_wait` looks at the chat's log for a worker's question. */
 const QUESTION_POLL_MS = 2 * SECOND_MS;
@@ -140,7 +141,7 @@ function callTool(state: PoolState, name: string, args: AnyRecord): Promise<stri
 async function readQuestions(state: PoolState): Promise<void> {
   const { ctx, threadId } = state.scope;
   const after = state.cursor ?? undefined;
-  const events: EventEnvelope[] = await ctx.call(HostMethod.EventsList, { threadId, after }).catch(() => []);
+  const events: EventEnvelope[] = await readChatLog(ctx, threadId, after).catch(() => []);
   for (const event of events) {
     state.cursor = event.id;
     const question = questionOf(event);
