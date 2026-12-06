@@ -701,7 +701,14 @@ describe("event store: a restart knows the kinds a long chat's reads learned (#9
       [],
       "no left-out body was opened again",
     );
+    const waiting = await EventStore.open(store.root, store.agentId);
     await writeFile(path.join(store.threadDir(thread), "event-kinds.json"), "{");
+    const learning = waiting.listEvents(thread, { omit });
+    const gaveUp = new AbortController();
+    const behind = waiting.listEvents(thread, { omit, signal: gaveUp.signal });
+    gaveUp.abort();
+    await assert.rejects(behind, { name: "AbortError" }, "a read waiting for another to learn the kinds stops too");
+    assert.equal((await learning).length, 93, "the asks, and the 50 broken bodies it had to open");
     const relearned = await EventStore.open(store.root, store.agentId);
     assert.equal(
       (await relearned.listEvents(thread, { omit })).filter((event) => event.data.type === "error").length,

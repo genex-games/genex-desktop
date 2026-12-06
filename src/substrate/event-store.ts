@@ -19,7 +19,16 @@ import { rewindsOf, withdrawnId, withoutRewound } from "../shared/chat-rewind.ts
 import { EventKind, kindListed, recordKindOf } from "../shared/event-log.ts";
 import { redactDeep } from "../shared/redact.ts";
 import { rename, stat } from "node:fs/promises";
-import { AsyncLock, atomicWriteJson, ensureDir, listDirs, listJsonFiles, readJson, readJsonIfExists } from "./fsx.ts";
+import {
+  AsyncLock,
+  atomicWriteJson,
+  atomicWriteText,
+  ensureDir,
+  listDirs,
+  listJsonFiles,
+  readJson,
+  readJsonIfExists,
+} from "./fsx.ts";
 import { compareIds, isUuidV7, processUuidv7, uuid7Timestamp, uuidv7, type Uuidv7Generator } from "./ids.ts";
 import {
   type AgentRecord,
@@ -574,6 +583,7 @@ export class EventStore {
     options: ListOptions,
   ): Promise<EventEnvelope[]> {
     const known = await this.#knownKinds(threadId);
+    options.signal?.throwIfAborted();
     const candidates = range.filter((id) => !omittedKind(known.byId.get(id), omit));
     const read = () =>
       this.#readBodies(
@@ -593,7 +603,10 @@ export class EventStore {
     // One read learns a thread's unknown kinds at a time: another waits, then skips what it learned.
     const earlier = this.#learning.get(threadId);
     if (earlier) {
-      await earlier.catch(() => {});
+      await untilAborted(
+        earlier.catch(() => {}),
+        options.signal,
+      );
       return this.#listKept(threadId, range, omit, options);
     }
     const learning = read();
@@ -632,7 +645,9 @@ export class EventStore {
       ids.push(id);
       byKind[kind] = ids;
     }
-    await atomicWriteJson(path.join(this.threadDir(threadId), KINDS_FILE), { version: KINDS_VERSION, kinds: byKind });
+    // Compact, unlike the other checkpoints: it is megabytes for a long chat, and a read waits for it.
+    const text = JSON.stringify({ version: KINDS_VERSION, kinds: byKind });
+    await atomicWriteText(path.join(this.threadDir(threadId), KINDS_FILE), text);
   }
 
   /** Read only the selected page bodies; the id index finds them without parsing old messages. */
@@ -678,8 +693,13 @@ export class EventStore {
     if (ids[at - 1] !== id) ids.splice(at, 0, id);
   }
 
-  /** Remember an event's kind, for reads that leave kinds out. */
-  #learnKind(threadId: string, id: string, data: EventData): void {
+  /**
+   * Remember an event's kind, for reads that leave kinds out. A write always does; a read only
+   * for a thread whose kinds are kept already, so reading whole projects (run summaries, a watch's
+   * replay) does not keep every id it opened.
+   */
+  #learnKind(threadId: string, id: string, data: EventData, written = true): void {
+    if (!written && !this.#kinds.has(threadId)) return;
     const kinds = this.#threadKinds(threadId);
     if (kinds.byId.has(id)) return;
     kinds.byId.set(id, this.#kindName(recordKindOf(data)));
@@ -747,20 +767,24 @@ export class EventStore {
       const raw = await readJson<Record<string, unknown>>(this.eventPath(threadId, id));
       const event = normalizeEvent(raw);
       if (event.id !== id || event.thread_id !== threadId || !isEventData(event.data)) throw new Error("Invalid event");
-      this.#learnKind(threadId, id, event.data);
+      this.#learnKind(threadId, id, event.data, false);
       return event;
     } catch {
+      const data: EventData = {
+        type: EventKind.Error,
+        message:
+          "Stored event is unreadable. Its original file is preserved; restore it from a backup to recover its contents.",
+      };
+      // Known as what it reads as, so later reads do not wait to learn it: an error row is never
+      // left out, and a file restored later is still filtered by the kind its body reads as.
+      this.#learnKind(threadId, id, data, false);
       return {
         id,
         thread_id: threadId,
         session_id: null,
         turn_id: null,
         created_at: new Date(uuid7Timestamp(id)).toISOString(),
-        data: {
-          type: EventKind.Error,
-          message:
-            "Stored event is unreadable. Its original file is preserved; restore it from a backup to recover its contents.",
-        },
+        data,
       };
     }
   }
@@ -1052,6 +1076,17 @@ function countThrough(ids: readonly string[], id: string): number {
     else hi = mid;
   }
   return lo;
+}
+
+/** `promise`, or the signal's reason as soon as it aborts. */
+function untilAborted<T>(promise: Promise<T>, signal: AbortSignal | undefined): Promise<T> {
+  if (!signal) return promise;
+  signal.throwIfAborted();
+  return new Promise<T>((resolve, reject) => {
+    const abort = () => reject(signal.reason);
+    signal.addEventListener("abort", abort, { once: true });
+    promise.then(resolve, reject).finally(() => signal.removeEventListener("abort", abort));
+  });
 }
 
 /** Whether an event of a known kind is one a read leaves out; an unknown kind is read to learn it. */

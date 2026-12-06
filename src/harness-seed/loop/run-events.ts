@@ -18,6 +18,9 @@ import type { HarnessCtx } from "../types/harness.d.ts";
  * The studio reads these records back from logs of any age, so a value is never renamed; the app
  * names each one too (tests/conformance/seed-contracts.test.ts holds the two together).
  */
+/** The prefix of a delegated session's mirrored events (`delegated.<engine>`). The app's copy is `DELEGATED_PREFIX` in shared/custom-events.ts. */
+export const DELEGATED_PREFIX = "delegated.";
+
 export const RunEvent = {
   // the unattended run and its lead
   AutopilotBase: "autopilot_base",

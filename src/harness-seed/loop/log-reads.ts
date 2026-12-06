@@ -7,13 +7,13 @@
  */
 import type { HarnessEvent, HostCall } from "../types/harness.d.ts";
 import { HostMethod } from "./host-methods.ts";
-import { EventKind, RunEvent } from "./run-events.ts";
+import { DELEGATED_PREFIX, EventKind, RunEvent } from "./run-events.ts";
 
 /**
  * The kinds of record a chat read leaves out (`events.list`'s `omit`; an entry ending in "."
  * names a family). The app's copy is shared/custom-events.ts `ENGINE_TELEMETRY`.
  */
-export const ENGINE_TELEMETRY: readonly string[] = ["delegated.", RunEvent.SessionActivity, RunEvent.ContextUsage];
+export const ENGINE_TELEMETRY: readonly string[] = [DELEGATED_PREFIX, RunEvent.SessionActivity, RunEvent.ContextUsage];
 
 /** Whatever can call the host: a turn's `ctx` or the studio's `host`. */
 type Caller = { call: HostCall };
@@ -29,8 +29,11 @@ export function readChatLog(caller: Caller, threadId: string, after?: string | n
 
 /**
  * The chat's log as a reader of its session finds it (chat-session.ts `lastContractorSession`):
- * without engine telemetry when the chat holds the session's bookmark, else the whole log, since
- * a chat from before the bookmark finds its session in an engine's mirrored `init`.
+ * without engine telemetry once the chat has ever written a session bookmark, else the whole log,
+ * since a chat from before the bookmark finds its session in an engine's mirrored `init`. A
+ * bookmark a compaction or a rewind emptied (`harnessView` drops its session) still counts: the
+ * chat's own delegations write a bookmark whenever they open a session, so a mirrored `init` in
+ * such a chat is a worker's or a reviewer's, never the chat's own.
  */
 export async function readSessionLog(caller: Caller, threadId: string): Promise<HarnessEvent[]> {
   const lean = await readChatLog(caller, threadId);
@@ -38,12 +41,8 @@ export async function readSessionLog(caller: Caller, threadId: string): Promise<
   return caller.call(HostMethod.EventsList, { threadId });
 }
 
-/** A chat's own session bookmark (`contractor_session` naming a session): it outranks every mirrored `init`. */
+/** A chat's own session bookmark (`contractor_session`). */
 function bookmarksSession(event: HarnessEvent): boolean {
   const data = event?.data;
-  return (
-    data?.type === EventKind.Custom &&
-    data.event_type === RunEvent.ContractorSession &&
-    Boolean(data.payload?.sessionId)
-  );
+  return data?.type === EventKind.Custom && data.event_type === RunEvent.ContractorSession;
 }

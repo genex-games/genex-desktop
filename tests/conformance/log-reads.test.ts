@@ -57,6 +57,16 @@ describe("reading a chat's log (#933)", () => {
     assert.equal(reads.length, 1, "one read, the lean one");
   });
 
+  it("a chat whose bookmark a compaction or a rewind emptied is still read without the engine's trace", async () => {
+    const emptied: Logged = {
+      id: "e5",
+      data: { type: "custom", event_type: "contractor_session", payload: { engine: "codex" } },
+    };
+    const { caller, reads } = hostOver([said, init("e2", "s1"), activity, emptied]);
+    await readSessionLog(caller, "t");
+    assert.equal(reads.length, 1, "no second read of the whole log");
+  });
+
   it("a chat from before the bookmark still finds its session in the engine's mirrored start", async () => {
     const { caller, reads } = hostOver([said, init("e2", "s1"), activity]);
     const log = await readSessionLog(caller, "t");

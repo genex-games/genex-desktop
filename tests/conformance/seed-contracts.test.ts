@@ -59,6 +59,7 @@ import {
   CUSTOM_EVENT_TYPES,
   CompletionRole,
   CustomEvent,
+  DELEGATED_PREFIX,
   ENGINE_TELEMETRY,
   LEAD_PART,
   LoopRefusal,
@@ -267,6 +268,7 @@ describe("a compaction's end of the chat's sessions (shared/chat-rewind.ts ↔ l
 describe("an engine's telemetry (shared/custom-events.ts ↔ loop/log-reads.ts)", () => {
   it("leaves out the same kinds of record when a chat's log is read (#933)", () => {
     assert.deepEqual([...seedEngineTelemetry], [...ENGINE_TELEMETRY]);
+    assert.equal(seedRunEvents.DELEGATED_PREFIX, DELEGATED_PREFIX);
   });
 });
 
