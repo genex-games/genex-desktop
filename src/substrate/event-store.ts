@@ -171,15 +171,18 @@ export class EventStore {
    */
   readonly #index = new Map<string, string[]>();
   /**
-   * Each conversation's event kinds by id (`recordKindOf`), learned as bodies are written or read
-   * and kept in `event-kinds.json` beside its record: what lets a read leave kinds out without
+   * Each conversation's event kinds by id (`recordKindOf`), learned as bodies are written, or read
+   * for a thread read with `omit`, and kept in `event-kinds.json` beside its record: what lets a read leave kinds out without
    * opening their files. An event's body never changes, so an entry stays true. Derived and
    * disposable: a missing or unreadable file is learned again by reading the bodies.
    */
   readonly #kinds = new Map<string, ThreadKinds>();
   /** One copy of each kind's name, however many events have it. */
   readonly #kindNames = new Map<string, string>();
-  /** A read learning a thread's kinds: another waits for it instead of opening the same files. */
+  /**
+   * A read learning many of a thread's kinds: another read with many to learn waits for it instead
+   * of opening the same files; one with a few learns them itself.
+   */
   readonly #learning = new Map<string, Promise<unknown>>();
   readonly #records = new Map<string, { stamp: string; record: ConversationRecord }>();
   readonly #unreadableRecords = new Set<string>();
@@ -528,7 +531,7 @@ export class EventStore {
       // Atomic per event: a crash here leaves every earlier event intact and loadable.
       await atomicWriteJson(this.eventPath(threadId, id), event);
       this.#indexed(threadId, id);
-      this.#learnKind(threadId, id, data);
+      this.#learnKind(threadId, id, data, true);
       written.push(event);
       latest = id;
     }
@@ -614,8 +617,8 @@ export class EventStore {
       return await learning;
     } finally {
       if (this.#learning.get(threadId) === learning) this.#learning.delete(threadId);
-      // Off the read's path: the reader has its events, and a long chat's file is megabytes.
-      void this.#saveKinds(threadId, known).catch(() => {});
+      // Saved before the read answers, so a quit right after it loses nothing it learned.
+      await this.#saveKinds(threadId, known).catch(() => {});
     }
   }
 
@@ -642,9 +645,9 @@ export class EventStore {
     kinds.saving = true;
     try {
       await this.#writeKinds(threadId, kinds);
-      // Only once it is written: a failed save is tried again by the next read.
-      kinds.unsaved -= saving;
     } finally {
+      // Written or failed alike: a disk that refuses it is asked again only after as many more.
+      kinds.unsaved -= saving;
       kinds.saving = false;
     }
   }
@@ -657,6 +660,8 @@ export class EventStore {
       ids.push(id);
       byKind[kind] = ids;
     }
+    // A thread removed or moved meanwhile gets no folder back holding only this file.
+    if (!(await stat(this.threadDir(threadId)).catch(() => null))) return;
     // Compact, unlike the other checkpoints: it is megabytes for a long chat, and a read waits for it.
     const text = JSON.stringify({ version: KINDS_VERSION, kinds: byKind });
     await atomicWriteText(path.join(this.threadDir(threadId), KINDS_FILE), text);
@@ -706,12 +711,13 @@ export class EventStore {
   }
 
   /**
-   * Remember an event's kind, for reads that leave kinds out: only for a thread such a read has
-   * asked about, so writing and reading whole projects (run summaries, a watch's replay) keeps no
-   * id of a thread nobody reads that way.
+   * Remember an event's kind, for reads that leave kinds out. Every write does (a run that writes a
+   * chat's telemetry before anyone reads it leaves nothing to learn); a read only for a thread such
+   * a read has asked about, so reading whole projects (run summaries, a watch's replay) keeps no id
+   * it opened.
    */
-  #learnKind(threadId: string, id: string, data: EventData): void {
-    if (!this.#kinds.has(threadId)) return;
+  #learnKind(threadId: string, id: string, data: EventData, written = false): void {
+    if (!(written || this.#kinds.get(threadId)?.loaded)) return;
     const kinds = this.#threadKinds(threadId);
     if (kinds.byId.has(id)) return;
     kinds.byId.set(id, this.#kindName(recordKindOf(data)));

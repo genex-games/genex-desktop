@@ -1002,8 +1002,9 @@ managed local runtime; core has no Blender tool of its own.
   144 MB per full read). `events.list` takes `omit`, and the seed's chat reads
   (`loop/log-reads.ts`), `events.messages` and main's per-message reads leave it out; a reader of the
   chat's session reads the whole log only when no `contractor_session` bookmark names one. The store
-  never opens a left-out event whose kind it knows: kinds are learned as bodies are written or read
-  and kept in a disposable `event-kinds.json` beside the record, saved every 4,096 new kinds.
+  never opens a left-out event whose kind it knows: kinds are learned as events are written, or read
+  in a thread read with `omit`, and kept in a disposable `event-kinds.json` beside the record, saved
+  every 4,096 new kinds. A read with more than 256 unknown kinds learns them alone; another waits.
   `HarnessHost` aborts a handler's `signal` when its deadline passes or its harness exits, so a
   read nobody awaits stops.
 - **Run summaries.** [`src/shared/run-summary.ts`](../../src/shared/run-summary.ts) reports work;
