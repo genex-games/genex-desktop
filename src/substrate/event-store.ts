@@ -117,6 +117,8 @@ const CHAT_CONTEXT_BATCH = 256;
 const KINDS_FILE = "event-kinds.json";
 /** The kinds file's format; a file of another version is learned again. */
 const KINDS_VERSION = 1;
+/** Unknown kinds a read learns by itself rather than waiting for another read learning many. */
+const LEARN_ALONE_UP_TO = 256;
 /**
  * Kinds learned since the last save before a read saves them again: a restart opens at most this
  * many bodies to learn the rest, and a long chat's file (7 MB at 167,000 events) is not rewritten
@@ -595,14 +597,11 @@ export class EventStore {
           ...(options.signal ? { signal: options.signal } : {}),
         },
       );
-    if (candidates.every((id) => known.byId.has(id))) {
-      const events = await read();
-      await this.#saveKinds(threadId, known).catch(() => {});
-      return events;
-    }
-    // One read learns a thread's unknown kinds at a time: another waits, then skips what it learned.
+    const unknown = candidates.reduce((count, id) => (known.byId.has(id) ? count : count + 1), 0);
+    // A few unknown kinds (the newest events since the last save) are learned by the read itself.
+    // Many are one read's job at a time: another waits for it, then skips what it learned.
     const earlier = this.#learning.get(threadId);
-    if (earlier) {
+    if (unknown > LEARN_ALONE_UP_TO && earlier) {
       await untilAborted(
         earlier.catch(() => {}),
         options.signal,
@@ -610,12 +609,13 @@ export class EventStore {
       return this.#listKept(threadId, range, omit, options);
     }
     const learning = read();
-    this.#learning.set(threadId, learning);
+    if (unknown > LEARN_ALONE_UP_TO) this.#learning.set(threadId, learning);
     try {
       return await learning;
     } finally {
       if (this.#learning.get(threadId) === learning) this.#learning.delete(threadId);
-      await this.#saveKinds(threadId, known).catch(() => {});
+      // Off the read's path: the reader has its events, and a long chat's file is megabytes.
+      void this.#saveKinds(threadId, known).catch(() => {});
     }
   }
 
@@ -637,8 +637,20 @@ export class EventStore {
 
   /** Save a thread's known kinds, once enough of them are new since the last save. */
   async #saveKinds(threadId: string, kinds: ThreadKinds): Promise<void> {
-    if (kinds.unsaved < KINDS_SAVE_EVERY) return;
-    kinds.unsaved = 0;
+    if (kinds.unsaved < KINDS_SAVE_EVERY || kinds.saving) return;
+    const saving = kinds.unsaved;
+    kinds.saving = true;
+    try {
+      await this.#writeKinds(threadId, kinds);
+      // Only once it is written: a failed save is tried again by the next read.
+      kinds.unsaved -= saving;
+    } finally {
+      kinds.saving = false;
+    }
+  }
+
+  /** Write a thread's known kinds beside its record. */
+  async #writeKinds(threadId: string, kinds: ThreadKinds): Promise<void> {
     const byKind: Record<string, string[]> = {};
     for (const [id, kind] of kinds.byId) {
       const ids = byKind[kind] ?? [];
@@ -694,12 +706,12 @@ export class EventStore {
   }
 
   /**
-   * Remember an event's kind, for reads that leave kinds out. A write always does; a read only
-   * for a thread whose kinds are kept already, so reading whole projects (run summaries, a watch's
-   * replay) does not keep every id it opened.
+   * Remember an event's kind, for reads that leave kinds out: only for a thread such a read has
+   * asked about, so writing and reading whole projects (run summaries, a watch's replay) keeps no
+   * id of a thread nobody reads that way.
    */
-  #learnKind(threadId: string, id: string, data: EventData, written = true): void {
-    if (!written && !this.#kinds.has(threadId)) return;
+  #learnKind(threadId: string, id: string, data: EventData): void {
+    if (!this.#kinds.has(threadId)) return;
     const kinds = this.#threadKinds(threadId);
     if (kinds.byId.has(id)) return;
     kinds.byId.set(id, this.#kindName(recordKindOf(data)));
@@ -710,7 +722,7 @@ export class EventStore {
   #threadKinds(threadId: string): ThreadKinds {
     const known = this.#kinds.get(threadId);
     if (known) return known;
-    const kinds: ThreadKinds = { byId: new Map(), loaded: false, unsaved: 0 };
+    const kinds: ThreadKinds = { byId: new Map(), loaded: false, unsaved: 0, saving: false };
     this.#kinds.set(threadId, kinds);
     return kinds;
   }
@@ -767,7 +779,7 @@ export class EventStore {
       const raw = await readJson<Record<string, unknown>>(this.eventPath(threadId, id));
       const event = normalizeEvent(raw);
       if (event.id !== id || event.thread_id !== threadId || !isEventData(event.data)) throw new Error("Invalid event");
-      this.#learnKind(threadId, id, event.data, false);
+      this.#learnKind(threadId, id, event.data);
       return event;
     } catch {
       const data: EventData = {
@@ -777,7 +789,7 @@ export class EventStore {
       };
       // Known as what it reads as, so later reads do not wait to learn it: an error row is never
       // left out, and a file restored later is still filtered by the kind its body reads as.
-      this.#learnKind(threadId, id, data, false);
+      this.#learnKind(threadId, id, data);
       return {
         id,
         thread_id: threadId,
@@ -1050,6 +1062,8 @@ interface ThreadKinds {
   loaded: boolean;
   /** Kinds learned since the last save. */
   unsaved: number;
+  /** A save is being written. */
+  saving: boolean;
 }
 
 /** The kinds file: each kind's event ids. */

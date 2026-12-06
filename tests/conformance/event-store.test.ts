@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import { readFile, readdir, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, it } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 import { EventStore } from "../../src/substrate/event-store.ts";
 import { compareIds, isUuidV7, uuid7Millis, uuidv7 } from "../../src/substrate/ids.ts";
 import { TurnFactory, findInterruptedTurns } from "../../src/substrate/turns.ts";
@@ -645,7 +646,7 @@ describe("event store: reads that leave engine telemetry out (#933)", () => {
 
   it("does not open an omitted event's file again once it knows the event's kind", async () => {
     const { store, thread, events } = await longChat();
-    await store.listEvents(thread);
+    await store.listEvents(thread, { omit });
     // A body the store would have to open shows as an unreadable row; an omitted one never does.
     for (const event of events)
       if (event.data.type === "custom") await writeFile(store.eventPath(thread, event.id), "{");
@@ -659,15 +660,21 @@ describe("event store: reads that leave engine telemetry out (#933)", () => {
     );
   });
 
-  it("knows the kind of every event it wrote without opening it", async () => {
-    const { store, thread, events } = await longChat();
+  it("knows the kind of every event it wrote to a chat read that way, without opening it", async () => {
+    const { store, thread } = await longChat();
+    await store.listEvents(thread, { omit });
+    const { events } = await store.appendEvents(thread, [
+      { type: "custom", event_type: "delegated.codex", payload: { later: true } },
+      { type: "custom", event_type: "run_finished", payload: { runId: "r1" } },
+    ]);
     for (const event of events)
       if (event.data.type === "custom") await writeFile(store.eventPath(thread, event.id), "{");
     assert.deepEqual(kinds(await store.listEvents(thread, { omit })), [
       "thread_created",
       "messages",
-      "error",
+      "run_started",
       "messages",
+      "error",
     ]);
   });
 
@@ -678,6 +685,22 @@ describe("event store: reads that leave engine telemetry out (#933)", () => {
     await assert.rejects(store.listEvents(thread, { signal: gaveUp.signal }), { name: "AbortError" });
   });
 });
+
+/** Wait for the kinds a read learned to be saved beside the thread's record: a read saves them after it answers. */
+async function savedKinds(store: EventStore, thread: string): Promise<void> {
+  const file = path.join(store.threadDir(thread), "event-kinds.json");
+  for (let tries = 0; tries < 100; tries++) {
+    if (
+      await readFile(file, "utf8").then(
+        (text) => text.length > 0,
+        () => false,
+      )
+    )
+      return;
+    await sleep(50);
+  }
+  assert.fail("the kinds were never saved");
+}
 
 describe("event store: a restart knows the kinds a long chat's reads learned (#933)", () => {
   it("keeps them beside the thread's record, so a new store opens no left-out event", async () => {
@@ -691,6 +714,7 @@ describe("event store: a restart knows the kinds a long chat's reads learned (#9
     const { events } = await store.appendEvents(thread, batch);
     const omit = ["delegated."];
     assert.equal((await store.listEvents(thread, { omit })).length, 43, "the asks and the thread's start");
+    await savedKinds(store, thread);
     const traced = events.filter((event) => event.data.type === "custom");
     for (const event of traced.slice(0, 50)) await writeFile(store.eventPath(thread, event.id), "{");
     const reopened = await EventStore.open(store.root, store.agentId);
