@@ -659,6 +659,25 @@ describe("event store: reads that leave engine telemetry out (#933)", () => {
     );
   });
 
+  it("opens a body that failed to read again until it reads, then leaves it out without opening it", async () => {
+    const { store, thread, events } = await longChat();
+    const trace = events.find((event) => kinds([event])[0] === "delegated.codex");
+    assert.ok(trace);
+    const file = store.eventPath(thread, trace.id);
+    const body = await readFile(file, "utf8");
+    await writeFile(file, "{");
+    const reopened = await EventStore.open(store.root, store.agentId);
+    assert.ok(
+      kinds(await reopened.listEvents(thread, { omit })).includes("error"),
+      "a locked file reads as an error row",
+    );
+    await writeFile(file, body);
+    const lean = ["thread_created", "messages", "run_started", "messages"];
+    assert.deepEqual(kinds(await reopened.listEvents(thread, { omit })), lean, "once it reads, it is left out");
+    await writeFile(file, "{");
+    assert.deepEqual(kinds(await reopened.listEvents(thread, { omit })), lean, "and its file is not opened again");
+  });
+
   it("knows the kind of every event it wrote to a chat read that way, without opening it", async () => {
     const { store, thread } = await longChat();
     await store.listEvents(thread, { omit });

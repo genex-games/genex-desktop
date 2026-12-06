@@ -870,6 +870,11 @@ describe("seed upgrade over Loop modules an agent kept from before", () => {
   /** What the bootstrap does: import the workspace's own main.ts. */
   const boot = (ws: string) => linkIsolated(path.join(ws, "loop", "main.ts"));
 
+  it("a harness whose agent kept run-events.ts from before still loads against this seed (#933)", async () => {
+    const main = await boot((await upgradeOver(await keptCopies(["loop/run-events.ts"]))).ws);
+    assert.equal(main.createStudio, "function");
+  });
+
   it("a harness whose agent kept director.ts, between.ts and wake.ts from before still loads against this seed", async () => {
     const kept = ["loop/director.ts", "loop/director/open/between.ts", "loop/director/wake.ts"];
     const main = await boot((await upgradeOver(await keptCopies(kept))).ws);

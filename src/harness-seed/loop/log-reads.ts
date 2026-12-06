@@ -7,7 +7,15 @@
  */
 import type { HarnessEvent, HostCall } from "../types/harness.d.ts";
 import { HostMethod } from "./host-methods.ts";
-import { DELEGATED_PREFIX, EventKind, RunEvent } from "./run-events.ts";
+import { EventKind, RunEvent } from "./run-events.ts";
+
+/**
+ * The prefix of a delegated session's mirrored events (`delegated.<engine>`). The app's copy is
+ * `DELEGATED_PREFIX` in shared/custom-events.ts. Defined here, not in run-events.ts: a seed upgrade
+ * keeps an agent-edited run-events.ts, and a new name imported from a kept file would stop the
+ * harness loading.
+ */
+export const DELEGATED_PREFIX = "delegated.";
 
 /**
  * The kinds of record a chat read leaves out (`events.list`'s `omit`; an entry ending in "."

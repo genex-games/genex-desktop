@@ -719,8 +719,9 @@ export class EventStore {
   #learnKind(threadId: string, id: string, data: EventData, written = false): void {
     if (!(written || this.#kinds.get(threadId)?.loaded)) return;
     const kinds = this.#threadKinds(threadId);
-    if (kinds.byId.has(id)) return;
-    kinds.byId.set(id, this.#kindName(recordKindOf(data)));
+    const kind = recordKindOf(data);
+    if (!kindToLearn(kinds.byId.get(id), kind)) return;
+    kinds.byId.set(id, this.#kindName(kind));
     kinds.unsaved++;
   }
 
@@ -794,7 +795,8 @@ export class EventStore {
           "Stored event is unreadable. Its original file is preserved; restore it from a backup to recover its contents.",
       };
       // Known as what it reads as, so later reads do not wait to learn it: an error row is never
-      // left out, and a file restored later is still filtered by the kind its body reads as.
+      // left out, so the file is opened again by each read, and once it reads its own kind replaces
+      // this one (`kindToLearn`).
       this.#learnKind(threadId, id, data);
       return {
         id,
@@ -1107,6 +1109,16 @@ function untilAborted<T>(promise: Promise<T>, signal: AbortSignal | undefined): 
     signal.addEventListener("abort", abort, { once: true });
     promise.then(resolve, reject).finally(() => signal.removeEventListener("abort", abort));
   });
+}
+
+/**
+ * Whether a body read as `kind` teaches something new: an event never seen, or one known only as
+ * the unreadable row it once read as (a file locked for a moment, say), so that it is not opened
+ * on every later read once it reads.
+ */
+function kindToLearn(known: string | undefined, kind: string): boolean {
+  if (known === undefined) return true;
+  return known === EventKind.Error && kind !== EventKind.Error;
 }
 
 /** Whether an event of a known kind is one a read leaves out; an unknown kind is read to learn it. */

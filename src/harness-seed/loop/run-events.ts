@@ -13,9 +13,6 @@ import { CLIP_REASON, clip } from "./text.ts";
 import { MINUTE_MS } from "./time.ts";
 import type { HarnessCtx } from "../types/harness.d.ts";
 
-/** The prefix of a delegated session's mirrored events (`delegated.<engine>`). The app's copy is `DELEGATED_PREFIX` in shared/custom-events.ts. */
-export const DELEGATED_PREFIX = "delegated.";
-
 /**
  * Every custom event name the harness writes or reads: `appendRun(ctx, threadId, RunEvent.RunFinished, …)`.
  * The studio reads these records back from logs of any age, so a value is never renamed; the app

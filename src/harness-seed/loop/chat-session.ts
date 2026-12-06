@@ -3,7 +3,8 @@
  * knows of Genex for its whole life: its context, said once in its system text (`chatContext`).
  * The person's words reach it as they wrote them; a chat never guesses a different game folder.
  */
-import { DELEGATED_PREFIX, EventKind, RunEvent } from "./run-events.ts";
+import { DELEGATED_PREFIX } from "./log-reads.ts";
+import { EventKind, RunEvent } from "./run-events.ts";
 import { ProjectTool } from "./folder-facts.ts";
 import { askUser } from "./interview-question.ts";
 import { appIdentity } from "./project-prompts.ts";
