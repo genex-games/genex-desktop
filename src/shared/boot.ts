@@ -116,6 +116,11 @@ export const SandboxSetupFailure = {
    * `NetUserAdd` failed): a security program, a device-management policy or a password policy.
    */
   UserNotCreated: "sandbox-user-not-created",
+  /**
+   * Windows: the account was made, but Windows refused to hide it from the sign-in screen (srt-win's
+   * write of Winlogon's `SpecialAccounts\UserList` failed): a security program guarding that key.
+   */
+  UserNotHidden: "sandbox-user-not-hidden",
 } as const;
 export type SandboxSetupFailure = (typeof SandboxSetupFailure)[keyof typeof SandboxSetupFailure];
 

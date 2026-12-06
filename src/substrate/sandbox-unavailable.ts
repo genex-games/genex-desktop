@@ -51,8 +51,17 @@ export const SRT_PROXY_PORT_RANGE: readonly [number, number] = [60080, 60089];
 const SRT_PROXY_PORTS = SRT_PROXY_PORT_RANGE.join("-");
 /** sandbox-runtime's code for an srt-win install that could not make the sandbox user. */
 const INSTALL_USER_FAILED = "install_user_failed";
-/** srt-win's line for the Windows call that refused the account, and that call's Win32 error. */
-const NET_USER_ADD_REFUSAL = /NetUserAdd\(srt-sandbox\): (\d+)/;
+/**
+ * srt-win's lines for the Windows calls of provisioning Genex can say what to do about, each with
+ * that call's Win32 error: making the account, and hiding it from the sign-in screen.
+ */
+const PROVISION_REFUSALS: ReadonlyArray<readonly [SandboxSetupFailure, RegExp]> = [
+  [SandboxSetupFailure.UserNotCreated, /NetUserAdd\(srt-sandbox\): (\d+)/],
+  [
+    SandboxSetupFailure.UserNotHidden,
+    /RegSetValueExW\([^)]*\\SpecialAccounts\\UserList\\[^)]*\): WIN32_ERROR\((\d+)\)/,
+  ],
+];
 
 /** What Windows answers a listen on a port it reserved (EACCES) or another program holds. */
 const PORT_REFUSED: ReadonlySet<string> = new Set(["EACCES", "EADDRINUSE"]);
@@ -81,6 +90,8 @@ const MESSAGE = {
   Setup: {
     [SandboxSetupFailure.UserNotCreated]: (windowsError: number) =>
       `Windows did not let Genex create the local account its agents run as ("srt-sandbox", Windows error ${windowsError}). A security program, a work or school device policy, or a local password policy can block new accounts. Check your security program, or ask the PC's administrator to allow it, then press Set up again.`,
+    [SandboxSetupFailure.UserNotHidden]: (windowsError: number) =>
+      `Windows did not let Genex hide the local account its agents run as ("srt-sandbox") from the sign-in screen (a Winlogon setting in the registry, Windows error ${windowsError}). A security program usually guards that setting: allow Genex in it, or ask the PC's administrator, then press Set up again.`,
   } satisfies Record<SandboxSetupFailure, (windowsError: number) => string>,
 } as const;
 
@@ -103,16 +114,18 @@ export class SandboxSetupError extends Error {
 /**
  * The Set up failure a sandbox-runtime install error stands for, by its `code`; null for any other
  * error. A sandbox user Windows would not create (`NetUserAdd`, with Windows' error, which a field PC
- * answered with 1783 at every try) is one the person, not Genex, can lift.
+ * answered with 1783 at every try) or would not hide from the sign-in screen (Winlogon's `UserList`,
+ * error 5 on a field PC) is one the person, not Genex, can lift.
  */
 export function windowsSetupError(error: unknown): SandboxSetupError | null {
   if (!(error instanceof Error) || !("code" in error) || error.code !== INSTALL_USER_FAILED) return null;
-  // srt-win's provisioning is more than NetUserAdd: only that call's refusal is an account Windows would not create.
-  const windowsError = NET_USER_ADD_REFUSAL.exec(error.message)?.[1];
-  if (windowsError === undefined) return null;
-  return new SandboxSetupError(SandboxSetupFailure.UserNotCreated, Number(windowsError), error.message, {
-    cause: error,
-  });
+  // srt-win's provisioning is more than these calls: only their refusals are ones Genex can explain.
+  for (const [failure, refusal] of PROVISION_REFUSALS) {
+    const windowsError = refusal.exec(error.message)?.[1];
+    if (windowsError !== undefined)
+      return new SandboxSetupError(failure, Number(windowsError), error.message, { cause: error });
+  }
+  return null;
 }
 
 /** A sandboxed command could not start; `code` says why, the message says what to do. */

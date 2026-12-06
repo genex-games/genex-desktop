@@ -119,6 +119,10 @@ the setup screen opens on `git-missing`. What differs from macOS:
   `SandboxSetupFailure.UserNotCreated` (`windowsSetupError`): the message says a security program,
   a work or school device policy or a password policy can block new accounts and keeps srt-win's
   words for a report, and the start's facts carry the code to analytics once the studio opens.
+  An account Windows made but would not hide from the sign-in screen (a `RegSetValueExW` line on
+  Winlogon's `SpecialAccounts\UserList` with `WIN32_ERROR(5)` on a field PC) fails it as
+  `SandboxSetupFailure.UserNotHidden` the same way, its message naming a security program that
+  guards that setting.
 - srt-win records the setup version of its install. A PC an earlier Genex set up for an older
   srt-win (setup version 2) makes `initialize()` reject with `reinstall_required`, and the setup
   check (`windowsSetupGaps`, from `user status`' `markerVersion` and `setupVersion`) finds it
