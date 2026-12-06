@@ -7309,6 +7309,7 @@ export default {
     "Um modelo local está respondendo em um chat ou build. Exclua o modelo quando ele terminar.",
   "Download Inkling 2 Mini in Settings › Local Models.": "Baixe o Inkling 2 Mini em Configurações › Modelos locais.",
   "Download Inkling 2 Mini to build locally": "Baixe o Inkling 2 Mini para criar localmente",
+  "{model} installed · starts on demand": "{model} instalado · inicia quando necessário",
   "Inkling 2 Mini installed · starts on demand": "Inkling 2 Mini instalado · inicia quando necessário",
   "Local models need an Apple Silicon Mac or a 64-bit Windows or Linux PC":
     "Modelos locais precisam de um Mac com Apple Silicon ou um PC de 64 bits com Windows ou Linux",

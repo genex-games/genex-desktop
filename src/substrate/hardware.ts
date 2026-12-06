@@ -29,6 +29,7 @@ import { SECOND_MS } from "../shared/duration.ts";
 import { StudioPlatform } from "../shared/boot.ts";
 import { detectGpus, type GpuInfo } from "./gpu-memory.ts";
 import { versionGte } from "./plugins/marketplace.ts";
+import { isManagedModelId, managedModel } from "./bonsai/manifest.ts";
 
 const execFileAsync = promisify(execFile);
 
@@ -84,6 +85,11 @@ export interface CatalogModel {
   variant?: string;
   engine?: string;
   sizeGb: number;
+  /**
+   * What it holds in the model budget at its pinned context, weights and cache, when that is not
+   * the download: Qwen 4 on Studio's llama.cpp reads its 11.5 GB n-gram table from disk.
+   */
+  memoryGb?: number;
   tools: boolean;
   vision: boolean;
   /** MLX builds and Bonsai packs are Apple-Silicon only — never offered on hardware that cannot run them. */
@@ -107,7 +113,7 @@ export interface CatalogTier {
 }
 
 /** A catalog model judged against one machine. */
-export interface CatalogChoice extends Omit<CatalogModel, "notes" | "mlx" | "minRamGb" | "pc"> {
+export interface CatalogChoice extends Omit<CatalogModel, "notes" | "mlx" | "minRamGb" | "pc" | "memoryGb"> {
   model: string;
   fits: boolean;
   /** Weights + context + overhead, the figure compared with the machine's model budget. */
@@ -242,12 +248,16 @@ function fitReason(sizeGb: number, needed: number, hw: HardwareInfo, split: bool
   return `${weights} fits in ~${hw.usableModelGb} GB usable`;
 }
 
-/** Fit of any model size (catalog or a looked-up Ollama tag) on this machine. */
+/**
+ * Fit of any model size (catalog or a looked-up Ollama tag) on this machine. `memoryGb`, when a
+ * catalog entry states it, is its weights and cache together, so only the overhead is added.
+ */
 export function fitFor(
   sizeGb: number,
   hw: HardwareInfo,
+  memoryGb?: number,
 ): Pick<CatalogChoice, "fits" | "needGb" | "needsRamGb" | "split" | "reason"> {
-  const needed = neededGb(sizeGb);
+  const needed = memoryGb === undefined ? neededGb(sizeGb) : memoryGb + MODEL_OVERHEAD_GB;
   const fits = needed <= hw.usableModelGb;
   const split = fits && hw.gpuModelGb > 0 && needed > hw.gpuModelGb;
   return {
@@ -263,19 +273,26 @@ export function fitFor(
 const isX64Pc = (hw: HardwareInfo): boolean =>
   hw.arch === "x64" && (hw.platform === StudioPlatform.Windows || hw.platform === StudioPlatform.Linux);
 
+/** A model Studio runs itself shows only where one of its pinned llama.cpp builds runs. */
+function managedRunsOn(id: string, hw: HardwareInfo): boolean {
+  if (!isManagedModelId(id)) return true;
+  return Boolean(managedModel(id).runtimeFor({ platform: hw.platform, arch: hw.arch, appleSilicon: hw.appleSilicon }));
+}
+
 /** Whether this machine's architecture should see the model at all — one build per model. */
 function offered(id: string, model: CatalogModel, hw: HardwareInfo): boolean {
   if (model.appleSilicon && !hw.appleSilicon) return false;
   if (model.pc && !isX64Pc(hw)) return false;
   if (model.minRamGb !== undefined && hw.ramGb < model.minRamGb) return false;
+  if (!managedRunsOn(id, hw)) return false;
   // One build per model: on Apple Silicon the MLX sibling replaces the portable GGUF.
   const mlxSibling = model.mlx && model.mlx !== id ? catalogModels()[model.mlx] : undefined;
   return !(hw.appleSilicon && mlxSibling);
 }
 
 function choice(id: string, model: CatalogModel, hw: HardwareInfo): CatalogChoice {
-  const { notes: _notes, mlx: _mlx, minRamGb: _min, pc: _pc, ...shown } = model;
-  return { ...shown, model: id, ...fitFor(model.sizeGb, hw) };
+  const { notes: _notes, mlx: _mlx, minRamGb: _min, pc: _pc, memoryGb, ...shown } = model;
+  return { ...shown, model: id, ...fitFor(model.sizeGb, hw, memoryGb) };
 }
 
 /** Whether `ollamaVersion` can pull `model`; null (no Ollama running) can, since installing it brings a new one. */
