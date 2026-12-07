@@ -103,3 +103,19 @@ it("Stop aborts provider work even while a message to a wedged harness is still 
     await Promise.all([stopping, completing, sending]);
   }
 });
+
+// A provider that takes half a minute to wind down (Antigravity) holds the harness's queue past the
+// resume's deadline: the Stop still worked, so the person sees no red "studio:cancel" error.
+it("Stop succeeds when the harness answers its queue resume late, and the log says so", async () => {
+  const lines: string[] = [];
+  const { core } = await coreLite({ onLog: (line) => lines.push(line) });
+  const sent: string[] = [];
+  core.host.hasCapability = () => true;
+  core.host.dispatch = async (action) => {
+    sent.push(action.type);
+    if (action.type === DispatchActionType.QueueResume) throw new Error("Harness dispatch timed out");
+  };
+  await core.stopThread(core.mainThread);
+  assert.deepEqual(sent, [DispatchActionType.Cancel, DispatchActionType.QueueResume]);
+  assert.equal(lines.filter((line) => line.includes("Harness dispatch timed out")).length, 1);
+});

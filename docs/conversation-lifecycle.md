@@ -118,6 +118,8 @@ tells the director the user asked to finish; the director integrates what is rea
 the composer's Stop interrupts immediately through `studio:cancel`.
 It holds dispatch while aborting the old work, then releases the queue: the oldest queued message
 runs once the interrupted response/build has saved and settled. An empty queue stays stopped.
+A provider that winds down slowly holds that release past its 5-second acknowledgement: the
+release is already sent, so `studio:cancel` still succeeds and main only logs the late answer.
 A Stop sticks to the work it was pressed for. Main waits for a send still on its way
 (`rewind.sendsLanded`), and with no build under way the harness marks the message being answered
 or at the front (`MessageQueue.current`, `studio.stoppedMessages`), so its turn keeps the Stop and

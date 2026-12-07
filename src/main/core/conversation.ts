@@ -717,7 +717,14 @@ export class ConversationService {
     this.#x.permissions.stopPersonMessages(threadId);
     await cancelling;
     // Interrupt first, then let the queued follow-up take over. Never abort its new session.
-    if (options.resumeQueue !== false && this.#core.host.hasCapability(HarnessCapability.MessageQueue))
-      await this.#core.host.dispatch({ type: DispatchActionType.QueueResume, threadId }, STOP_DISPATCH_TIMEOUT_MS);
+    if (options.resumeQueue === false || !this.#core.host.hasCapability(HarnessCapability.MessageQueue)) return;
+    // The harness resumes its queue only once the stopped turn has wound down, which a slow
+    // provider can stretch past the deadline. The resume is already sent and the Stop has
+    // worked, so a late answer is logged, not shown to the person as a failed Stop.
+    await this.#core.host
+      .dispatch({ type: DispatchActionType.QueueResume, threadId }, STOP_DISPATCH_TIMEOUT_MS)
+      .catch((error) =>
+        this.#core.options.onLog?.(`[core] Queue resume after Stop failed: ${errorMessage(error)}`, "stderr"),
+      );
   }
 }
