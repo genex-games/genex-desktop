@@ -97,6 +97,12 @@ export const SandboxLaunchCode = {
    * (the person may not change its permissions), which the session left out to start the rest.
    */
   WriteRefused: "write-refused",
+  /**
+   * Windows: Windows refused, as ERROR_ACCESS_DENIED, an entry Genex must set for the sandbox user
+   * on a folder of its own or a deny that keeps it out of one (the person may not change that
+   * folder's permissions: another account owns it, as one of Genex's data moved onto another drive).
+   */
+  OwnEntryRefused: "own-entry-refused",
   /** Windows: every port of srt-win's proxy range is reserved by Windows or held by another program. */
   ProxyPortsRefused: "proxy-ports-refused",
   /** Windows: Windows kept refusing to start srt-win as the sandbox user, after Genex tried again. */

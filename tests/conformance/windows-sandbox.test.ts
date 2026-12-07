@@ -26,6 +26,7 @@ import {
   SandboxLaunchCode,
   SandboxLaunchError,
   SandboxUnavailableError,
+  sandboxStartFailureCode,
 } from "../../src/substrate/sandbox-unavailable.ts";
 import { ProcessSandbox, type SandboxRuntime } from "../../src/substrate/spawn.ts";
 import {
@@ -511,6 +512,12 @@ describe("an entry on one folder alone", () => {
       ["a list is not a line per edit", '[{"ok":true}]\n', 1, null],
       ["a batch refused whole", '{"refused":"the running user holds this SID"}', 1, null],
       ["a refusal without words", '{"ok":false}\n', 1, [{ ok: false, error: "refused" }]],
+      [
+        "a refusal Windows gave as ERROR_ACCESS_DENIED says so by a field, not by its words",
+        '{"ok":false,"error":"Zugriff verweigert","accessDenied":true}\n',
+        1,
+        [{ ok: false, error: "Zugriff verweigert", accessDenied: true }],
+      ],
       [
         "what an edit was doing is no answer of its own",
         '{"phase":"scan"}\n{"phase":"walk","open":null}\n{"ok":true,"ms":9,"open":"the folder passes an allow down"}\n',
@@ -3166,6 +3173,22 @@ describe("Genex's own deny entries", () => {
       holder(holders, 2, [], { edit: broken }).sync([ssh]),
       /could not set the sandbox user's entries on .*\\\.ssh: Access is denied\./,
     );
+  });
+
+  // Feedback 12-06: Genex's data moved to a folder on D: that the person's account may not change
+  // the permissions of; the start failed with Windows' words alone and no way out.
+  it("says what to do when Windows will not let the person change a folder's entries at all", async () => {
+    const holders = await tmpDir("windows-denies-");
+    const locked: FolderOwnEditor = async (edits) =>
+      edits.map(() => ({ ok: false, error: "Access is denied", accessDenied: true }) as const);
+    await assert.rejects(holder(holders, 1, [], { edit: locked }).sync([ssh]), (error: unknown) => {
+      assert.ok(error instanceof SandboxLaunchError);
+      assert.equal(error.code, SandboxLaunchCode.OwnEntryRefused);
+      assert.equal(sandboxStartFailureCode(error), SandboxLaunchCode.OwnEntryRefused);
+      assert.match(error.message, /Settings → Storage/);
+      assert.ok(error.message.includes(at(".ssh")), "it names the folder");
+      return true;
+    });
   });
 
   it("stops at a batch that ran out of time, keeping what it set for the next try", async () => {

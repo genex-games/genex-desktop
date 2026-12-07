@@ -114,10 +114,12 @@ export interface FolderOwnEdit {
  * nothing at or under anyway, a read grant refused so where it may already read everything the
  * grant would open (Program Files), or a guard refused so on a folder whose entries let the sandbox
  * user delete nothing in it anyway (a profile), is done without it, and `refused` carries Windows' words.
+ * Any other refusal as ERROR_ACCESS_DENIED says so in `accessDenied`, by Windows' code: its words are
+ * in the PC's language.
  */
 export type FolderAceOutcome =
   | { ok: true; ms?: number; deferred?: true; refused?: string; open?: string }
-  | { ok: false; error: string; timedOut?: true };
+  | { ok: false; error: string; timedOut?: true; accessDenied?: true };
 
 /** Applies edits in order and answers one outcome per edit; never throws. */
 export type FolderAceEditor = (edits: readonly FolderAceEdit[]) => Promise<FolderAceOutcome[]>;
@@ -598,7 +600,7 @@ foreach ($edit in @($request)) {
   } catch {
     $refusal = $_.Exception
     if (Unneeded $edit $refusal) { $outcome = @{ ok = $true; ms = $watch.ElapsedMilliseconds; refused = $refusal.Message } }
-    else { $outcome = @{ ok = $false; error = $refusal.Message } }
+    else { $outcome = @{ ok = $false; error = $refusal.Message; accessDenied = $refusal.NativeErrorCode -eq $ACCESS_DENIED } }
   }
   Answer ((ConvertTo-Json -InputObject $outcome -Compress) + [char]10)
 }
@@ -665,7 +667,9 @@ function lineOf(line: string): { outcome: FolderAceOutcome } | { stop: FolderAce
     }
     if (!("ok" in answer)) return null;
     if (answer.ok === true) return { outcome: doneOutcome(answer) };
-    return { outcome: { ok: false, error: "error" in answer ? String(answer.error) : MESSAGE.Refused } };
+    const error = "error" in answer ? String(answer.error) : MESSAGE.Refused;
+    const denied = "accessDenied" in answer && answer.accessDenied === true ? { accessDenied: true as const } : {};
+    return { outcome: { ok: false, error, ...denied } };
   } catch {
     return null;
   }

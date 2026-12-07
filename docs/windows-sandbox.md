@@ -285,7 +285,12 @@ the setup screen opens on `git-missing`. What differs from macOS:
   stopped every start) goes on where the folder's owner is the person, SYSTEM or the
   Administrators and no entry on the folder itself lets anyone else delete what is in it
   (`DeletesIn`), as a profile's do; a guard that would also take back an allow Genex passed down
-  still stops it. A per-command
+  still stops it. An edit still refused as ERROR_ACCESS_DENIED (Genex's data moved to a folder on
+  another drive whose permissions the person may not change, so `engine-homes` kept its deny
+  unset) stops the start as `own-entry-refused`, told by Windows' code in the batch's answer
+  (`accessDenied`), not its words: the agents' start line names the folder and says to move
+  Genex's data to a folder of the person's own in Settings → Storage, or to make their account
+  the folder's owner. A per-command
   deny Genex already sets is not sent again. Without the group, where PowerShell cannot run the
   batch or the running user holds the SID, srt-win sets every grant and deny as before, and the
   log says so (`own entries off`). srt-win keeps a missing deny path (it makes its placeholder), a

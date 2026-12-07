@@ -1205,6 +1205,15 @@ function editNotes(edits: readonly FolderOwnEdit[], outcomes: readonly FolderAce
 }
 
 /**
+ * Why an own edit could not be set: one Windows refused as ERROR_ACCESS_DENIED is a folder whose
+ * permissions the person may not change, which only they can fix ({@link SandboxLaunchCode.OwnEntryRefused}).
+ */
+function ownEntryError(dir: string, error: string, accessDenied: boolean): Error {
+  const words = MESSAGE.OwnEntry(dir, error);
+  return accessDenied ? new SandboxLaunchError(SandboxLaunchCode.OwnEntryRefused, words) : new Error(words);
+}
+
+/**
  * Apply `edits`, and again those that set something and were refused, up to
  * {@link GRANT_ATTEMPTS} in all: another process changing the same entries can refuse one once.
  * A batch that ran out of time is not tried again: what it set stays recorded, and the next sync
@@ -1227,11 +1236,14 @@ async function ownEach(
     const refused = pending.flatMap((one, i) => {
       const outcome = outcomes[i];
       if (outcome?.ok || !setsEntry(one)) return [];
-      return [{ edit: one, error: outcome ? outcome.error : MESSAGE.NoAnswer, final: outcome?.timedOut === true }];
+      if (!outcome) return [{ edit: one, error: MESSAGE.NoAnswer, final: false, denied: false }];
+      return [
+        { edit: one, error: outcome.error, final: outcome.timedOut === true, denied: outcome.accessDenied === true },
+      ];
     });
     const first = refused[0];
     if (!first) return deferred;
-    if (first.final || attempt >= GRANT_ATTEMPTS) throw new Error(MESSAGE.OwnEntry(first.edit.dir, first.error));
+    if (first.final || attempt >= GRANT_ATTEMPTS) throw ownEntryError(first.edit.dir, first.error, first.denied);
     await sleep(retryMs);
     pending = refused.map((r) => r.edit);
   }
