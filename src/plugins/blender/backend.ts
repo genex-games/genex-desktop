@@ -23,6 +23,23 @@ const HostService = {
 } as const;
 /** The native job state a finished model run reports. */
 const JOB_COMPLETED = "completed";
+/** The native job state of a run the person or Studio stopped. */
+const JOB_CANCELLED = "cancelled";
+/** Why a native process ended when it ran past its recipe's `timeoutMs` (Studio's `NativeEndReason.Timeout`). */
+const ENDED_AT_TIME_LIMIT = "timeout";
+/**
+ * Why a job made no model, as the code its failure carries into the call's record and usage
+ * analytics: stopped at its time limit, the script raised (the wrapper's `ok: false`), Blender ended
+ * with no result line, it finished without an export, or it was stopped.
+ */
+const JobFailure = {
+  TimedOut: "timed-out",
+  ScriptFailed: "script-failed",
+  BlenderFailed: "blender-failed",
+  NoExport: "no-export",
+  Stopped: "stopped",
+} as const;
+type JobFailure = (typeof JobFailure)[keyof typeof JobFailure];
 /** The runtime state of a Blender that runs here. */
 const RUNTIME_READY = "ready";
 
@@ -168,6 +185,14 @@ const publicJob = (job: PluginNativeResult) => ({
 function blenderResult(job: PluginNativeResult) {
   const line = job.stdout?.split("\n").findLast((l) => l.startsWith(STUDIO_BLENDER_RESULT));
   return line ? JSON.parse(line.slice(STUDIO_BLENDER_RESULT.length)) : null;
+}
+
+/** Why a finished job made no model ({@link JobFailure}), from its state, its end and the wrapper's result line. */
+function jobFailure(job: PluginNativeResult, result: { ok?: unknown } | null): JobFailure {
+  if (job.reason === ENDED_AT_TIME_LIMIT) return JobFailure.TimedOut;
+  if (job.state === JOB_CANCELLED) return JobFailure.Stopped;
+  if (result?.ok === false) return JobFailure.ScriptFailed;
+  return job.state === JOB_COMPLETED ? JobFailure.NoExport : JobFailure.BlenderFailed;
 }
 
 /** The source model a transform started from, recorded with the delivery. */
@@ -393,8 +418,10 @@ async function model(args: ToolArgs, ctx: PluginContext) {
     throw await jobError(ctx, error);
   });
   const result = blenderResult(job);
-  if (job.state !== JOB_COMPLETED || !result?.ok)
-    throw new Error(MESSAGE.JobFailed(job.id, result?.error || job.stderr || job.reason || MESSAGE.NoExport));
+  if (job.state !== JOB_COMPLETED || !result?.ok) {
+    const failed = new Error(MESSAGE.JobFailed(job.id, result?.error || job.stderr || job.reason || MESSAGE.NoExport));
+    throw Object.assign(failed, { code: jobFailure(job, result) });
+  }
   const files = await ctx.host(HostService.AssetsDeliver, { output: job.output, jobId: job.id });
   await ctx.host(HostService.JobsWrite, {
     id: job.id,

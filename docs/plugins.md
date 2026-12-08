@@ -4337,6 +4337,9 @@ Local Blender:
   folders with the job's temp folder's own entries.
 - A failed job's error leads with its own line (`KeyError: …`), then the traceback, also when the
   wrapper's own export or renders failed, so the Assets card's first lines say what went wrong.
+  Its `code` says why the job made no model, for the call's `errorCode` and usage analytics:
+  `timed-out` (the recipe's `timeoutMs`), `script-failed` (the script or the wrapper raised),
+  `blender-failed` (Blender ended with no result line), `no-export` or `stopped`.
 - Run Blender through the tool: in a worker's sandbox Blender started from a shell cannot reach the
   GPU (Metal) and crashes while it picks its GPU backend at startup, even with `-b`. The tool's jobs
   run in the native-job sandbox, which allows the GPU.

@@ -54,6 +54,8 @@ async function recordingHost(
     godot?: string;
     unity?: string;
     runtime?: Record<string, unknown>;
+    /** What the job answers instead of a completed export. */
+    job?: Record<string, unknown>;
   } = {},
 ) {
   const calls: Call[] = [];
@@ -73,6 +75,7 @@ async function recordingHost(
         files: ["model.glb", "render.png", "render-front.png"],
         stdout: `${STUDIO_BLENDER_RESULT}${JSON.stringify({ ...MADE, ...options.made })}\n`,
         createdAt: new Date(0).toISOString(),
+        ...options.job,
       };
     if (method === "assets.deliver")
       return options.delivered ?? ["assets/blender/job-1/model.glb", "assets/blender/job-1/render.png"];
@@ -138,6 +141,32 @@ describe("Local Blender model calls", () => {
     const missing = await callModel(dir, { name: "dirtbike__front_56" });
     await assert.rejects(missing.run, /No script at assets\/src\/dirtbike__front_56\.py/);
     assert.deepEqual(missing.calls, []);
+  });
+
+  // 14 days to 12-08: 50 of 257 model calls failed, every one without a code, so a job stopped at
+  // its time limit, a script that raised and an export that never came read the same.
+  it("says why a job made no model by a code, and delivers nothing", async () => {
+    const raised = `${STUDIO_BLENDER_RESULT}${JSON.stringify({ ok: false, error: "NameError: name 'x' is not defined" })}\n`;
+    const table: Array<[string, Record<string, unknown>, string]> = [
+      ["stopped at its time limit", { state: "failed", reason: "timeout", exitCode: null, stdout: "" }, "timed-out"],
+      ["the script raised", { state: "failed", reason: "exit", exitCode: 1, stdout: raised }, "script-failed"],
+      [
+        "Blender ended with no result",
+        { state: "failed", reason: "exit", exitCode: 139, stdout: "" },
+        "blender-failed",
+      ],
+      ["finished without an export", { state: "completed", reason: "exit", exitCode: 0, stdout: "" }, "no-export"],
+      ["stopped by the person", { state: "cancelled", reason: "cancelled", stdout: "" }, "stopped"],
+    ];
+    for (const [why, job, code] of table) {
+      const { calls, run } = await callModel(await game(), { name: "panel", script: "assets/src/panel.py" }, { job });
+      await assert.rejects(run, (error: Error & { code?: unknown }) => {
+        assert.equal(error.code, code, why);
+        assert.match(error.message, /^Blender job job-1: /, why);
+        return true;
+      });
+      assert.ok(!calls.some((c) => c.method === "assets.deliver"), `${why}: nothing is delivered`);
+    }
   });
 
   it("still refuses a name that cannot become an asset name, before anything runs", async () => {
