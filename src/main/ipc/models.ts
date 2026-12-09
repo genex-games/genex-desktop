@@ -193,7 +193,7 @@ function registerLocalModelIpc(
     pushUiEvent({ type: UiEvent.EnginesChanged, payload: { engine: id } });
     return true;
   });
-  // Raise context to 16K: Ollama copies a model it lists with a larger context, and the copy is offered at once.
+  // Raise context to 32K: Ollama copies a model it lists with a larger context, and the copy is offered at once.
   handle("studio:models.raise-context", async (payload) => {
     const model = payload?.model;
     if (typeof model !== "string" || !model) throw new Error(MESSAGE.noModel);

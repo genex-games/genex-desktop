@@ -6309,10 +6309,10 @@ export default {
     "L’ancien lien ouvrira toujours le jeu, aussi pour ceux qui l’ont déjà.",
   "{count, plural, one {# change left} other {# changes left}}":
     "{count, plural, one {# changement restant} other {# changements restants}}",
-  "Genex can copy {model} to run with a 16K context. The copy shares its files, so nothing is downloaded.":
-    "Genex peut copier {model} pour qu'il tourne avec un contexte de 16K. La copie partage ses fichiers, donc rien n'est téléchargé.",
+  "Genex can copy {model} to run with a 32K context. The copy shares its files, so nothing is downloaded.":
+    "Genex peut copier {model} pour qu'il tourne avec un contexte de 32K. La copie partage ses fichiers, donc rien n'est téléchargé.",
   "Ollama is unavailable": "Ollama est indisponible",
-  "Raise context to 16K": "Passer le contexte à 16K",
+  "Raise context to 32K": "Passer le contexte à 32K",
   "Raising…": "En cours…",
   "The chat now uses {model}. Send your message again.": "Le chat utilise maintenant {model}. Renvoie ton message.",
   "Couldn’t send the project to Genex: {error}": "Impossible d’envoyer le projet à Genex : {error}",

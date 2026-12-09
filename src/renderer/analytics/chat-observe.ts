@@ -15,7 +15,7 @@ import { DAY_MS, HOUR_MS, MINUTE_MS } from "../../shared/duration.ts";
 import { EngineFailureKind, harnessTurnFailure, isLimitKind, type LimitKind } from "../../shared/engine-requests.ts";
 import { type EventData, type EventEnvelope, EventKind } from "../../shared/event-log.ts";
 import { SteerDelivery } from "../../shared/message-queue.ts";
-import { isRaisedContextName } from "../../shared/ollama-context.ts";
+import { madeByRaiseContext } from "../../shared/ollama-context.ts";
 import { EngineId } from "../../shared/providers.ts";
 import {
   isPlanRequest,
@@ -236,7 +236,7 @@ function turnStarted(hearing: Hearing, thread: string, metadata: Record<string, 
   const engine = text(metadata?.engine);
   // A build's turn names its run; only a chat's turn is the person's wait.
   if (!engine || metadata?.runId !== undefined) return;
-  const raised = engine === EngineId.Ollama && isRaisedContextName(text(metadata?.model) ?? "");
+  const raised = engine === EngineId.Ollama && madeByRaiseContext(text(metadata?.model) ?? "");
   hearing.memory.turns.set(thread, { at, engine, streamed: false, streamFailed: false, ...(raised ? { raised } : {}) });
 }
 

@@ -240,17 +240,17 @@ describe("raising an Ollama model's context", () => {
     assert.equal(plain.configuredContext, undefined, "a model that sets none keeps the estimate");
   });
 
-  it("makes a 16K copy of a listed model and lists it with that context", async () => {
+  it("makes a 32K copy of a listed model and lists it with that context", async () => {
     const server = await fake({ models: [QWEN], loaded: [{ name: "qwen3:8b", context_length: 4096 }] });
     const engine = new OllamaEngine({ host: server.host });
     assert.equal((await engine.models())[0]?.contextWindow, 4096, "the original runs at Ollama's default");
-    assert.equal(await engine.raiseContext("qwen3:8b"), "qwen3:8b-16k");
+    assert.equal(await engine.raiseContext("qwen3:8b"), "qwen3:8b-32k");
     const creates = server.requests.filter((request) => request.path === "/api/create").map((r) => r.body);
     assert.deepEqual(creates, [
-      { model: "qwen3:8b-16k", from: "qwen3:8b", parameters: { num_ctx: 16384 }, stream: false },
+      { model: "qwen3:8b-32k", from: "qwen3:8b", parameters: { num_ctx: 32768 }, stream: false },
     ]);
-    const copy = (await engine.models()).find((model) => model.id === "qwen3:8b-16k");
-    assert.equal(copy?.contextWindow, 16384);
+    const copy = (await engine.models()).find((model) => model.id === "qwen3:8b-32k");
+    assert.equal(copy?.contextWindow, 32768);
     assert.equal(copy?.contextSource, ModelContextSource.Configured);
     assert.equal(copy?.supportsTools, true, "the copy keeps the original's tools");
   });

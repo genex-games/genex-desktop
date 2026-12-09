@@ -394,7 +394,7 @@ describe("chat_turn_ended", () => {
     assert.equal(memory.lastFailureAt, T0 + 42_000);
   });
 
-  it("says a turn ran on an Ollama copy raised to 16K, never naming the model", () => {
+  it("says a turn ran on an Ollama copy Raise context made, this release's or an earlier one's, never naming the model", () => {
     const { sent, log } = hearing();
     const failed = { type: EventKind.TurnEnded, status: "error", metadata: { outcome: TurnOutcome.None } } as const;
     log(record({ type: EventKind.TurnStarted, metadata: { engine: EngineId.Ollama, model: "qwen3:8b-16k" } }, T0));
@@ -403,9 +403,13 @@ describe("chat_turn_ended", () => {
     log(record(failed, T0 + 110));
     log(record({ type: EventKind.TurnStarted, metadata: { engine: EngineId.Codex, model: "gpt-16k" } }, T0 + 120));
     log(record(failed, T0 + 170));
+    log(
+      record({ type: EventKind.TurnStarted, metadata: { engine: EngineId.Ollama, model: "qwen3:8b-32k" } }, T0 + 180),
+    );
+    log(record(failed, T0 + 230));
     assert.deepEqual(
       sent.map((item) => item.properties.raised_context),
-      [true, undefined, undefined],
+      [true, undefined, undefined, true],
     );
     assertClean(sent);
   });

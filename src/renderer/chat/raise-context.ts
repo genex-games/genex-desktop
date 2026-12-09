@@ -1,5 +1,5 @@
 /**
- * Raise context to 16K, the press: Ollama makes the copy, the engines' list is read again so the
+ * Raise context to 32K, the press: Ollama makes the copy, the engines' list is read again so the
  * copy is in it before the chat picks it (a pick missing from a ready list reads as dropped), and
  * `context_raise_finished` says how it went. The copy's model key is the answer; a refusal throws.
  */
@@ -30,7 +30,7 @@ export function appRaiseContextDeps(refreshEngines: () => Promise<void>): RaiseC
   };
 }
 
-/** Copy `model` to run with a 16K context and answer the copy's key, once the list names it. */
+/** Copy `model` to run with a 32K context and answer the copy's key, once the list names it. */
 export async function raiseContext(model: string, deps: RaiseContextDeps): Promise<string> {
   const startedAt = deps.now();
   const finished = (outcome: ContextRaiseOutcome): void =>

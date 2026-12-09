@@ -1,4 +1,4 @@
-/** Ollama's small default context refused a turn: one quiet line offering Raise context to 16K. */
+/** Ollama's small default context refused a turn: one quiet line offering Raise context to 32K. */
 import { type JSX, useState } from "react";
 import type { Entry, EntryKind } from "../chat-entries.ts";
 import { parseModelKey } from "../model-key.ts";
@@ -9,7 +9,7 @@ import { appRaiseContextDeps, raiseContext } from "./raise-context.ts";
 import { raisedContextDone, TRANSCRIPT_WORDS } from "../words.ts";
 
 /**
- * "Genex can copy qwen3:8b to run with a 16K context…" with Raise context to 16K: Ollama makes
+ * "Genex can copy qwen3:8b to run with a 32K context…" with Raise context to 32K: Ollama makes
  * the copy, the chat switches to it, and the line says so. A failure is toasted and the button
  * stays, so the person can try again.
  */

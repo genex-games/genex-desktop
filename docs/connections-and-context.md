@@ -807,12 +807,15 @@ Resetting policy also refreshes the displayed threshold to its effective inherit
   to Ollama, which answers with its real context. A measured window too small for the instructions
   and tools alone (Ollama's 4,096-token default) fails at once with a `context_too_small`
   failure. It compacts nothing, and its message names a context length that fits and where Ollama
-  sets it. Under it the chat offers Raise context to 16K (`chat/RaiseContextLine.tsx`): Ollama
-  copies the model with `num_ctx` 16384 (`/api/create`, weights shared, `shared/ollama-context.ts`)
+  sets it. Under it the chat offers Raise context to 32K (`chat/RaiseContextLine.tsx`): Ollama
+  copies the model with `num_ctx` 32768 (`/api/create`, weights shared, `shared/ollama-context.ts`)
   and the chat switches to the copy, whose Modelfile context counts as measured before it loads.
+  32K is the size the refusal itself advises: the instructions and tools alone take about 16K
+  tokens, so the 16K copies earlier releases made were refused again on every turn. Such a `-16k`
+  copy gets the offer again, and its copy is named after its original (`qwen3:8b-32k`).
   The engines' list is read again first (`chat/raise-context.ts`), so the pick is never taken for a
   dropped model; `context_raise_finished` counts the presses and `chat_turn_ended`'s
-  `raised_context` marks turns on a copy, so a 16K copy that is still too small shows up.
+  `raised_context` marks turns on a copy (either size), so a copy that is still too small shows up.
 
 ### Compact now
 

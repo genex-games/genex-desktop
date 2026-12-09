@@ -486,7 +486,7 @@ export class OllamaEngine implements Engine {
   }
 
   /**
-   * "Raise context to 16K": a copy of a model Ollama lists that runs with a 16K context, and its
+   * "Raise context to 32K": a copy of a model Ollama lists that runs with a 32K context, and its
    * name (`ollama-context.ts`); any other name is refused before Ollama is asked to create.
    */
   async raiseContext(id: string): Promise<string> {

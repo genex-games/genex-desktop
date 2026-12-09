@@ -39,7 +39,7 @@ included, compacts automatically. Then plan limits
 ([details](../connections-and-context.md#plan-limits)).
 
 Ollama's context is a loaded model's report, else an estimate that refuses nothing; refusals
-offer a 16K copy. Tools and images need reported capability; unsupported requests fail
+offer a 32K copy. Tools and images need reported capability; unsupported requests fail
 before inference.
 
 Game files, instructions, reference images and enabled tools contribute through channels
