@@ -11,7 +11,7 @@ import os from "node:os";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { cmdArgument, commandLaunch, isCommandScript } from "../../src/substrate/command-launch.ts";
-import { killProcessTree, treeKillCommand } from "../../src/substrate/process-tree.ts";
+import { killProcessTree, stopChild, treeKillCommand } from "../../src/substrate/process-tree.ts";
 
 const WINDOWS = process.platform === "win32";
 const ENV = { SystemRoot: "C:\\Windows" };
@@ -268,6 +268,33 @@ describe("ending a process tree", () => {
     });
     assert.deepEqual(fallback, [[43, "SIGTERM"]]);
     await killProcessTree(undefined, { platform: "win32", run: async () => assert.fail("no pid, no taskkill") });
+  });
+
+  it("stops a child's whole group when asked, even once the child itself has exited", async () => {
+    const exited = {
+      pid: 51,
+      exitCode: 0,
+      signalCode: null,
+      kill: () => assert.fail("an exited child is not signalled"),
+    };
+    const sent: Array<[number, string]> = [];
+    const kill = (pid: number, signal: NodeJS.Signals) => void sent.push([pid, signal]);
+    await stopChild(exited, { platform: "darwin", signal: "SIGTERM", group: true, kill });
+    assert.deepEqual(sent, [[-51, "SIGTERM"]]);
+    // No group left: the child alone, and nothing at all once it has exited.
+    const killed: string[] = [];
+    const noGroup = () => {
+      throw Object.assign(new Error("no group"), { code: "ESRCH" });
+    };
+    const live = {
+      pid: 52,
+      exitCode: null,
+      signalCode: null,
+      kill: (signal?: NodeJS.Signals | number) => killed.push(String(signal)) > 0,
+    };
+    await stopChild(live, { platform: "linux", group: true, kill: noGroup });
+    await stopChild(exited, { platform: "linux", group: true, kill: noGroup });
+    assert.deepEqual(killed, ["SIGKILL"]);
   });
 
   it("ends a real child and the grandchild it started", async () => {
