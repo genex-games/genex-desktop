@@ -38,7 +38,11 @@ import { EngineError, type DelegateEvent } from "../../src/substrate/engines/typ
 import { GENEX_MARK } from "../../src/substrate/engines/genex-mark-prompts.ts";
 import { MessageFrom } from "../../src/shared/engine-requests.ts";
 import { ProcessSandbox } from "../../src/substrate/spawn.ts";
+import { stopOutlived } from "../helpers/session-tree.ts";
 import { tmpDir } from "../helpers/tmp.ts";
+
+/** POSIX only: Windows ends a session's tree with taskkill, by its parent ids. */
+const POSIX_ONLY = process.platform === "win32" ? "taskkill already ends the tree on Windows" : false;
 
 const FIXTURES = path.join(import.meta.dirname, "..", "fixtures", "transcripts");
 /** A picture's bytes as a PNG begins: enough for the studio to call it one. */
@@ -968,6 +972,31 @@ describe("Grok Build one-shot answers", () => {
 });
 
 describe("Grok Build's command line", () => {
+  it("Stop ends the whole session, not only the process the sandbox started", { skip: POSIX_ONLY }, async () => {
+    const root = await tmpDir("grok-stop-tree-");
+    const sandbox = await ProcessSandbox.create({
+      writableRoots: [root],
+      scratchDir: path.join(root, "scratch"),
+      secretPaths: [],
+      enabled: false,
+    });
+    try {
+      const stopped = await stopOutlived(root, (cli, signal) =>
+        grokEvents(sandbox, process.execPath, {
+          argv: [cli],
+          cwd: root,
+          env: {},
+          signal,
+          domains: [],
+          onStderr: () => {},
+        }),
+      );
+      assert.deepEqual(stopped, { outlived: false, running: [] });
+    } finally {
+      await sandbox.dispose();
+    }
+  });
+
   it("starts the CLI in the sandbox with its arguments as words, the prompt never on the command line", async () => {
     const root = await tmpDir("grok-spawn-");
     // A stand-in CLI: Node, printing its arguments as one event and an error line on stderr.

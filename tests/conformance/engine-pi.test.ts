@@ -18,6 +18,7 @@ import {
   type PiEngineOptions,
   type PiExec,
   type PiInvocation,
+  piEvents,
   piSandbox,
   stderrFailure,
 } from "../../src/substrate/engines/pi.ts";
@@ -38,9 +39,13 @@ import { ProcessSandbox } from "../../src/substrate/spawn.ts";
 import { EngineError, type DelegateEvent } from "../../src/substrate/engines/types.ts";
 import { HOUR_MS } from "../../src/shared/duration.ts";
 import { PermissionMode } from "../../src/shared/permissions.ts";
+import { stopOutlived } from "../helpers/session-tree.ts";
 import { tmpDir } from "../helpers/tmp.ts";
 import { gitFile } from "../helpers/git.ts";
 import { readFile } from "node:fs/promises";
+
+/** POSIX only: Windows ends a session's tree with taskkill, by its parent ids. */
+const POSIX_ONLY = process.platform === "win32" ? "taskkill already ends the tree on Windows" : false;
 
 const FIXTURES = path.join(import.meta.dirname, "..", "fixtures", "transcripts");
 /** A one-pixel PNG. */
@@ -270,6 +275,24 @@ describe("Pi's events", () => {
 });
 
 describe("Pi's sessions", () => {
+  it("Stop ends the whole session, not only the process the sandbox started", { skip: POSIX_ONLY }, async () => {
+    const root = await tmpDir("pi-stop-tree-");
+    const sandbox = await ProcessSandbox.create({
+      writableRoots: [root],
+      scratchDir: path.join(root, "scratch"),
+      secretPaths: [],
+      enabled: false,
+    });
+    try {
+      const stopped = await stopOutlived(root, (cli, signal) =>
+        piEvents(sandbox, process.execPath, { argv: [cli], cwd: root, prompt: "", env: {}, signal, domains: [] }),
+      );
+      assert.deepEqual(stopped, { outlived: false, running: [] });
+    } finally {
+      await sandbox.dispose();
+    }
+  });
+
   it("runs `pi --mode json` in the game folder, resumes by --session-id, and stops on abort", async () => {
     const cwd = await game();
     const { engine, seen } = await engineWith(() => replay([]));

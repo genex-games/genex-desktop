@@ -36,13 +36,11 @@ import { GENEX_MARK } from "../../src/substrate/engines/genex-mark-prompts.ts";
 import { MessageFrom } from "../../src/shared/engine-requests.ts";
 import { ProcessSandbox } from "../../src/substrate/spawn.ts";
 import { cliName, writeCliLauncher } from "../helpers/external-cli.ts";
-import { running } from "../helpers/processes.ts";
+import { stopOutlived } from "../helpers/session-tree.ts";
 import { tmpDir } from "../helpers/tmp.ts";
 
 /** POSIX only: Windows ends a session's tree with taskkill, by its parent ids. */
-const WINDOWS_SKIP = process.platform === "win32" ? "taskkill already ends the tree on Windows" : false;
-/** Events a stopped session may still say while its tree is ending: a stopped one says none for long. */
-const EVENTS_AFTER_STOP_CAP = 25;
+const POSIX_ONLY = process.platform === "win32" ? "taskkill already ends the tree on Windows" : false;
 
 /**
  * A stand-in for 2.x's CLI, run by Node: `serve --port <n>` answers on that port to its password
@@ -401,44 +399,22 @@ describe("OpenCode sessions", () => {
     }
   });
 
-  it("Stop ends the whole session, not only the process the sandbox started", { skip: WINDOWS_SKIP }, async () => {
+  it("Stop ends the whole session, not only the process the sandbox started", { skip: POSIX_ONLY }, async () => {
     const root = await tmpDir("opencode-stop-tree-");
-    // A stand-in for the sandbox's shell: it starts the CLI one level down, which keeps saying events
-    // on the stdout it shares, and a SIGTERM to the shell alone leaves the CLI running.
-    const pidFile = path.join(root, "cli.pid");
-    const cli = path.join(root, "cli.cjs");
-    const talking = `setInterval(() => process.stdout.write(JSON.stringify({ type: "step" }) + "\\n"), 20);`;
-    await writeFile(
-      cli,
-      `const { spawn } = require("node:child_process");
-const cli = spawn(process.execPath, ["-e", ${JSON.stringify(talking)}], { stdio: ["ignore", "inherit", "ignore"] });
-require("node:fs").writeFileSync(${JSON.stringify(pidFile)}, process.pid + " " + cli.pid);
-setInterval(() => {}, 1000);
-`,
-    );
     const sandbox = await ProcessSandbox.create({
       writableRoots: [root],
       scratchDir: path.join(root, "scratch"),
       secretPaths: [],
       enabled: false,
     });
-    const sessionPids = async () => (await readFile(pidFile, "utf8")).split(" ").map(Number);
-    const stop = new AbortController();
-    const invocation = { argv: [cli], cwd: root, prompt: "", env: {}, signal: stop.signal, domains: [] };
-    let afterStop = 0;
     try {
-      for await (const _event of openCodeEvents(sandbox, process.execPath, invocation)) {
-        if (stop.signal.aborted) afterStop += 1;
-        else stop.abort();
-        // The session that outlived its Stop: end it here, so the case fails rather than hangs.
-        if (afterStop === EVENTS_AFTER_STOP_CAP + 1)
-          for (const pid of await sessionPids()) process.kill(pid, "SIGKILL");
-      }
+      const stopped = await stopOutlived(root, (cli, signal) =>
+        openCodeEvents(sandbox, process.execPath, { argv: [cli], cwd: root, prompt: "", env: {}, signal, domains: [] }),
+      );
+      assert.deepEqual(stopped, { outlived: false, running: [] });
     } finally {
       await sandbox.dispose();
     }
-    assert.ok(afterStop <= EVENTS_AFTER_STOP_CAP, `the session went on for ${afterStop} events after Stop`);
-    assert.deepEqual((await sessionPids()).filter(running), [], "the CLI ended with its Stop");
   });
 
   it("where the sandbox fences loopback, a 2.x session's server listens on a port the sandbox opens", async () => {
