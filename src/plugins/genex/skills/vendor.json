@@ -1,11 +1,11 @@
 {
-  "cliVersion": "1.46.6",
-  "skillMdVersion": "1.46.6",
+  "cliVersion": "1.46.7",
+  "skillMdVersion": "1.46.7",
   "url": "https://genex.games/SKILL.md",
   "files": {
     "genex/SKILL.md": {
       "source": "https://genex.games/SKILL.md",
-      "sha256": "a70bd92a4237ade4d79949f2f99e954bf6f25b44af8be5c10d77a87d454215a8",
+      "sha256": "a785b005e8188c8f31ed51d3c2d1a963f8e54a3ef0b14e284858fc326504eb28",
       "bytes": 5698
     },
     "genex-threejs-multiplayer/SKILL.md": {
