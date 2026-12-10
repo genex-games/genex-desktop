@@ -29,7 +29,8 @@ folder listing wins. Rules for tests are in [tests/AGENTS.md](../AGENTS.md).
   provider in a test's own OpenCode config).
 - `session-tree.ts`: a CLI session as the sandbox starts one, the CLI one level below a parent that
   shares its stdout; `stopOutlived` tells whether an engine's Stop ended the whole session
-  (`conformance/engine-opencode.test.ts`, `engine-grok.test.ts`, `engine-pi.test.ts`).
+  (`conformance/engine-opencode.test.ts`, `conformance/engine-grok.test.ts`,
+  `conformance/engine-pi.test.ts`).
 - `snapshot-fixtures.ts`: dirty, untracked and nested user repositories.
 - `unreal-moment-bus.ts`: a fake of Genex's hook bus that plans each moment from a plugin manifest;
   `unreal-editor-stand-in.ts`: the editor the Unreal plugin's queue talks to;
