@@ -200,7 +200,10 @@ plugins and agents never load, as `--pure` kept them out on 1.18) and an empty `
 `XDG_DATA_HOME`, `XDG_STATE_HOME` and `XDG_CACHE_HOME`: on Windows it runs as the sandbox's own
 user, whose home holds no sign-in, so only the free models would run. Its model list is `GET /api/model` from a private `opencode serve`
 started on the host for the listing alone, read until two reads agree (its first answer can come
-before its catalog loads); the sign-in runs `opencode auth login --standalone`.
+before its catalog loads); the sign-in runs `opencode auth login --standalone`. Stop sends SIGTERM to
+the session's whole process group, and SIGKILL three seconds later: the sandbox's shell starts the CLI
+one level down, and a signal to the shell alone left the CLI finishing its turn, its tool calls
+refused, for up to a minute and a half.
 
 OpenCode keeps its own sign-ins (`opencode auth login`, which Sign in runs in a terminal inside its
 Settings row, never the dock, so Settings stays open; when it prints an https page, main keeps the
