@@ -83,6 +83,8 @@ const MESSAGE = {
       "Windows did not let Genex open this folder to its agents: your account may not change the folder's permissions (another account owns it, or it is protected). Move the game into a folder of your own, or make your account the folder's owner, then restart Genex.",
     [SandboxLaunchCode.OwnEntryRefused]:
       "Windows did not let Genex set what its agents may open in this folder: your account may not change the folder's permissions (another account owns it, or it is protected). If the folder is in Genex's data, move that to a folder of your own in Settings → Storage; otherwise make your account the folder's owner. Then restart Genex.",
+    [SandboxLaunchCode.DenyRefused]:
+      "Windows did not let Genex keep its agents out of a folder with your private data, such as a browser's saved sign-ins, and they could still open it. A security program that protects browser data often blocks this change: allow Genex in it, then restart Genex.",
     [SandboxLaunchCode.ProxyPortsRefused]: `Windows did not let Genex's sandbox use its network ports (${SRT_PROXY_PORTS}). Hyper-V, WSL or Docker often reserve them. Restart the PC, or run "net stop winnat" and then "net start winnat" in a terminal opened as administrator, and try again.`,
     [SandboxLaunchCode.SandboxUserRefused]:
       "Windows would not start Genex's sandbox user. Restart the PC, then try again.",
