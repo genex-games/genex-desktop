@@ -144,7 +144,7 @@ error with the failure, as a failed download keeps its own. There is one job per
 second press joins it and every button follows it (`cli.install`). The page names only which CLI;
 `studio:cli-install.start` is native, so fixture profiles refuse it. Like the person's own terminal,
 the installer runs outside `ProcessSandbox` ([cli-installer.ts](../src/substrate/cli-installer.ts)).
-A failure says why; Settings then adds the vendor's install guide. Sign in with no CLI installed
+A failure says why: a download its vendor refused with 403, or a failed installer whose download host answered 403, says the CLI may not be available in the person's country or region, never to check the connection. Settings then adds the vendor's install guide. Sign in with no CLI installed
 (`requireCodingCli` throws `CodingCliUnavailable` in state `missing`) fails as `missing_cli`, and
 `studio:subscription.signin` answers `missingCli`, so the card offers this Install, not a retry.
 

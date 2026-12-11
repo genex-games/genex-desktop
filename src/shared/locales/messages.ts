@@ -5771,6 +5771,7 @@ export const MESSAGES = [
   "{name} still isn't signed in.",
   "{name} was never saved to a file, so Genex can't open it. Open it in Roblox Studio, or choose another place.",
   "{name} · try {number}",
+  "{name}'s download was refused. {name} may not be available in your country or region.",
   "{name}, Genex account",
   "{name}, one of {count} builds",
   "{name}, playing {game}",

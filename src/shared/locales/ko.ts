@@ -1014,6 +1014,8 @@ export default {
   "Couldn't download Unity Hub ({why}). Check your connection, then try again.":
     "Unity Hub를 다운로드하지 못했어요({why}). 연결을 확인하고 다시 시도하세요.",
   "Couldn't download it. Check your connection.": "다운로드하지 못했어요. 인터넷 연결을 확인하세요.",
+  "{name}'s download was refused. {name} may not be available in your country or region.":
+    "{name} 다운로드가 거부되었어요. 사용 중인 국가나 지역에서는 {name}을(를) 쓸 수 없을 수 있어요.",
   "Couldn't download {name}. Check your internet connection and try again.":
     "{name} 다운로드에 실패했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.",
   "Couldn't drive the route": "경로를 주행하지 못했어요",

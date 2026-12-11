@@ -1092,6 +1092,8 @@ export default {
   "Couldn't download Unity Hub ({why}). Check your connection, then try again.":
     "Impossible de télécharger Unity Hub ({why}). Vérifie ta connexion, puis réessaie.",
   "Couldn't download it. Check your connection.": "Impossible de le télécharger. Vérifie ta connexion.",
+  "{name}'s download was refused. {name} may not be available in your country or region.":
+    "Le téléchargement de {name} a été refusé. {name} n'est peut-être pas disponible dans ton pays ou ta région.",
   "Couldn't download {name}. Check your internet connection and try again.":
     "Impossible de télécharger {name}. Vérifie ta connexion internet et réessaie.",
   "Couldn't drive the route": "Impossible de suivre le parcours",

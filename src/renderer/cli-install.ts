@@ -18,6 +18,9 @@ import { reportCliInstallRefused } from "./analytics/welcome-report.ts";
 import { hostPlatform } from "./platform.ts";
 import { problemWords } from "./words.ts";
 
+/** The status a vendor's download host answers where it does not serve the person's country or region. */
+const REGION_REFUSED_STATUS = 403;
+
 /** What each failed install says, by why it failed. */
 const PROBLEM: Record<CliInstallProblem, (name: string) => string> = {
   [CliInstallProblem.Download]: (name) =>
@@ -57,7 +60,11 @@ export function cliInstallProblemWords(job: CliInstallJob | null): string | null
     return t(
       "Could not update this installation. Open the installation guide or use its package manager, then check again.",
     );
-  return PROBLEM[job.problem](providerInfo(job.provider)?.label ?? job.provider);
+  const name = providerInfo(job.provider)?.label ?? job.provider;
+  // Trying again, or another connection, cannot help a download the vendor refuses for the region.
+  if (job.httpStatus === REGION_REFUSED_STATUS)
+    return t("{name}'s download was refused. {name} may not be available in your country or region.", { name });
+  return PROBLEM[job.problem](name);
 }
 
 /** The later of two reports: Install's answer arriving after the install's own news never undoes it. */
