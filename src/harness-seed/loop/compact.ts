@@ -16,6 +16,7 @@ import { appendCustom, COMPACTING_PHASE, latestCompaction } from "./compaction-l
 import { EngineFailure, StopReason } from "./outage.ts";
 import type { HarnessCtx } from "../types/harness.d.ts";
 import type { Message } from "../types/host-api.d.ts";
+import { readSessionLog } from "./log-reads.ts";
 
 /** What a compaction is asked to do, and against which budget. */
 export interface CompactOptions {
@@ -79,7 +80,7 @@ const MESSAGE = {
 export async function compactThread(ctx: HarnessCtx, options: CompactOptions): Promise<CompactResult> {
   const { threadId } = options;
   const engine = options.engine ?? EngineId.Ollama;
-  const events = await ctx.call(HostMethod.EventsList, { threadId });
+  const events = await readSessionLog(ctx, threadId);
   const { messages, sources } = eventsToMessagesWithSources(events);
 
   if (!options.automatic && messages.length < MIN_MESSAGES) return { compacted: false, reason: "too short to compact" };

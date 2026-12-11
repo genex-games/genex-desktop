@@ -2257,8 +2257,8 @@ export const TRANSCRIPT_WORDS = {
   jobStopTitle: t("Stop this background work"),
   /** A missing macOS permission (`app_look_access`): the button opens System Settings, not Genex's own Settings. */
   openPrivacySettings: t("Open Privacy settings"),
-  /** An Ollama turn its small context refused: the button makes a 16K copy of the model and picks it. */
-  raiseContext: t("Raise context to 16K"),
+  /** An Ollama turn its small context refused: the button makes a 32K copy of the model and picks it. */
+  raiseContext: t("Raise context to 32K"),
   raisingContext: t("Raising…"),
 } as const;
 
@@ -2602,9 +2602,9 @@ export function appAccessMissing(missing: readonly AppLookAccessKind[]): string 
   return t("Genex can't see app windows yet: allow {panes} for Genex in System Settings.", { panes });
 }
 
-/** Under an Ollama turn its context refused: what Raise context to 16K does. */
+/** Under an Ollama turn its context refused: what Raise context to 32K does. */
 export function raiseContextOffer(model: string): string {
-  return t("Genex can copy {model} to run with a 16K context. The copy shares its files, so nothing is downloaded.", {
+  return t("Genex can copy {model} to run with a 32K context. The copy shares its files, so nothing is downloaded.", {
     model,
   });
 }

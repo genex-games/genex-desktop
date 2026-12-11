@@ -977,6 +977,8 @@ export default {
   "Couldn't download Unity Hub ({why}). Check your connection, then try again.":
     "无法下载 Unity Hub（{why}）。请检查网络连接，然后重试。",
   "Couldn't download it. Check your connection.": "无法下载。请检查网络连接。",
+  "{name}'s download was refused. {name} may not be available in your country or region.":
+    "{name} 的下载被拒绝。{name} 可能在你所在的国家或地区不可用。",
   "Couldn't download {name}. Check your internet connection and try again.": "无法下载 {name}。请检查网络连接后重试。",
   "Couldn't drive the route": "无法沿路线行驶",
   "Couldn't edit {blueprint}": "无法编辑 {blueprint}",
@@ -1545,8 +1547,6 @@ export default {
   "Genex hasn’t confirmed it yet. {game} finishes the purchase once it does. You won’t be charged twice.":
     "Genex 尚未确认。确认后，{game} 会完成这次购买。你不会被重复扣费。",
   "Genex installs Epic's launcher itself on Windows only.": "Genex 只在 Windows 上自己安装 Epic 的启动器。",
-  "Genex installs Unity Hub on a Mac only: get it from Unity's page.":
-    "Genex 只在 Mac 上安装 Unity Hub：请从 Unity 的页面获取。",
   "Genex is already getting Roblox Studio.": "Genex 已经在获取 Roblox Studio。",
   "Genex is already open, or its data folder is locked.": "Genex 已经打开，或它的数据文件夹已被锁定。",
   "Genex is connected": "Genex 已连接",
@@ -5859,10 +5859,10 @@ export default {
   "The old link will still open the game, for players who already have it too.":
     "旧链接仍会打开这个游戏，已经有这个链接的玩家也一样。",
   "{count, plural, one {# change left} other {# changes left}}": "{count, plural, other {还可更改 # 次}}",
-  "Genex can copy {model} to run with a 16K context. The copy shares its files, so nothing is downloaded.":
-    "Genex 可以复制 {model}，让它以 16K 上下文运行。副本共用同一份文件，不会下载任何内容。",
+  "Genex can copy {model} to run with a 32K context. The copy shares its files, so nothing is downloaded.":
+    "Genex 可以复制 {model}，让它以 32K 上下文运行。副本共用同一份文件，不会下载任何内容。",
   "Ollama is unavailable": "Ollama 不可用",
-  "Raise context to 16K": "将上下文提升到 16K",
+  "Raise context to 32K": "将上下文提升到 32K",
   "Raising…": "正在提升…",
   "The chat now uses {model}. Send your message again.": "对话现在使用 {model}。请再发送一次消息。",
   "Couldn’t send the project to Genex: {error}": "无法把项目发送到 Genex：{error}",

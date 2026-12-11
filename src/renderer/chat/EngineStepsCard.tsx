@@ -31,12 +31,11 @@ import {
   watchSteps,
 } from "./engine-steps.ts";
 import {
-  pressOutcomeOf,
   type SetupPlugin,
   setupCardShown,
   setupPluginOf,
+  setupPressProperties,
   setupStepChanges,
-  setupStepId,
   type StepStates,
 } from "../analytics/builds-stage.ts";
 import { track } from "../analytics/client.ts";
@@ -254,12 +253,7 @@ export function EngineStepsCard({
   // Saying no in the action's dialog is an answer, not a problem to show.
   const press = (button: StepButton | undefined, which: SetupButton, stepId?: string) => {
     const pressed = (error?: unknown) =>
-      track(AnalyticsEvent.EngineSetupButtonPressed, {
-        plugin_ref: setup.ref,
-        button: which,
-        step_id: setupStepId(setup, stepId),
-        outcome: pressOutcomeOf(error),
-      });
+      track(AnalyticsEvent.EngineSetupButtonPressed, setupPressProperties(setup, which, stepId, error));
     void runButton(plugin, offer, button).then(
       () => pressed(),
       (error: unknown) => {

@@ -89,7 +89,10 @@ stops recording, opts out and resets the id.
   removal (`PluginInstallProblem`, `PluginStateRefusal`) on `plugin_install_finished`,
   `plugin_action_finished` and the sidebar's update toasts, while `plugin_updates_run` counts
   `failed` and `declined` apart and `plugin_failed` says how a running plugin failed
-  (`PluginChange.failure`, a `PluginFailure`). A catalog plugin's call names the tool it asked for
+  (`PluginChange.failure`, a `PluginFailure`); a failed press on an engine's setup card says why on
+  `engine_setup_button_pressed` (`code`, an `EngineSetupFailure` its backend threw, such as no
+  space or no launcher, which main carries across as the app's own: `asSetupFailure`; Unity's steps
+  give an uncoded failure the catch-all `setup_failed`). A catalog plugin's call names the tool it asked for
   (`plugin_tool_finished.plugin_tool`, such as Godot's `run-scene`); a plugin the person brought
   stays unnamed.
   A game's asset inventory that could not be read crosses with the file system's why
@@ -152,8 +155,10 @@ stops recording, opts out and resets the id.
   The composer holds a send whose model cannot take it (`model_unavailable`) and lights the model
   button with why; a menu opened while it is lit closes as `model_menu_closed` from `send_held`.
 - **Every event** carries app version, platform, language, a per-launch id, first launch, the
-  ready engines and whether a Genex account is signed in. There is no `identify()`: the id is
-  random and kept in the renderer's storage.
+  ready engines and whether a Genex account is signed in. On Linux it also carries the desktop
+  (`linux_desktop`, one word of the fixed list in `shared/linux-desktop.ts`: anything else is
+  `other`) and whether the session is Omarchy's (`omarchy`, from its `OMARCHY_PATH`). There is
+  no `identify()`: the id is random and kept in the renderer's storage.
 
 Never sent: prompts, chats, answers, plans, tool inputs, game, folder, chat, account or
 plugin-author names, paths, URLs, models a person typed, server hosts, ids of theirs or English

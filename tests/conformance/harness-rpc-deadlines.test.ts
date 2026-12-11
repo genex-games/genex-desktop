@@ -52,6 +52,8 @@ async function hungPage(deadlineMs: number | null = 800) {
   const store = await EventStore.open(path.join(root, "exoharness"), "studio");
   const thread = await store.createThread({ title: "deadline" });
   const waiting: Array<(value: unknown) => void> = [];
+  /** Each `preview.console` call's signal: aborted once nobody waits for its answer. */
+  const signals: AbortSignal[] = [];
   const sandbox = await ProcessSandbox.create({
     writableRoots: [root],
     scratchDir: path.join(root, "scratch"),
@@ -68,8 +70,9 @@ async function hungPage(deadlineMs: number | null = 800) {
       "events.head": async (params: { threadId: string }) => store.head(params.threadId),
       "events.append": async (params: { threadId: string; batch: never }) =>
         (await store.appendEvents(params.threadId, params.batch)).latestEventId,
-      "preview.console": () =>
+      "preview.console": (_params: never, call: { signal: AbortSignal }) =>
         new Promise<unknown>((resolve) => {
+          signals.push(call.signal);
           waiting.push(resolve);
         }),
     },
@@ -81,7 +84,7 @@ async function hungPage(deadlineMs: number | null = 800) {
     (await store.listEvents(thread)).flatMap((event) =>
       event.data.type === "custom" && event.data.event_type === "page_answered" ? [event.data.payload] : [],
     );
-  return { host, store, thread, release, answers };
+  return { host, store, thread, release, answers, signals };
 }
 
 describe("harness call deadlines (B4)", () => {
@@ -104,6 +107,25 @@ describe("harness call deadlines (B4)", () => {
     await sleep(100);
     assert.equal(r.host.state, "ready", "a late answer is dropped, not sent twice");
     await r.host.stop();
+  });
+
+  it("a call past its deadline, or of a harness that exited, tells its handler to stop (#933)", async () => {
+    const r = await hungPage();
+    await r.host.start();
+    const asked = r.host.dispatch({ type: "user_message", threadId: r.thread, text: "look" }, 15_000);
+    await sleep(300);
+    assert.equal(r.signals[0]?.aborted, false, "a call still awaited goes on");
+    await asked;
+    assert.equal(r.signals[0]?.aborted, true, "a read nobody waits for stops instead of piling up");
+
+    const gone = await hungPage(null);
+    await gone.host.start();
+    void gone.host.dispatch({ type: "user_message", threadId: gone.thread, text: "look" }).catch(() => {});
+    await sleep(300);
+    await gone.host.restart();
+    assert.equal(gone.signals[0]?.aborted, true, "the exited self's calls stop too");
+    await r.host.stop();
+    await gone.host.stop();
   });
 
   it("an answer for a harness that has since restarted never reaches the new one", async () => {

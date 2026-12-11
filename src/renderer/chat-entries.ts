@@ -169,7 +169,7 @@ export const EntryAction = {
   Rewound: "rewound",
   /** An agent went ahead of the person in an app a plugin's lock guards (`agent_went_ahead`): one line, with that plugin's settings. */
   WentAhead: "went-ahead",
-  /** Ollama's context refused a turn (`turn_ended`, `context_too_small`): one line, with Raise context to 16K. */
+  /** Ollama's context refused a turn (`turn_ended`, `context_too_small`): one line, with Raise context to 32K. */
   RaiseContext: "raise-context",
 } as const;
 export type EntryAction = (typeof EntryAction)[keyof typeof EntryAction];
@@ -301,7 +301,7 @@ export type Entry =
       judge?: ChatJudgeResultPayload;
       /** action "went-ahead": the plugin whose settings the line opens, and the app it names. */
       wentAhead?: { pluginId: string; label: string };
-      /** action "raise-context": the Ollama model Raise context to 16K copies. */
+      /** action "raise-context": the Ollama model Raise context to 32K copies. */
       raiseContext?: string;
     }
   /**
@@ -1548,7 +1548,7 @@ function narrateAppAccess(chat: ChatDraft, event: EventEnvelope): void {
   });
 }
 
-/** The Ollama model a turn ran on, when its context refused the turn and a 16K copy could help. */
+/** The Ollama model a turn ran on, when its context refused the turn and a 32K copy could help. */
 function raisableModel(chat: ChatDraft, event: EventEnvelope): string | null {
   const { data } = event;
   if (data.type !== EventKind.TurnEnded || !event.turn_id) return null;
@@ -1559,7 +1559,7 @@ function raisableModel(chat: ChatDraft, event: EventEnvelope): string | null {
   return isRaisedContextName(turn.model) ? null : turn.model;
 }
 
-/** Ollama's default context refused a turn: one line under the error, with Raise context to 16K. */
+/** Ollama's default context refused a turn: one line under the error, with Raise context to 32K. */
 function narrateRaiseContext(chat: ChatDraft, event: EventEnvelope): void {
   const model = raisableModel(chat, event);
   if (!model) return;

@@ -5,7 +5,7 @@
  */
 import { type ComposerSendOptions, type PlanReview, PlanReviewState } from "../../shared/composer.ts";
 import { conversationThrough, latestRun, runSnapshot } from "../../shared/chat-run.ts";
-import { CustomEvent, customEventData } from "../../shared/custom-events.ts";
+import { CustomEvent, customEventData, ENGINE_TELEMETRY } from "../../shared/custom-events.ts";
 import { EventKind, type Message } from "../../shared/event-log.ts";
 import { WorkClass } from "../../shared/harness-api.ts";
 import { t } from "../../shared/i18n.ts";
@@ -109,7 +109,7 @@ function canComplete(engine: Engine | null): engine is PlanningEngine {
 async function planRequest(core: PlanCore, x: PlanFacts, engineId: string, ask: PlanAsk): Promise<string> {
   const thread = ask.options.thread ?? core.mainThread;
   // A rewound chat is planned from the conversation that remains.
-  const events = await x.rewind.harnessView(thread, await core.store.listEvents(thread));
+  const events = await x.rewind.harnessView(thread, await core.store.listEvents(thread, { omit: ENGINE_TELEMETRY }));
   const run = latestRun(events);
   const journal = run ? await core.store.readArtifact(thread, `autopilot_${run.runId}`).catch(() => null) : null;
   const conversation = spokenMessages(events);

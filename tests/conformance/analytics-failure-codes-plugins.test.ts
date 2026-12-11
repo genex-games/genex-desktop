@@ -17,6 +17,7 @@ import type { PostHog } from "posthog-js";
 import { RewindRefusal } from "../../src/shared/chat-rewind.ts";
 import { CodedError, errorCodeIn, errorMessage, isUserCancelled, UserCancelledError } from "../../src/shared/errors.ts";
 import {
+  EngineSetupFailure,
   type PluginChange,
   PluginChangeReason,
   PluginFailure,
@@ -29,7 +30,9 @@ import {
 import { reviewPluginInstall, installLocalPlugin } from "../../src/main/plugin-local-install.ts";
 import { inspectPackage } from "../../src/substrate/plugins/manifest.ts";
 import { DEFAULT_INDEX_URL, parseGithubSpec, PluginMarketplace } from "../../src/substrate/plugins/marketplace.ts";
-import { PluginProcess } from "../../src/substrate/plugins/process.ts";
+import { asSetupFailure, PluginBackendError, PluginProcess } from "../../src/substrate/plugins/process.ts";
+import { setupPressProperties } from "../../src/renderer/analytics/builds-stage.ts";
+import { PressOutcome, SetupButton } from "../../src/renderer/analytics/events/builds.ts";
 import {
   ActionOutcome,
   installFinishedProperties,
@@ -542,6 +545,33 @@ describe("phase 3 analytics: a plugin's install, update or switch says why it fa
       await f.registry.watch("watched", false);
     } finally {
       await f.close();
+    }
+  });
+
+  // Analytics 12-05: Unity's setup steps failed 7 times in 30 days with no code to tell why.
+  it("engine_setup_button_pressed says a failed step's setup code, never a plugin's other codes or words", async () => {
+    const unity = { ref: "unity", bundled: true };
+    const pressed = (error?: unknown) => setupPressProperties(unity, SetupButton.Step, "install-unity", error);
+    const noSpace = new PluginBackendError("Unity 6 needs about 12 GB; 3.1 GB is free.", EngineSetupFailure.NoSpace);
+    const crossedNoSpace = await crossed(asSetupFailure(noSpace));
+    assert.deepEqual(pressed(crossedNoSpace), {
+      plugin_ref: "unity",
+      button: SetupButton.Step,
+      step_id: "install-unity",
+      outcome: PressOutcome.Failed,
+      code: EngineSetupFailure.NoSpace,
+    });
+    assert.equal(errorMessage(crossedNoSpace), errorMessage(noSpace), "the toast keeps the plugin's words");
+    assert.equal(pressed().code, null, "a press that went has no code");
+    assert.equal(pressed(await crossed(new UserCancelledError())).code, null, "a no is no failure");
+    const otherDomain = await crossed(new CodedError(PluginStateRefusal.InstallFirst, "Install the plugin first"));
+    assert.equal(pressed(otherDomain).code, null, "another domain's code is not a setup code");
+    for (const [label, thrown] of HOSTILE_THROWS) {
+      const code = thrown !== null && typeof thrown === "object" && "code" in thrown ? thrown.code : undefined;
+      const refused = await crossed(asSetupFailure(new PluginBackendError(errorMessage(thrown), code)));
+      const sent = pressed(refused);
+      assert.equal(sent.code, null, label);
+      assertClean(label, sent);
     }
   });
 

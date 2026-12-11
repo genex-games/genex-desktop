@@ -3,6 +3,7 @@
  * keeps its own in `events/<area>.ts`; a name is written as `AnalyticsEvent.MessageSent`, never as
  * a string, and `track` takes only the properties declared for it.
  */
+import type { LinuxDesktop } from "../../shared/linux-desktop.ts";
 import { BuildsEvent, type BuildsEventProperties } from "./events/builds.ts";
 import { ChatEvent, type ChatEventProperties } from "./events/chat.ts";
 import { CoreEvent, type CoreEventProperties } from "./events/core.ts";
@@ -36,6 +37,10 @@ export type SuperProperties = {
   app_version: string;
   os: string;
   arch: string;
+  /** Linux only: the session's desktop, one word of a fixed list (`shared/linux-desktop.ts`). */
+  linux_desktop: LinuxDesktop;
+  /** Linux only: the session is Omarchy's. */
+  omarchy: boolean;
   /** The app's resolved language. */
   locale: string;
   /** A random id for this launch, in memory only: events of one launch group together. */

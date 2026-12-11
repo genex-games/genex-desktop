@@ -5,6 +5,7 @@ import { EventKind, RunEvent } from "./run-events.ts";
 import { personWrote } from "./person-wrote.ts";
 import { fromThePerson, MessageFrom, SteerDelivery } from "./steer-delivery.ts";
 import { JoinKind, joinKindOf, type OpenOptions } from "./steer-switch.ts";
+import { readChatLog } from "./log-reads.ts";
 
 /** A user message as the queue holds it: the dispatch action, plus its id once queued. */
 export type QueueAction = AnyRecord & { threadId: string; messageId?: string; text?: string };
@@ -798,7 +799,7 @@ export class MessageQueue {
   ): Promise<Set<string>> {
     if (result) return new Set(result.steered ?? []);
     if (!tookAny) return new Set();
-    const events = await this.host.call(HostMethod.EventsList, { threadId }).catch(() => []);
+    const events = await readChatLog(this.host, threadId).catch(() => []);
     const read = [...messageQueueState(events).messages.values()].filter(
       (message) => message.state === MessageState.Delivered && message.into === turn.messageId,
     );

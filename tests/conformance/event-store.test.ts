@@ -589,3 +589,156 @@ describe("artifacts", () => {
     assert.equal(await store.writeArtifact(thread, "autopilot_run_mtq96bu1z3x0", { v: 1 }), 1, "real ids still work");
   });
 });
+
+describe("event store: reads that leave engine telemetry out (#933)", () => {
+  /** A chat whose log is mostly an engine's mirrored trace, as a long Codex chat's is. */
+  async function longChat() {
+    const store = await newStore();
+    const thread = await store.createThread();
+    const said = (content: string) => ({ type: "messages" as const, messages: [{ role: "user" as const, content }] });
+    const trace = (i: number) => ({ type: "custom" as const, event_type: "delegated.codex", payload: { i } });
+    const activity = { type: "custom" as const, event_type: "session_activity", payload: { phase: "working" } };
+    const { events } = await store.appendEvents(thread, [
+      said("first"),
+      trace(1),
+      activity,
+      trace(2),
+      { type: "custom", event_type: "run_started", payload: { runId: "r1" } },
+      trace(3),
+      said("second"),
+      trace(4),
+    ]);
+    return { store, thread, events };
+  }
+  const omit = ["delegated.", "session_activity"];
+  const kinds = (rows: readonly EventEnvelope[]) =>
+    rows.map((row) => (row.data.type === "custom" ? row.data.event_type : row.data.type));
+
+  it("leaves out the kinds it names, a family by its prefix, and keeps the order of the rest", async () => {
+    const { store, thread } = await longChat();
+    assert.deepEqual(kinds(await store.listEvents(thread, { omit })), [
+      "thread_created",
+      "messages",
+      "run_started",
+      "messages",
+    ]);
+    assert.equal((await store.listEvents(thread)).length, 9, "a read that omits nothing still reads everything");
+  });
+
+  it("counts a limit, a tail and a cursor in the events it keeps", async () => {
+    const { store, thread, events } = await longChat();
+    assert.deepEqual(kinds(await store.listEvents(thread, { omit, limit: 2, tail: true })), [
+      "run_started",
+      "messages",
+    ]);
+    assert.deepEqual(kinds(await store.listEvents(thread, { omit, limit: 2 })), ["thread_created", "messages"]);
+    const after = events[1]?.id;
+    assert.deepEqual(kinds(await store.listEvents(thread, { omit, ...(after ? { after } : {}), limit: 1 })), [
+      "run_started",
+    ]);
+    const upToInclusive = events[3]?.id;
+    assert.deepEqual(kinds(await store.listEvents(thread, { omit, ...(upToInclusive ? { upToInclusive } : {}) })), [
+      "thread_created",
+      "messages",
+    ]);
+  });
+
+  it("does not open an omitted event's file again once it knows the event's kind", async () => {
+    const { store, thread, events } = await longChat();
+    await store.listEvents(thread, { omit });
+    // A body the store would have to open shows as an unreadable row; an omitted one never does.
+    for (const event of events)
+      if (event.data.type === "custom") await writeFile(store.eventPath(thread, event.id), "{");
+    const lean = await store.listEvents(thread, { omit });
+    assert.deepEqual(kinds(lean), ["thread_created", "messages", "error", "messages"], "the run record was opened");
+    const reopened = await EventStore.open(store.root, store.agentId);
+    assert.equal(
+      kinds(await reopened.listEvents(thread, { omit })).filter((kind) => kind === "error").length,
+      6,
+      "a new store opens each body to learn its kind, so every unreadable one shows",
+    );
+  });
+
+  it("opens a body that failed to read again until it reads, then leaves it out without opening it", async () => {
+    const { store, thread, events } = await longChat();
+    const trace = events.find((event) => kinds([event])[0] === "delegated.codex");
+    assert.ok(trace);
+    const file = store.eventPath(thread, trace.id);
+    const body = await readFile(file, "utf8");
+    await writeFile(file, "{");
+    const reopened = await EventStore.open(store.root, store.agentId);
+    assert.ok(
+      kinds(await reopened.listEvents(thread, { omit })).includes("error"),
+      "a locked file reads as an error row",
+    );
+    await writeFile(file, body);
+    const lean = ["thread_created", "messages", "run_started", "messages"];
+    assert.deepEqual(kinds(await reopened.listEvents(thread, { omit })), lean, "once it reads, it is left out");
+    await writeFile(file, "{");
+    assert.deepEqual(kinds(await reopened.listEvents(thread, { omit })), lean, "and its file is not opened again");
+  });
+
+  it("knows the kind of every event it wrote to a chat read that way, without opening it", async () => {
+    const { store, thread } = await longChat();
+    await store.listEvents(thread, { omit });
+    const { events } = await store.appendEvents(thread, [
+      { type: "custom", event_type: "delegated.codex", payload: { later: true } },
+      { type: "custom", event_type: "run_finished", payload: { runId: "r1" } },
+    ]);
+    for (const event of events)
+      if (event.data.type === "custom") await writeFile(store.eventPath(thread, event.id), "{");
+    assert.deepEqual(kinds(await store.listEvents(thread, { omit })), [
+      "thread_created",
+      "messages",
+      "run_started",
+      "messages",
+      "error",
+    ]);
+  });
+
+  it("stops a read whose caller gave up", async () => {
+    const { store, thread } = await longChat();
+    const gaveUp = new AbortController();
+    gaveUp.abort();
+    await assert.rejects(store.listEvents(thread, { signal: gaveUp.signal }), { name: "AbortError" });
+  });
+});
+
+describe("event store: a restart knows the kinds a long chat's reads learned (#933)", () => {
+  it("keeps them beside the thread's record, so a new store opens no left-out event", async () => {
+    const store = await newStore();
+    const thread = await store.createThread();
+    const batch = Array.from({ length: 4200 }, (_, i) =>
+      i % 100 === 0
+        ? { type: "messages" as const, messages: [{ role: "user" as const, content: `ask ${i}` }] }
+        : { type: "custom" as const, event_type: "delegated.codex", payload: { i } },
+    );
+    const { events } = await store.appendEvents(thread, batch);
+    const omit = ["delegated."];
+    assert.equal((await store.listEvents(thread, { omit })).length, 43, "the asks and the thread's start");
+    const traced = events.filter((event) => event.data.type === "custom");
+    for (const event of traced.slice(0, 50)) await writeFile(store.eventPath(thread, event.id), "{");
+    const reopened = await EventStore.open(store.root, store.agentId);
+    const lean = await reopened.listEvents(thread, { omit });
+    assert.equal(lean.length, 43);
+    assert.deepEqual(
+      lean.filter((event) => event.data.type === "error"),
+      [],
+      "no left-out body was opened again",
+    );
+    const waiting = await EventStore.open(store.root, store.agentId);
+    await writeFile(path.join(store.threadDir(thread), "event-kinds.json"), "{");
+    const learning = waiting.listEvents(thread, { omit });
+    const gaveUp = new AbortController();
+    const behind = waiting.listEvents(thread, { omit, signal: gaveUp.signal });
+    gaveUp.abort();
+    await assert.rejects(behind, { name: "AbortError" }, "a read waiting for another to learn the kinds stops too");
+    assert.equal((await learning).length, 93, "the asks, and the 50 broken bodies it had to open");
+    const relearned = await EventStore.open(store.root, store.agentId);
+    assert.equal(
+      (await relearned.listEvents(thread, { omit })).filter((event) => event.data.type === "error").length,
+      50,
+      "an unreadable kinds file is learned again from the bodies",
+    );
+  });
+});

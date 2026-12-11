@@ -8,7 +8,7 @@ import { errorCodeIn, isUserCancelled } from "../../shared/errors.ts";
 import { MINUTE_MS, SECOND_MS } from "../../shared/duration.ts";
 import { type EventEnvelope, EventKind } from "../../shared/event-log.ts";
 import type { LiveBehindReason } from "../../shared/live-behind.ts";
-import { PluginSourceKind } from "../../shared/plugins.ts";
+import { EngineSetupFailure, PluginSourceKind } from "../../shared/plugins.ts";
 import { LiveLoadFailure, PreviewGone } from "../../shared/preview-contract.ts";
 import type { StepRow, StepsCard } from "../chat/engine-steps.ts";
 import { GraphSelection, isPartSelection } from "../panels/inspector/selection.ts";
@@ -25,6 +25,7 @@ import {
   type PlanningEnd,
   pluginRef,
   PressOutcome,
+  type SetupButton,
   SetupStepState,
 } from "./events/builds.ts";
 import { elapsedMs, oneOf } from "./properties.ts";
@@ -220,6 +221,26 @@ export function slowGraphProperties(
 export function pressOutcomeOf(error: unknown): PressOutcome {
   if (error === undefined) return PressOutcome.Ok;
   return isUserCancelled(error) ? PressOutcome.Declined : PressOutcome.Failed;
+}
+
+/**
+ * A press of a setup card's button as `engine_setup_button_pressed` sends it: a failed step's setup
+ * code (`EngineSetupFailure`), never another code or the words.
+ */
+export function setupPressProperties(
+  plugin: SetupPlugin,
+  button: SetupButton,
+  stepId: string | undefined,
+  error?: unknown,
+): Props<typeof BuildsEvent.EngineSetupButtonPressed> {
+  const outcome = pressOutcomeOf(error);
+  return {
+    plugin_ref: plugin.ref,
+    button,
+    step_id: setupStepId(plugin, stepId),
+    outcome,
+    code: outcome === PressOutcome.Failed ? errorCodeIn(EngineSetupFailure, error) : null,
+  };
 }
 
 // ── engine setup cards ──────────────────────────────────────────────────────────────────────

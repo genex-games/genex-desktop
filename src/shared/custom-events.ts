@@ -217,6 +217,18 @@ export type CustomEventType = CustomEvent;
 export const DELEGATED_PREFIX = "delegated.";
 export type DelegatedEventType = `delegated.${string}`;
 
+/**
+ * An engine's telemetry: a delegated session's mirrored trace, its activity and its context
+ * readings. They are most of a long chat's log (#933: 167,000 events), and nothing that reads the
+ * conversation, its runs or its queue needs them, so those reads leave them out
+ * (`events.list`'s `omit`). The seed's copy is loop/log-reads.ts `ENGINE_TELEMETRY`.
+ */
+export const ENGINE_TELEMETRY: readonly string[] = [
+  DELEGATED_PREFIX,
+  CustomEvent.SessionActivity,
+  CustomEvent.ContextUsage,
+];
+
 const KNOWN: ReadonlySet<string> = new Set(CUSTOM_EVENT_TYPES);
 
 /** A name the studio writes or reads, a `delegated.<engine>` trace included. */

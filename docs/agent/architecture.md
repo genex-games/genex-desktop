@@ -517,7 +517,7 @@ Keep the seed's tool descriptions accurate to it.
 conversation: it answers only the open queue records per conversation (with the user's message id
 in each, only the last pause, answered or removed messages dropped). The boot repair seeds it, so
 the harness boot right after reads almost nothing. Per message, `handleUserMessage`, `runTurn` and
-`runDelegatedTurn` still read a conversation's full log.
+`runDelegatedTurn` read a conversation's log without engine telemetry (`loop/log-reads.ts`, below).
 
 ### Snapshots and health
 
@@ -996,6 +996,17 @@ managed local runtime; core has no Blender tool of its own.
   context reading independently of history. A missing, legacy or pre-rewind checkpoint is rebuilt
   from one log read without its rewound ranges, then extended in 256-event batches. Bootstrap carries the host thread-status map separately; a
   non-ready harness clears it.
+- **Event kinds.** An engine's telemetry (`ENGINE_TELEMETRY` in
+  [`src/shared/custom-events.ts`](../../src/shared/custom-events.ts): `delegated.*` mirrors,
+  `session_activity`, `context_usage`) is most of a long chat's log (#933: 167,000 events, 18 s and
+  144 MB per full read). `events.list` takes `omit`, and the seed's chat reads
+  (`loop/log-reads.ts`), `events.messages` and main's per-message reads leave it out; a reader of the
+  chat's session reads the whole log only when no `contractor_session` bookmark names one. The store
+  never opens a left-out event whose kind it knows: kinds are learned as events are written, or read
+  in a thread read with `omit`, and kept in a disposable `event-kinds.json` beside the record, saved
+  every 4,096 new kinds. A read with more than 256 unknown kinds learns them alone; another waits.
+  `HarnessHost` aborts a handler's `signal` when its deadline passes or its harness exits, so a
+  read nobody awaits stops.
 - **Run summaries.** [`src/shared/run-summary.ts`](../../src/shared/run-summary.ts) reports work;
   it never gates execution. [`run-summary-reader.ts`](../../src/main/run-summary-reader.ts) reads
   uncapped project conversations without creating chats. Unknown coverage stays unknown; pending

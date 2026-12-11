@@ -19,6 +19,7 @@ import { compactedSummary } from "../compaction-log.ts";
 import { handoverSection } from "../session-compact-prompts.ts";
 import { chatSoFar } from "./lead-session-prompts.ts";
 import type { AnyRecord, HarnessCtx, HarnessEvent, Run } from "../../types/harness.d.ts";
+import { readChatLog } from "../log-reads.ts";
 
 /**
  * Why the host refused a delegation before any engine ran (the error's `code`). The app's copy is
@@ -97,7 +98,7 @@ export function leadSeat({
  * after the handover its compaction wrote when it was compacted (session-compact.ts).
  */
 export async function freshChat(ctx: HarnessCtx, threadId: string): Promise<string> {
-  const listed = await ctx.call(HostMethod.EventsList, { threadId }).catch(() => []);
+  const listed = await readChatLog(ctx, threadId).catch(() => []);
   const events: HarnessEvent[] = Array.isArray(listed) ? listed : [];
   // The messages the host's own `events.messages` would answer: every message event's, in order.
   const lines = events

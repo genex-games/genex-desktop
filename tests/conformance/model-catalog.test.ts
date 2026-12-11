@@ -160,6 +160,42 @@ describe("model catalog", () => {
     assert.ok(!other.defaultModel?.includes("-mlx"));
   });
 
+  it("ranks Qwen 4 right after the Best fit from 64 GB, and only where Ollama can pull it", async () => {
+    // Ollama loads its 20B n-gram table with the weights: 34.4 GB does not fit a 48 GB Mac's budget.
+    for (const ram of [64, 96, 128, 192]) {
+      const { defaultModel, picks } = await recommendModels(machine(ram, true), "0.40.21");
+      assert.equal(defaultModel, "inkling-2-mini:26b-a5b", `${ram} GB`);
+      assert.equal(picks[1]?.model, "qwen4:35b-a3b-nvfp4", `${ram} GB`);
+    }
+    // Unmeasured on any PC: the portable build is under More models there, never ranked.
+    for (const hw of [machine(64, false), machine(192, false), pc(64, [RTX_24, RTX_24]), pc(192, [RTX_24, RTX_24])]) {
+      const { picks, more } = await recommendModels(hw, "0.40.21");
+      assert.ok(!picks.some((p) => p.model.startsWith("qwen4:")), `${hw.platform} ${hw.ramGb} GB ranks Qwen 4`);
+      assert.ok(
+        more.some((p) => p.model === "qwen4:35b-a3b"),
+        `${hw.platform} ${hw.ramGb} GB lists it`,
+      );
+    }
+    const mac48 = await recommendModels(machine(48, true));
+    const qwen48 = mac48.more.find((p) => p.model === "qwen4:35b-a3b-nvfp4");
+    assert.equal(qwen48?.fits, false);
+    assert.equal(qwen48?.needsRamGb, 64);
+    // Ollama 0.40.17 cannot pull it: still listed, never ranked.
+    const old = await recommendModels(machine(64, true), "0.40.17");
+    assert.ok(!old.picks.some((p) => p.model.startsWith("qwen4:")));
+    assert.ok(old.more.some((p) => p.model === "qwen4:35b-a3b-nvfp4"));
+  });
+
+  it("lists Flint 1.1 and Nemotron 3.5 Bolt under More models only, until a machine measures them", async () => {
+    for (const hw of [machine(48, true), machine(128, true), pc(32, [RTX_24])]) {
+      const { picks, more } = await recommendModels(hw);
+      for (const id of ["flint-1.1:40b-a2b", "nemotron-3.5-bolt:74b-a9b"]) {
+        assert.ok(!picks.some((p) => p.model === id), `${id} is never ranked`);
+        assert.equal(more.find((p) => p.model === id)?.fits, true, `${id} fits ${hw.platform} ${hw.ramGb} GB`);
+      }
+    }
+  });
+
   it("puts every other runnable model under More models, with the Mac it needs", async () => {
     const { picks, more } = await recommendModels(machine(32, true));
     assert.ok(picks.every((p) => p.fits));

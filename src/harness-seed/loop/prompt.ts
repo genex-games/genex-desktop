@@ -31,6 +31,7 @@ import { HostMethod } from "./host-methods.ts";
 import { EventKind, RunEvent } from "./run-events.ts";
 import { folderLabelOf } from "./workers/identity.ts";
 import { withoutSteeringBacklog } from "./steering-backlog.ts";
+import { readChatLog } from "./log-reads.ts";
 
 /** What the system prompt stands on besides the tools and the turn's briefing: read once per turn. */
 export interface StandingContext {
@@ -110,7 +111,7 @@ export async function readStanding(
 
 export async function materializePrompt(ctx: HarnessCtx, options: PromptOptions): Promise<MaterializedPrompt> {
   const { threadId, tools } = options;
-  const events = await ctx.call(HostMethod.EventsList, { threadId });
+  const events = await readChatLog(ctx, threadId);
   const messages = eventsToMessages(events);
   const standing = options.standing ?? (await readStanding(ctx, options));
   const { skills, identity, rules, notes, inventory } = standing;

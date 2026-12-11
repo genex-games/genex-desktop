@@ -7,6 +7,7 @@
  *     on the next one — "the studio installs a new tool mid-run and uses it" (M4);
  *  3. an engine that throttles is survived by falling back to a local engine (M2).
  */
+import { RAISED_CONTEXT_TOKENS } from "../../src/shared/ollama-context.ts";
 import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -263,6 +264,17 @@ describe("a local model's context", () => {
     const said = errors.join("\n");
     assert.match(said, /Ollama runs this model with a 4,096-token context/);
     assert.match(said, /OLLAMA_CONTEXT_LENGTH=32768/);
+  });
+
+  // Feedback in usage, 12-08: a new player pressed Raise context, and every turn on the 16K copy was
+  // refused again as too small (10 times in 9 minutes): Genex's instructions and tools alone need
+  // more than 16K at the default threshold, as the advice above already says.
+  it("the context Raise context gives a copy holds the turn's instructions and tools", async () => {
+    const { ended, errors, completions } = await turnWith([
+      { name: "qwen3.6:27b", context_length: RAISED_CONTEXT_TOKENS },
+    ]);
+    assert.equal(ended.status, "ok", errors.join("\n"));
+    assert.equal(completions, 1);
   });
 
   it("a configured context that holds the turn answers as before", async () => {

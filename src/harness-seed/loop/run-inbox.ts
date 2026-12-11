@@ -1,8 +1,8 @@
 import { messageQueueState, type QueueAction } from "./message-queue.ts";
 import type { AnyRecord, HarnessCtx, HarnessEvent } from "../types/harness.d.ts";
-import { HostMethod } from "./host-methods.ts";
 import { EventKind, RunEvent, RunState, SteeringSource } from "./run-events.ts";
 import { fromThePerson, MessageFrom, SteerDelivery } from "./steer-delivery.ts";
+import { readChatLog } from "./log-reads.ts";
 
 /** What a `run_control` record asks of a run. Persisted: never rename a value. */
 export const RunControlAction = {
@@ -165,7 +165,7 @@ export function createRunInbox(
   async function drain() {
     if (draining) return draining;
     draining = (async () => {
-      const events = await ctx.call(HostMethod.EventsList, { threadId, ...(cursor ? { after: cursor } : {}) });
+      const events = await readChatLog(ctx, threadId, cursor);
       for (const event of events) absorbInboxEvent(fold, event, runId);
       const last = events.at(-1);
       if (last) cursor = last.id;

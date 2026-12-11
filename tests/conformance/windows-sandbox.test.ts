@@ -16,6 +16,7 @@ import path from "node:path";
 import { PassThrough } from "node:stream";
 import { describe, it } from "node:test";
 import { setImmediate as turn, setTimeout as delay } from "node:timers/promises";
+import { gunzipSync } from "node:zlib";
 import type { SandboxRuntimeConfig } from "@anthropic-ai/sandbox-runtime";
 import { SandboxFolderKind, SandboxProblemCode, WindowsSetupNeed } from "../../src/shared/boot.ts";
 import { launchGameBridge } from "../../src/main/core/game-bridge-target.ts";
@@ -26,6 +27,7 @@ import {
   SandboxLaunchCode,
   SandboxLaunchError,
   SandboxUnavailableError,
+  sandboxStartFailureCode,
 } from "../../src/substrate/sandbox-unavailable.ts";
 import { ProcessSandbox, type SandboxRuntime } from "../../src/substrate/spawn.ts";
 import {
@@ -472,7 +474,7 @@ describe("an entry on one folder alone", () => {
     const command = folderAceCommand(edits, { SystemRoot: "D:\\Win" });
     assert.equal(command.file, "D:\\Win\\System32\\WindowsPowerShell\\v1.0\\powershell.exe");
     const script = command.env.GENEX_FOLDER_ACE_SCRIPT ?? "";
-    assert.equal(Buffer.from(script, "base64").toString("utf8"), FOLDER_ACE_SCRIPT);
+    assert.equal(gunzipSync(Buffer.from(script, "base64")).toString("utf8"), FOLDER_ACE_SCRIPT);
     const payload = command.env.GENEX_FOLDER_ACES ?? "";
     assert.match(payload, /^[A-Za-z0-9+/=]+$/, "only base64 crosses the process boundary");
     assert.deepEqual(JSON.parse(Buffer.from(payload, "base64").toString("utf8")), edits);
@@ -511,6 +513,18 @@ describe("an entry on one folder alone", () => {
       ["a list is not a line per edit", '[{"ok":true}]\n', 1, null],
       ["a batch refused whole", '{"refused":"the running user holds this SID"}', 1, null],
       ["a refusal without words", '{"ok":false}\n', 1, [{ ok: false, error: "refused" }]],
+      [
+        "a refusal Windows gave as ERROR_ACCESS_DENIED says so by a field, not by its words",
+        '{"ok":false,"error":"Zugriff verweigert","accessDenied":true}\n',
+        1,
+        [{ ok: false, error: "Zugriff verweigert", accessDenied: true }],
+      ],
+      [
+        "a refusal keeps what the sandbox user could still open there",
+        '{"ok":false,"error":"Acceso denegado","accessDenied":true,"open":"C:\\\\x is open to someone"}\n',
+        1,
+        [{ ok: false, error: "Acceso denegado", accessDenied: true, open: "C:\\x is open to someone" }],
+      ],
       [
         "what an edit was doing is no answer of its own",
         '{"phase":"scan"}\n{"phase":"walk","open":null}\n{"ok":true,"ms":9,"open":"the folder passes an allow down"}\n',
@@ -1400,7 +1414,10 @@ Set-Acl -LiteralPath $env:GENEX_ACL_PATH -AclObject $acl`,
     icacls(cookies, "/grant", `*${USERS}:(R)`);
     const [outcome] = (await folderOwnEditor()([denyLater(secret)])) ?? [];
     assert.equal(outcome?.ok && outcome.deferred, undefined, "walked now");
-    assert.equal(outcome?.ok && outcome.open, `${cookies} is open to someone the sandbox user may be`);
+    assert.equal(
+      outcome?.ok && outcome.open,
+      `${cookies} is open to someone the sandbox user may be (an allow for ${USERS})`,
+    );
   });
 
   it("grants a folder and what is in it, and the folder entry above the grants comes and goes beside it", async () => {
@@ -3165,6 +3182,53 @@ describe("Genex's own deny entries", () => {
     await assert.rejects(
       holder(holders, 2, [], { edit: broken }).sync([ssh]),
       /could not set the sandbox user's entries on .*\\\.ssh: Access is denied\./,
+    );
+  });
+
+  // Feedback 12-06: Genex's data moved to a folder on D: that the person's account may not change
+  // the permissions of; the start failed with Windows' words alone and no way out.
+  it("says what to do when Windows will not let the person change a folder's entries at all", async () => {
+    const holders = await tmpDir("windows-denies-");
+    const data = "D:\\Genex";
+    const engineHomes = { path: `${data}\\engine-homes`, deny: DenyAccess.Read, guard: false };
+    const locked: FolderOwnEditor = async (edits) =>
+      edits.map(() => ({ ok: false, error: "Access is denied", accessDenied: true }) as const);
+    const genexData = (dir: string) => dir.startsWith(data);
+    await assert.rejects(holder(holders, 1, [], { edit: locked, genexData }).sync([engineHomes]), (error: unknown) => {
+      assert.ok(error instanceof SandboxLaunchError);
+      assert.equal(error.code, SandboxLaunchCode.OwnEntryRefused);
+      assert.equal(sandboxStartFailureCode(error), SandboxLaunchCode.OwnEntryRefused);
+      assert.match(error.message, /Settings → Storage/);
+      assert.ok(error.message.includes(engineHomes.path), "it names the folder");
+      return true;
+    });
+  });
+
+  // Feedback 12-11: Windows refused the deny on Chrome's profile, where the sandbox user could still
+  // open something; the start told the person to take ownership of their browser's profile.
+  it("says a refused deny on the person's own private data is theirs to allow, never to take over", async () => {
+    const holders = await tmpDir("windows-denies-");
+    const chrome = {
+      path: at("AppData", "Local", "Google", "Chrome", "User Data"),
+      deny: DenyAccess.Read,
+      guard: false,
+    };
+    const open = `${chrome.path}\\Default is open to someone the sandbox user may be (an allow for S-1-5-32-545)`;
+    const locked: FolderOwnEditor = async (edits) =>
+      edits.map(() => ({ ok: false, error: "Acceso denegado", accessDenied: true, open }) as const);
+    const said: string[] = [];
+    const denies = holder(holders, 1, [], { edit: locked, genexData: () => false, log: (line) => said.push(line) });
+    await assert.rejects(denies.sync([chrome]), (error: unknown) => {
+      assert.ok(error instanceof SandboxLaunchError);
+      assert.equal(error.code, SandboxLaunchCode.DenyRefused);
+      assert.equal(sandboxStartFailureCode(error), SandboxLaunchCode.DenyRefused);
+      assert.doesNotMatch(error.message, /owner|Settings → Storage/);
+      assert.ok(error.message.includes(chrome.path), "it names the folder");
+      return true;
+    });
+    assert.ok(
+      said.some((line) => line.includes(open)),
+      "the log says what the sandbox user could still open",
     );
   });
 

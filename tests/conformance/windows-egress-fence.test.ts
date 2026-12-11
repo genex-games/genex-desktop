@@ -100,6 +100,8 @@ interface PatchedSrt {
   verifyWindowsWfpEgress: (opts: {
     srtWin: { exe: string; prependArgs: string[] };
   }) => Promise<{ studioFenceOff?: boolean }>;
+  /** The install advice sandbox-runtime's not-set-up messages carry. */
+  windowsInstallInstructions: (sublayerGuid: string) => string;
 }
 /** A name, not a literal: the package's own types know nothing of the patch. */
 const SRT_PACKAGE: string = "@anthropic-ai/sandbox-runtime";
@@ -125,6 +127,23 @@ describe("Genex's sandbox-runtime patch: the egress check and a waived fence", {
       await assert.rejects(srt.verifyWindowsWfpEgress({ srtWin: failed }), { code: "wfp_verify_inconclusive" });
     } finally {
       setWaiver(undefined);
+    }
+  });
+
+  // Feedback 12-04: a player was told to run `npx sandbox-runtime windows-install`, which needs
+  // Node and a terminal; Genex's own Set up runs that install.
+  it("sends a player to Genex's Set up, never to a command line, when the fence is lost or unproven", async () => {
+    const srt: PatchedSrt = await import(SRT_PACKAGE);
+    const lost = await fakeSrtWin(CONNECTED, 3);
+    const failed = await fakeSrtWin(ERRORED, 1);
+    const said: string[] = [srt.windowsInstallInstructions("{guid}")];
+    for (const srtWin of [lost, failed]) {
+      await srt.verifyWindowsWfpEgress({ srtWin }).catch((error: unknown) => said.push(String(error)));
+    }
+    assert.equal(said.length, 3);
+    for (const advice of said) {
+      assert.match(advice, /Set up or Update in Genex/);
+      assert.doesNotMatch(advice, /npx|srt-win(\.exe)? install/);
     }
   });
 });

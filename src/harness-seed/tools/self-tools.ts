@@ -13,6 +13,7 @@ import path from "node:path";
 import type { AnyRecord, HarnessTool, ToolCtx } from "../types/harness.d.ts";
 import { HostMethod } from "../loop/host-methods.ts";
 import { EventKind, RunEvent } from "../loop/run-events.ts";
+import { ENGINE_TELEMETRY } from "../loop/log-reads.ts";
 
 const str = (description: string) => ({ type: "string", description });
 
@@ -232,7 +233,7 @@ export const tools: HarnessTool[] = [
     description: "What you have changed about yourself, newest last, with the reasons you gave.",
     parameters: { type: "object", properties: { limit: { type: "number", description: "default 20" } } },
     async execute(args, ctx) {
-      const events = await ctx.call(HostMethod.EventsList, {});
+      const events = await ctx.call(HostMethod.EventsList, { omit: [...ENGINE_TELEMETRY] });
       const interesting = new Set<string>([
         RunEvent.SelfEdit,
         RunEvent.ToolInstalled,

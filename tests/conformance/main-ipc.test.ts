@@ -1546,7 +1546,7 @@ describe("the in-window update prompt", () => {
         },
       },
       check: async () => ({ status: UpdateCheckStatus.Off, current: "0.1.0", update: null }),
-      about: () => ({ version: "0.1.0", platform: "darwin", arch: "arm64" }),
+      about: () => ({ version: "0.1.0", platform: "darwin", arch: "arm64", linuxDesktop: null, omarchy: null }),
     });
     const invoke = (channel: string) => listeners.get(channel)!(studio, undefined);
     return { invoke, restarts };
@@ -1556,7 +1556,7 @@ describe("the in-window update prompt", () => {
     for (const fixture of [false, true])
       assert.deepEqual(await updateRig(fixture).invoke("studio:update.about"), {
         ok: true,
-        value: { version: "0.1.0", platform: "darwin", arch: "arm64" },
+        value: { version: "0.1.0", platform: "darwin", arch: "arm64", linuxDesktop: null, omarchy: null },
       });
   });
 

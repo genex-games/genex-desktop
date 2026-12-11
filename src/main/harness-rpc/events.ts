@@ -15,6 +15,11 @@ const MESSAGE = {
     `[turn] a chat turn on ${threadId} failed: ${JSON.stringify(failure)}`,
 } as const;
 
+/** The kinds an `events.list` leaves out, as the editable harness sent them: strings only. */
+function kindsOf(omit: unknown): string[] {
+  return Array.isArray(omit) ? omit.filter((kind): kind is string => typeof kind === "string" && kind !== "") : [];
+}
+
 export function eventsRpc(core: StudioCore, x: CoreInternals) {
   return {
     // — event log —
@@ -32,16 +37,21 @@ export function eventsRpc(core: StudioCore, x: CoreInternals) {
       return latest;
     },
     // A rewound chat reads without its withdrawn rows and sessions (`core/rewind.ts`).
-    [HostMethod.EventsList]: async (p) => {
+    // A read nobody waits for any more stops (`signal`): one past its deadline used to go on
+    // reading a long chat while the harness asked again (#933).
+    [HostMethod.EventsList]: async (p, call) => {
       const threadId = threadOr(core, p.threadId);
+      const omit = kindsOf(p.omit);
       const events = await core.store.listEvents(threadId, {
         ...(p.after ? { after: p.after } : {}),
         ...(p.limit ? { limit: p.limit } : {}),
+        ...(omit.length ? { omit } : {}),
+        ...(call ? { signal: call.signal } : {}),
       });
       return x.rewind.harnessView(threadId, events);
     },
     [HostMethod.EventsHead]: async (p) => core.store.head(threadOr(core, p.threadId)),
-    [HostMethod.EventsMessages]: async (p) => x.rewind.harnessMessages(threadOr(core, p.threadId)),
+    [HostMethod.EventsMessages]: async (p, call) => x.rewind.harnessMessages(threadOr(core, p.threadId), call?.signal),
     [HostMethod.EventsInbox]: async () => inboxOf(core.store).pending(core.store),
     [HostMethod.ThreadMain]: async () => core.mainThread,
     [HostMethod.ThreadList]: async () => core.store.listThreads(),

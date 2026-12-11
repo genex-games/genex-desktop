@@ -53,6 +53,7 @@ import type {
   LiveToolSpec,
   ReferenceFrame,
 } from "../types/host-api.d.ts";
+import { readSessionLog } from "./log-reads.ts";
 
 /** One message to the lead's session: its prompt, who wrote it, and Genex's lines beside it. */
 type LeadAsk = Pick<HarnessDelegateParams, "prompt" | "from" | "notices">;
@@ -313,7 +314,7 @@ const stoppedBeforeAnyTurn = (loopRun: LoopRun): boolean =>
  */
 async function seatTheLead(loopRun: LoopRun): Promise<void> {
   const { ctx, journal, projectDir, run, threadId } = loopRun;
-  const events = await ctx.call(HostMethod.EventsList, { threadId }).catch(() => []);
+  const events = await readSessionLog(ctx, threadId).catch(() => []);
   loopRun.lead = leadSeat({ events, run, folder: projectDir });
   // The chat's own turns send the same text (delegated-turn.ts): one system text for the session.
   loopRun.context = chatContext({

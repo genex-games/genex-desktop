@@ -1032,6 +1032,8 @@ export default {
   "Couldn't download Unity Hub ({why}). Check your connection, then try again.":
     "Unity Hubをダウンロードできませんでした（{why}）。接続を確認して、もう一度試してください。",
   "Couldn't download it. Check your connection.": "ダウンロードできませんでした。接続を確認してください。",
+  "{name}'s download was refused. {name} may not be available in your country or region.":
+    "{name}のダウンロードが拒否されました。お住まいの国や地域では{name}を利用できない可能性があります。",
   "Couldn't download {name}. Check your internet connection and try again.":
     "{name}をダウンロードできませんでした。インターネット接続を確認して、もう一度試してください。",
   "Couldn't drive the route": "ルートを走れませんでした",
@@ -1637,8 +1639,6 @@ export default {
     "Genexがまだ確認していません。確認されると{game}が購入を完了します。二重に請求されることはありません。",
   "Genex installs Epic's launcher itself on Windows only.":
     "GenexがEpicのランチャーを自分でインストールするのはWindowsだけです。",
-  "Genex installs Unity Hub on a Mac only: get it from Unity's page.":
-    "GenexがUnity HubをインストールできるのはMacだけです。Unityのページから入手してください。",
   "Genex is already getting Roblox Studio.": "GenexはすでにRoblox Studioを入手中です。",
   "Genex is already open, or its data folder is locked.":
     "Genexがすでに開いているか、データフォルダーがロックされています。",
@@ -6204,10 +6204,10 @@ export default {
   "The old link will still open the game, for players who already have it too.":
     "古いリンクでも引き続きゲームが開きます。すでに持っているプレイヤーも同じです。",
   "{count, plural, one {# change left} other {# changes left}}": "{count, plural, other {あと#回変更できます}}",
-  "Genex can copy {model} to run with a 16K context. The copy shares its files, so nothing is downloaded.":
-    "Genex は {model} をコンテキスト 16K で動くようにコピーできます。コピーは同じファイルを使うので、何もダウンロードしません。",
+  "Genex can copy {model} to run with a 32K context. The copy shares its files, so nothing is downloaded.":
+    "Genex は {model} をコンテキスト 32K で動くようにコピーできます。コピーは同じファイルを使うので、何もダウンロードしません。",
   "Ollama is unavailable": "Ollama を利用できません",
-  "Raise context to 16K": "コンテキストを 16K に上げる",
+  "Raise context to 32K": "コンテキストを 32K に上げる",
   "Raising…": "上げています…",
   "The chat now uses {model}. Send your message again.":
     "チャットは {model} を使うようになりました。メッセージをもう一度送ってください。",

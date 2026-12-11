@@ -3,6 +3,7 @@
  * knows of Genex for its whole life: its context, said once in its system text (`chatContext`).
  * The person's words reach it as they wrote them; a chat never guesses a different game folder.
  */
+import { DELEGATED_PREFIX } from "./log-reads.ts";
 import { EventKind, RunEvent } from "./run-events.ts";
 import { ProjectTool } from "./folder-facts.ts";
 import { askUser } from "./interview-question.ts";
@@ -191,9 +192,6 @@ function sessionIn(type: unknown, payload: AnyRecord, engine: string | undefined
   if (typeof type === "string" && type.startsWith(DELEGATED_PREFIX)) return mirroredInit(type, payload, engine);
   return null;
 }
-
-/** The prefix of a delegated session's mirrored events (`delegated.<engine>`). */
-const DELEGATED_PREFIX = "delegated.";
 
 /** A delegated session's mirrored `init` event: the session the engine opened. */
 function mirroredInit(type: string, payload: AnyRecord, engine: string | undefined): ContractorSession | null {

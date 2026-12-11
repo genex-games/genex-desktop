@@ -16,6 +16,7 @@ import {
   PluginSourceKind,
 } from "../../shared/plugins.ts";
 import type { PluginMarketplace } from "../../substrate/plugins/marketplace.ts";
+import { asSetupFailure } from "../../substrate/plugins/process.ts";
 import { scanPackage } from "../../substrate/plugins/scan.ts";
 import {
   cloudBuildFromDialog,
@@ -251,7 +252,12 @@ async function runPluginAction(ctx: PluginsContext, p: ActionRequest) {
     const approved = await confirmAction(actionApprovalDialog({ ...words, review: approval, args: p.args }));
     if (!approved) throw new UserCancelledError();
   }
-  const result = await core.plugins.action(p.id, p.name, p.args, await core.pluginBinding(p.project));
+  // A setup step's own code crosses as the app's, for the card's analytics and toast.
+  const result = await core.plugins
+    .action(p.id, p.name, p.args, await core.pluginBinding(p.project))
+    .catch((error: unknown) => {
+      throw asSetupFailure(error);
+    });
   // Fixture profiles never open the browser, whichever plugin action asks.
   if (result?.verifyUrl && opensSignIn(plugin, p.name)) await openGenexPage(ctx.fixtureNativePolicy, result.verifyUrl);
   return result;

@@ -1014,6 +1014,8 @@ export default {
   "Couldn't download Unity Hub ({why}). Check your connection, then try again.":
     "Unity Hub를 다운로드하지 못했어요({why}). 연결을 확인하고 다시 시도하세요.",
   "Couldn't download it. Check your connection.": "다운로드하지 못했어요. 인터넷 연결을 확인하세요.",
+  "{name}'s download was refused. {name} may not be available in your country or region.":
+    "{name} 다운로드가 거부되었어요. 사용 중인 국가나 지역에서는 {name}을(를) 쓸 수 없을 수 있어요.",
   "Couldn't download {name}. Check your internet connection and try again.":
     "{name} 다운로드에 실패했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.",
   "Couldn't drive the route": "경로를 주행하지 못했어요",
@@ -1602,8 +1604,6 @@ export default {
   "Genex hasn’t confirmed it yet. {game} finishes the purchase once it does. You won’t be charged twice.":
     "Genex가 아직 확인하지 않았어요. 확인되면 {game}에서 구매를 마무리해요. 두 번 청구되지 않아요.",
   "Genex installs Epic's launcher itself on Windows only.": "Genex가 Epic 런처를 직접 설치하는 건 Windows에서만이에요.",
-  "Genex installs Unity Hub on a Mac only: get it from Unity's page.":
-    "Genex는 Mac에서만 Unity Hub를 설치해요. Unity 페이지에서 받으세요.",
   "Genex is already getting Roblox Studio.": "Genex가 이미 Roblox Studio를 받고 있어요.",
   "Genex is already open, or its data folder is locked.": "Genex가 이미 열려 있거나 데이터 폴더가 잠겨 있어요.",
   "Genex is connected": "Genex가 연결됐어요",
@@ -6063,10 +6063,10 @@ export default {
   "The old link will still open the game, for players who already have it too.":
     "예전 링크로도 계속 게임이 열려요. 이미 가진 플레이어도 마찬가지예요.",
   "{count, plural, one {# change left} other {# changes left}}": "{count, plural, other {#번 더 바꿀 수 있어요}}",
-  "Genex can copy {model} to run with a 16K context. The copy shares its files, so nothing is downloaded.":
-    "Genex가 {model}을 16K 컨텍스트로 실행되도록 복사할 수 있어요. 복사본은 같은 파일을 쓰니까 아무것도 내려받지 않아요.",
+  "Genex can copy {model} to run with a 32K context. The copy shares its files, so nothing is downloaded.":
+    "Genex가 {model}을 32K 컨텍스트로 실행되도록 복사할 수 있어요. 복사본은 같은 파일을 쓰니까 아무것도 내려받지 않아요.",
   "Ollama is unavailable": "Ollama를 사용할 수 없어요",
-  "Raise context to 16K": "컨텍스트를 16K로 늘리기",
+  "Raise context to 32K": "컨텍스트를 32K로 늘리기",
   "Raising…": "늘리는 중…",
   "The chat now uses {model}. Send your message again.": "이제 채팅이 {model}을 사용해요. 메시지를 다시 보내 주세요.",
   "Couldn’t send the project to Genex: {error}": "프로젝트를 Genex로 보내지 못했어요: {error}",

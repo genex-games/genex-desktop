@@ -1108,6 +1108,40 @@ describe("one session answers the chat (no-coordinator)", () => {
     assert.equal(paused.calls.filter((call) => call.method === HostMethod.RunControl).length, 0, "nothing resumed");
   });
 
+  /**
+   * #933 (khimkistyle-cloud). A Codex chat of 167,000 events, most of them the engine's mirrored
+   * trace, its activity and its context readings, waited 154 seconds before each answer started,
+   * and its reads of the log timed out after five minutes: every message read the whole log, every
+   * body of it, several times over. The chat's reads now leave the engine's telemetry out, and the
+   * host never opens it.
+   */
+  it("LOG1. a message in a long chat reads the chat's log without the engine's telemetry, once a bookmark names its session", async () => {
+    const telemetry = [
+      {
+        type: "custom",
+        event_type: "delegated.codex",
+        payload: { kind: "system", data: { subtype: "init", session_id: "old" } },
+      },
+      { type: "custom", event_type: "session_activity", payload: { phase: "working" } },
+      { type: "custom", event_type: "context_usage", payload: { percent: 40 } },
+    ];
+    const bookmark = {
+      type: "custom",
+      event_type: "contractor_session",
+      payload: { engine: "codex", sessionId: "chat-1", project: "plaza" },
+    };
+    const chat = ownSessionChat({ chatSession: true, since: [...telemetry, bookmark] });
+    await handleUserMessage(chat.studio as never, { ...ownMessage } as never);
+    assert.equal(chat.asked.sessions.length, 1, "the chat's own session answers");
+    assert.equal(chat.asked.sessions[0]?.resume, "chat-1", "it resumes the session the bookmark names");
+    const reads = chat.calls.filter(
+      (call) => call.method === HostMethod.EventsList && (call.params?.threadId ?? OWN_THREAD) === OWN_THREAD,
+    );
+    assert.ok(reads.length > 0, "the turn reads the chat's log");
+    const whole = reads.filter((call) => !call.params?.omit?.includes("delegated."));
+    assert.deepEqual(whole, [], "no read of the chat's log opens the engine's trace");
+  });
+
   it("NC4. a message on Ollama after a finished Loop is a plain chat turn: none of the coordinator's tools", {
     timeout: 120_000,
   }, async () => {

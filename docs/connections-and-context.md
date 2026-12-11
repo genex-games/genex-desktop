@@ -144,7 +144,7 @@ error with the failure, as a failed download keeps its own. There is one job per
 second press joins it and every button follows it (`cli.install`). The page names only which CLI;
 `studio:cli-install.start` is native, so fixture profiles refuse it. Like the person's own terminal,
 the installer runs outside `ProcessSandbox` ([cli-installer.ts](../src/substrate/cli-installer.ts)).
-A failure says why; Settings then adds the vendor's install guide. Sign in with no CLI installed
+A failure says why: a download its vendor refused with 403, or a failed installer whose download host answered 403, says the CLI may not be available in the person's country or region, never to check the connection. Settings then adds the vendor's install guide. Sign in with no CLI installed
 (`requireCodingCli` throws `CodingCliUnavailable` in state `missing`) fails as `missing_cli`, and
 `studio:subscription.signin` answers `missingCli`, so the card offers this Install, not a retry.
 
@@ -200,7 +200,10 @@ plugins and agents never load, as `--pure` kept them out on 1.18) and an empty `
 `XDG_DATA_HOME`, `XDG_STATE_HOME` and `XDG_CACHE_HOME`: on Windows it runs as the sandbox's own
 user, whose home holds no sign-in, so only the free models would run. Its model list is `GET /api/model` from a private `opencode serve`
 started on the host for the listing alone, read until two reads agree (its first answer can come
-before its catalog loads); the sign-in runs `opencode auth login --standalone`.
+before its catalog loads); the sign-in runs `opencode auth login --standalone`. Stop sends SIGTERM to
+the session's whole process group, and SIGKILL three seconds later: the sandbox's shell starts the CLI
+one level down, and a signal to the shell alone left the CLI finishing its turn, its tool calls
+refused, for up to a minute and a half.
 
 OpenCode keeps its own sign-ins (`opencode auth login`, which Sign in runs in a terminal inside its
 Settings row, never the dock, so Settings stays open; when it prints an https page, main keeps the
@@ -246,7 +249,7 @@ signed in the picker starts OpenCode's GPT models with the ones Codex lists (`ru
 against a made-up provider (`opencode-cli-live.test.ts`).
 
 **Pi** ([pi.ts](../src/substrate/engines/pi.ts)) is the Pi coding agent (`pi --mode json`), not the
-`pi-ai` HTTP client. Sign in and `--list-models` run with `--no-extensions --offline`; of Pi's
+`pi-ai` HTTP client. Stop ends a session's whole process group, as for OpenCode. Sign in and `--list-models` run with `--no-extensions --offline`; of Pi's
 sign-in studio uses only which providers hold a subscription sign-in and when each expires, never a
 token (a session gets a copy of the file, below). Ready once `--list-models` lists
 a model; a Pi whose help lacks an option a session passes shows "Update needed" with Pi's guide
@@ -318,7 +321,7 @@ Pi's guide, to install it and to update one too old to run. Account can run `pi 
 
 **Grok Build** ([grok.ts](../src/substrate/engines/grok.ts)) is xAI's coding CLI (`grok`) as a
 delegated engine, metered like OpenCode (`billing: "metered"`): it runs on whatever its own sign-in
-is, so only the person's pick runs it. Grok keeps its sign-in in its home (`$GROK_HOME`, default
+is, so only the person's pick runs it. Stop ends a session's whole process group, as for OpenCode. Grok keeps its sign-in in its home (`$GROK_HOME`, default
 `~/.grok`); Sign in runs `grok login` in a terminal inside its Settings row (Open sign-in page,
 as for OpenCode), which signs in to the person's Grok account in the browser, and Genex reads it
 only to copy it for a Windows session (below). First launch offers it in its "or use" row, with the same Install and Sign in on its own screen
@@ -807,12 +810,15 @@ Resetting policy also refreshes the displayed threshold to its effective inherit
   to Ollama, which answers with its real context. A measured window too small for the instructions
   and tools alone (Ollama's 4,096-token default) fails at once with a `context_too_small`
   failure. It compacts nothing, and its message names a context length that fits and where Ollama
-  sets it. Under it the chat offers Raise context to 16K (`chat/RaiseContextLine.tsx`): Ollama
-  copies the model with `num_ctx` 16384 (`/api/create`, weights shared, `shared/ollama-context.ts`)
+  sets it. Under it the chat offers Raise context to 32K (`chat/RaiseContextLine.tsx`): Ollama
+  copies the model with `num_ctx` 32768 (`/api/create`, weights shared, `shared/ollama-context.ts`)
   and the chat switches to the copy, whose Modelfile context counts as measured before it loads.
+  32K is the size the refusal itself advises: the instructions and tools alone take about 16K
+  tokens, so the 16K copies earlier releases made were refused again on every turn. Such a `-16k`
+  copy gets the offer again, and its copy is named after its original (`qwen3:8b-32k`).
   The engines' list is read again first (`chat/raise-context.ts`), so the pick is never taken for a
   dropped model; `context_raise_finished` counts the presses and `chat_turn_ended`'s
-  `raised_context` marks turns on a copy, so a 16K copy that is still too small shows up.
+  `raised_context` marks turns on a copy (either size), so a copy that is still too small shows up.
 
 ### Compact now
 

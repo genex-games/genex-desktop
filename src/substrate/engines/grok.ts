@@ -1044,9 +1044,11 @@ async function* childEvents(
     stderr = `${stderr}${chunk}`.slice(-STDERR_TAIL_CHARS);
     invocation.onStderr(chunk);
   });
+  // The sandbox starts the CLI under its shell: Stop ends the shell's whole group, or the CLI went on
+  // with its turn on the stdout it shares, long after the shell had ended.
   const onAbort = (): void => {
-    void stopChild(child, { signal: "SIGTERM" });
-    setTimeout(() => void stopChild(child), KILL_GRACE_MS).unref?.();
+    void stopChild(child, { signal: "SIGTERM", group: true });
+    setTimeout(() => void stopChild(child, { group: true }), KILL_GRACE_MS).unref?.();
   };
   if (invocation.signal.aborted) onAbort();
   else invocation.signal.addEventListener("abort", onAbort, { once: true });

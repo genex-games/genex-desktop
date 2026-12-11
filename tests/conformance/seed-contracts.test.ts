@@ -8,6 +8,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { endsSessions as seedEndsSessions } from "../../src/harness-seed/loop/compaction-log.ts";
+import {
+  DELEGATED_PREFIX as seedDelegatedPrefix,
+  ENGINE_TELEMETRY as seedEngineTelemetry,
+} from "../../src/harness-seed/loop/log-reads.ts";
 import * as seedDelegatedTurn from "../../src/harness-seed/loop/delegated-turn.ts";
 import * as seedGenexLines from "../../src/harness-seed/loop/genex-lines.ts";
 import * as seedFolderFacts from "../../src/harness-seed/loop/folder-facts.ts";
@@ -58,6 +62,8 @@ import {
   CUSTOM_EVENT_TYPES,
   CompletionRole,
   CustomEvent,
+  DELEGATED_PREFIX,
+  ENGINE_TELEMETRY,
   LEAD_PART,
   LoopRefusal,
   RunStartRefusal,
@@ -260,6 +266,13 @@ describe("a compaction's end of the chat's sessions (shared/chat-rewind.ts ↔ l
       assert.equal(seedEndsSessions(data), ends);
     });
   }
+});
+
+describe("an engine's telemetry (shared/custom-events.ts ↔ loop/log-reads.ts)", () => {
+  it("leaves out the same kinds of record when a chat's log is read (#933)", () => {
+    assert.deepEqual([...seedEngineTelemetry], [...ENGINE_TELEMETRY]);
+    assert.equal(seedDelegatedPrefix, DELEGATED_PREFIX);
+  });
 });
 
 describe("the run inbox's wrap-up (shared/chat-run.ts ↔ loop/run-inbox.ts)", () => {

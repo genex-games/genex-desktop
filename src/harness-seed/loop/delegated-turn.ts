@@ -62,6 +62,7 @@ import type {
   PluginKindOffer,
   StudioToolSpec,
 } from "../types/host-api.d.ts";
+import { readSessionLog } from "./log-reads.ts";
 
 /** How long a loaded preview settles before it is read, when the studio cannot say whether it is up. */
 const PREVIEW_SETTLE_MS = 1.5 * SECOND_MS;
@@ -740,7 +741,7 @@ async function readChat(ctx: HarnessCtx, options: DelegatedOptions): Promise<Cha
   // This chat's contractor session, if any — follow-ups resume it instead of starting a new
   // mind that only sees the last line ("keep going" with no idea what the game is). Only the
   // chat's latest goes on: one another model answered after missed those turns (chat-continuity.ts).
-  const events = await ctx.call(HostMethod.EventsList, { threadId });
+  const events = await readSessionLog(ctx, threadId);
   const latest = lastContractorSession(events);
   const prior = goesOn(latest, engine);
   // A message sent while the chat was compacted carries the session the compaction ended.

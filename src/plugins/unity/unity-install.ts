@@ -16,7 +16,8 @@ import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { promisify } from "node:util";
 import { MINUTE_MS, SECOND_MS } from "../../shared/duration.ts";
-import { errorMessage } from "../../shared/errors.ts";
+import { CodedError, errorCode, errorMessage } from "../../shared/errors.ts";
+import { EngineSetupFailure } from "../../shared/plugins.ts";
 import { t } from "../../shared/i18n.ts";
 import {
   APP_COPY_MS,
@@ -91,7 +92,6 @@ const MESSAGE = {
     line
       ? t("Unity's install stopped: {line}. Try again, or install it in Unity Hub.", { line })
       : t("Unity's install stopped. Try again, or install it in Unity Hub."),
-  OnlyMac: () => t("Genex installs Unity Hub on a Mac only: get it from Unity's page."),
 } as const;
 
 /**
@@ -218,7 +218,7 @@ async function download(state: Installing, file: string): Promise<void> {
       if (total) job.total = total;
     },
   }).catch((error: unknown) => {
-    throw new Error(MESSAGE.Download(errorMessage(error)));
+    throw new CodedError(EngineSetupFailure.DownloadFailed, MESSAGE.Download(errorMessage(error)));
   });
 }
 
@@ -231,20 +231,24 @@ async function copyIn(deps: InstallDeps, image: string, mount: string, signal: A
     const place = { applications: deps.env.applications, name: HUB_APP, team: UNITY_TEAM_ID, trash };
     await placeApp(deps.run, path.join(mount, HUB_APP), place, signal).catch((error: unknown) => {
       const notSigned = error instanceof AppInstallError && error.problem === AppInstallProblem.NotSigned;
-      throw new Error(notSigned ? MESSAGE.NotUnity() : MESSAGE.Copy(errorMessage(error)));
+      if (notSigned) throw new CodedError(EngineSetupFailure.NotSigned, MESSAGE.NotUnity());
+      throw new CodedError(EngineSetupFailure.CopyFailed, MESSAGE.Copy(errorMessage(error)));
     });
   } finally {
     await deps.run("/usr/bin/hdiutil", ["detach", "-quiet", mount], APP_COPY_MS).catch(() => undefined);
   }
 }
 
-/** Gets Unity Hub: on a Mac Genex installs it; elsewhere Unity's page opens. */
+/**
+ * Gets Unity Hub: on a Mac Genex installs it; elsewhere Unity's page opens, where the person
+ * installs it, and that is the step done (a page that opened is no failure).
+ */
 async function getHub(state: Installing): Promise<void> {
   const { deps } = state;
   if (await findHub(deps.env)) return;
   if (deps.env.platform !== "darwin") {
-    await deps.open(getUnityLaunch(deps.env.platform, undefined));
-    throw new Error(MESSAGE.OnlyMac());
+    await opened(deps, getUnityLaunch(deps.env.platform, undefined));
+    return;
   }
   const folder = folderIn(await state.storage());
   await mkdir(folder, { recursive: true });
@@ -301,17 +305,43 @@ async function editorJob(state: Installing): Promise<InstallJob | null> {
   return { ...job, state: JobState.Failed, why, inHub: true };
 }
 
-/** Keeps an install that could not start as a stopped one, with why, for the card; then refuses with it. */
-async function failEditor(deps: InstallDeps, folder: string, why: string, inHub = false): Promise<never> {
+/**
+ * Keeps an install that could not start as a stopped one, with why, for the card; then refuses
+ * with it and `code`.
+ */
+async function failEditor(
+  deps: InstallDeps,
+  folder: string,
+  failure: { code: EngineSetupFailure; why: string },
+  inHub = false,
+): Promise<never> {
   const record: EditorRecord = { version: "6", pid: -1, startedAt: deps.now().toISOString() };
   await atomicWriteJson(path.join(folder, EDITOR_RECORD), inHub ? { ...record, inHub: true } : record);
-  await writeFile(path.join(folder, EDITOR_LOG), why);
-  throw new Error(why);
+  await writeFile(path.join(folder, EDITOR_LOG), failure.why);
+  throw new CodedError(failure.code, failure.why);
 }
 
 /** Refuses with Stop's own words once the person pressed Stop. */
 function unlessStopped(signal: AbortSignal): void {
-  if (signal.aborted) throw new Error(MESSAGE.YouStopped());
+  if (signal.aborted) throw new CodedError(EngineSetupFailure.Stopped, MESSAGE.YouStopped());
+}
+
+/** Opens `launch` (Hub, or Unity's page) for the person; one that would not open says so in its code. */
+async function opened(deps: InstallDeps, launch: Launch): Promise<void> {
+  await deps.open(launch).catch((error: unknown) => {
+    throw new CodedError(EngineSetupFailure.OpenFailed, errorMessage(error));
+  });
+}
+
+/**
+ * A setup step's failure with a code ({@link EngineSetupFailure}): its own, or the catch-all for
+ * one it threw uncoded, so analytics tells every failed press apart from the others.
+ */
+export async function withSetupCode<T>(step: () => Promise<T>): Promise<T> {
+  return step().catch((error: unknown) => {
+    if (errorCode(error)) throw error;
+    throw new CodedError(EngineSetupFailure.Failed, errorMessage(error));
+  });
 }
 
 /**
@@ -323,11 +353,16 @@ async function startEditor(deps: InstallDeps, hub: string, folder: string, signa
   const listing = ["--", "--headless", "editors", "--releases", "--json", "--architecture", arch];
   const listed = await deps.run(hubProgram(hub), listing, RELEASES_MS, signal).catch((error: unknown) => {
     unlessStopped(signal);
-    return failEditor(deps, folder, MESSAGE.List(errorMessage(error)), true);
+    return failEditor(
+      deps,
+      folder,
+      { code: EngineSetupFailure.ReleasesFailed, why: MESSAGE.List(errorMessage(error)) },
+      true,
+    );
   });
   unlessStopped(signal);
   const version = chooseRelease(releasesIn(listed.out));
-  if (!version) return failEditor(deps, folder, MESSAGE.NoRelease(), true);
+  if (!version) return failEditor(deps, folder, { code: EngineSetupFailure.NoRelease, why: MESSAGE.NoRelease() }, true);
   const args = ["--", "--headless", "install", "--version", version, "--architecture", arch];
   const pid = await deps.start(hubProgram(hub), args, path.join(folder, EDITOR_LOG));
   const record: EditorRecord = { version, pid, startedAt: deps.now().toISOString() };
@@ -344,12 +379,13 @@ async function startEditor(deps: InstallDeps, hub: string, folder: string, signa
 async function installEditor(state: Installing): Promise<void> {
   const { deps } = state;
   const hub = await findHub(deps.env);
-  if (!hub) throw new Error(MESSAGE.NoHub());
+  if (!hub) throw new CodedError(EngineSetupFailure.LauncherMissing, MESSAGE.NoHub());
   if ((await editorJob(state))?.state === JobState.Running) return;
   const folder = folderIn(await state.storage());
   await mkdir(folder, { recursive: true });
   const free = (await deps.freeBytes(deps.env.applications)) / GIGABYTE;
-  if (free < UNITY_SIZE_GB) await failEditor(deps, folder, MESSAGE.Space(free));
+  if (free < UNITY_SIZE_GB)
+    await failEditor(deps, folder, { code: EngineSetupFailure.NoSpace, why: MESSAGE.Space(free) });
   state.hubJob = { kind: JobKind.Editor, state: JobState.Running };
   try {
     await startEditor(deps, hub, folder, state.stop.signal);
@@ -371,15 +407,19 @@ async function signedIn(deps: InstallDeps, stop: AbortSignal): Promise<boolean> 
 /** Opens Unity Hub for the person, where they sign in. */
 async function openHub(deps: InstallDeps): Promise<void> {
   const hub = await findHub(deps.env);
-  if (!hub) throw new Error(MESSAGE.NoHub());
-  await deps.open(getUnityLaunch(deps.env.platform, hub));
+  if (!hub) throw new CodedError(EngineSetupFailure.LauncherMissing, MESSAGE.NoHub());
+  await opened(deps, getUnityLaunch(deps.env.platform, hub));
 }
 
-/** Do it for me: Hub, then the person's sign-in, then the editor. */
+/**
+ * Do it for me: Hub, then the person's sign-in, then the editor. Where Genex only opens Unity's
+ * page for Hub (not a Mac), it ends there: the person installs Hub, and Do it for me pressed again
+ * goes on from there.
+ */
 async function drive(state: Installing): Promise<void> {
   const { deps } = state;
   await getHub(state);
-  if (state.stop.signal.aborted) return;
+  if (state.stop.signal.aborted || !(await findHub(deps.env))) return;
   if (!(await hasLicense(deps.env))) {
     await openHub(deps);
     state.hubJob = { kind: JobKind.SignIn, state: JobState.Running };

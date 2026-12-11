@@ -1090,6 +1090,8 @@ export default {
   "Couldn't download Unity Hub ({why}). Check your connection, then try again.":
     "No se pudo descargar Unity Hub ({why}). Revisa tu conexión y vuelve a intentarlo.",
   "Couldn't download it. Check your connection.": "No se pudo descargar. Revisa tu conexión.",
+  "{name}'s download was refused. {name} may not be available in your country or region.":
+    "Se rechazó la descarga de {name}. Es posible que {name} no esté disponible en tu país o región.",
   "Couldn't download {name}. Check your internet connection and try again.":
     "No se pudo descargar {name}. Revisa tu conexión a internet e inténtalo de nuevo.",
   "Couldn't drive the route": "No se pudo recorrer la ruta",
@@ -1690,8 +1692,6 @@ export default {
     "Genex aún no lo ha confirmado. {game} completará la compra cuando lo haga. No se te cobrará dos veces.",
   "Genex installs Epic's launcher itself on Windows only.":
     "Genex instala el launcher de Epic por sí mismo solo en Windows.",
-  "Genex installs Unity Hub on a Mac only: get it from Unity's page.":
-    "Genex solo instala Unity Hub en Mac: descárgalo desde la página de Unity.",
   "Genex is already getting Roblox Studio.": "Genex ya está obteniendo Roblox Studio.",
   "Genex is already open, or its data folder is locked.": "Genex ya está abierto o su carpeta de datos está bloqueada.",
   "Genex is connected": "Genex está conectado",
@@ -6288,10 +6288,10 @@ export default {
     "El enlace antiguo seguirá abriendo el juego, también para quien ya lo tiene.",
   "{count, plural, one {# change left} other {# changes left}}":
     "{count, plural, one {queda # cambio} other {quedan # cambios}}",
-  "Genex can copy {model} to run with a 16K context. The copy shares its files, so nothing is downloaded.":
-    "Genex puede copiar {model} para que funcione con un contexto de 16K. La copia comparte sus archivos, así que no se descarga nada.",
+  "Genex can copy {model} to run with a 32K context. The copy shares its files, so nothing is downloaded.":
+    "Genex puede copiar {model} para que funcione con un contexto de 32K. La copia comparte sus archivos, así que no se descarga nada.",
   "Ollama is unavailable": "Ollama no está disponible",
-  "Raise context to 16K": "Subir contexto a 16K",
+  "Raise context to 32K": "Subir contexto a 32K",
   "Raising…": "Subiendo…",
   "The chat now uses {model}. Send your message again.": "El chat ahora usa {model}. Envía tu mensaje otra vez.",
   "Couldn’t send the project to Genex: {error}": "No se pudo enviar el proyecto a Genex: {error}",

@@ -10,6 +10,7 @@ import { mkdir, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, it } from "node:test";
 import type { PluginContext } from "../../src/plugin-sdk/index.d.ts";
+import { EngineSetupFailure } from "../../src/shared/plugins.ts";
 import { createUnityBackend, UnityAction, UnityTool } from "../../src/plugins/unity/backend.ts";
 import type { Launch } from "../../src/plugins/unity/editor-launch.ts";
 import { type EditorsEnv, systemEditorsEnv } from "../../src/plugins/unity/editors.ts";
@@ -322,6 +323,89 @@ describe("installing Unity Hub for the person", () => {
     const job = await mac.installer.job();
     assert.equal(job?.state, JobState.Failed);
     assert.match(String(job?.why), /isn't signed by Unity/);
+  });
+});
+
+describe("getting Unity Hub on Windows", () => {
+  /** A Windows PC with no Unity Hub, where Genex opens Unity's page instead of installing Hub. */
+  async function installWindows() {
+    const pc = await installMac({ signedIn: false });
+    pc.deps.env = { ...pc.env, platform: "win32" };
+    return pc;
+  }
+
+  // Analytics 12-05: every Windows press of Download "failed" and showed a red toast, though Unity's page opened.
+  it("opens Unity's page and answers that it did, with no failure on the card", async () => {
+    const pc = await installWindows();
+    await pc.installer.getHub();
+    assert.equal(pc.opened.length, 1);
+    assert.ok(
+      pc.opened[0]?.args.some((arg) => arg.startsWith("https://")),
+      "Unity's download page",
+    );
+    assert.equal(await pc.installer.job(), null);
+  });
+
+  it("ends Do it for me once Unity's page is open, asking for no sign-in and installing nothing", async () => {
+    const pc = await installWindows();
+    pc.installer.setUp();
+    await pc.installer.running();
+    assert.equal(pc.opened.length, 1, "only Unity's page: there is no Hub to open for a sign-in");
+    assert.deepEqual(pc.started, []);
+    assert.equal(await pc.installer.job(), null, "no step failed: the person installs Hub from the page");
+  });
+});
+
+describe("a Unity setup step that fails", () => {
+  // Analytics 12-05: Unity's setup steps failed 7 times in 30 days with no code to tell why.
+  it("says which way it failed in a code beside its words", async () => {
+    const unsigned = await installMac({ team: "ABCDE12345" });
+    await assert.rejects(unsigned.installer.getHub(), { code: EngineSetupFailure.NotSigned });
+    const offline = await installMac();
+    offline.deps.fetch = (async () => {
+      throw new Error("getaddrinfo ENOTFOUND public-cdn.cloud.unity3d.com");
+    }) as typeof fetch;
+    await assert.rejects(offline.installer.getHub(), { code: EngineSetupFailure.DownloadFailed });
+    const noHub = await installMac();
+    await assert.rejects(noHub.installer.installEditor(), { code: EngineSetupFailure.LauncherMissing });
+    await assert.rejects(noHub.installer.openHub(), { code: EngineSetupFailure.LauncherMissing });
+    const full = await installMac({ hub: true, freeGb: 3 });
+    await assert.rejects(full.installer.installEditor(), { code: EngineSetupFailure.NoSpace });
+    const unlisted = await installMac({ hub: true });
+    unlisted.deps.run = async () => ({ out: "[]", err: "" });
+    await assert.rejects(unlisted.installer.installEditor(), { code: EngineSetupFailure.NoRelease });
+    const shut = await installMac({ hub: true });
+    shut.deps.open = async () => {
+      throw new Error("spawn EACCES");
+    };
+    await assert.rejects(shut.installer.openHub(), { code: EngineSetupFailure.OpenFailed });
+  });
+
+  it("answers a press that failed some other way with the catch-all code, through the plugin's action", async () => {
+    const mac = await installMac({ hub: true });
+    mac.deps.freeBytes = async () => {
+      throw Object.assign(new Error("EACCES: permission denied, statfs '/Applications'"), { code: "EACCES" });
+    };
+    mac.deps.open = async () => {
+      throw new Error("spawn EACCES");
+    };
+    const backend = createUnityBackend({
+      now: mac.deps.now,
+      editors: mac.env,
+      open: mac.deps.open,
+      pipeline: undefined as never,
+      processes: undefined as never,
+      idleMs: async () => undefined,
+      install: mac.deps,
+    });
+    const context = pluginContext(mac.storage, { project: "lantern", directory: await realTmp("unity-game-") });
+    await assert.rejects(Promise.resolve(backend.action?.(UnityAction.InstallUnity, {}, context)), {
+      code: EngineSetupFailure.Failed,
+      message: /EACCES/,
+    });
+    await assert.rejects(Promise.resolve(backend.action?.(UnityAction.OpenHub, {}, context)), {
+      code: EngineSetupFailure.OpenFailed,
+    });
   });
 });
 

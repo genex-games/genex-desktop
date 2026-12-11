@@ -13,7 +13,7 @@ import { SendFailure } from "./composer.ts";
 import { ModelInstallProblem, ModelPullProblem } from "./model-install.ts";
 import { ModeSwitchFailure } from "./permissions.ts";
 import { HookRefusal } from "./plugin-hooks.ts";
-import { PluginInstallProblem, PluginStateRefusal } from "./plugins.ts";
+import { EngineSetupFailure, PluginInstallProblem, PluginStateRefusal } from "./plugins.ts";
 import { LiveLoadFailure } from "./preview-contract.ts";
 import { ResumeRefusal } from "./run-state.ts";
 
@@ -39,6 +39,7 @@ export type StudioErrorCode =
   | ResumeRefusal
   | PluginInstallProblem
   | PluginStateRefusal
+  | EngineSetupFailure
   | AssetInventoryFailure
   | AnalyticsSaveRefusal;
 
@@ -64,6 +65,7 @@ export const studioErrorVocabularies = (): ReadonlyArray<Readonly<Record<string,
   ResumeRefusal,
   PluginInstallProblem,
   PluginStateRefusal,
+  EngineSetupFailure,
   AssetInventoryFailure,
   AnalyticsSaveRefusal,
 ];

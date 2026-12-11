@@ -169,7 +169,7 @@ export type ChatTurnEndedProperties = {
   limit_kind?: LimitKind;
   retry_after_bucket?: RetryAfterBucket;
   launched_build: boolean;
-  /** The turn ran on an Ollama copy raised to 16K (`ollama-context.ts`); absent otherwise. */
+  /** The turn ran on an Ollama copy raised to 32K (`ollama-context.ts`); absent otherwise. */
   raised_context?: true;
 };
 
@@ -303,7 +303,7 @@ export type ChatEventProperties = {
   [ChatEvent.ModelPickReplaced]: { engine: EngineRef; reason: ModelReplaced; listed_again: boolean };
   /** A provider's list left out a chat's saved pick, so its models are listed again before the pick counts as gone. */
   [ChatEvent.ModelListReread]: { engine: EngineRef };
-  /** A Raise context to 16K press under an Ollama turn its context refused: whether the copy was made, and how long it took. */
+  /** A Raise context to 32K press under an Ollama turn its context refused: whether the copy was made, and how long it took. */
   [ChatEvent.ContextRaiseFinished]: { outcome: ContextRaiseOutcome; duration_ms: number };
   [ChatEvent.ChatSignInNeeded]: { engine: EngineRef; from: SignInFrom };
   [ChatEvent.SignInCardAction]: { action: SignInAction; engine: EngineRef };

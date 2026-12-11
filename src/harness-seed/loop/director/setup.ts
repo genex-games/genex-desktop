@@ -26,6 +26,7 @@ import {
 import type { AnyRecord, HarnessCtx, Run } from "../../types/harness.d.ts";
 import type { ReferenceFrame } from "../../types/host-api.d.ts";
 import type { LoopRun, LoopRunData, LoopRunState } from "./loop-run.ts";
+import { readChatLog } from "../log-reads.ts";
 
 /** How a run starts: its thread, the run, whether it resumes, and the Loop's clock. */
 export interface LoopStart {
@@ -49,7 +50,7 @@ async function readPriorJournal(
 
 /** The record a resumed run's earlier session closed with (its last `run_finished`), or null. */
 async function earlierReport(ctx: HarnessCtx, threadId: string, runId: string): Promise<AnyRecord | null> {
-  const events = await ctx.call(HostMethod.EventsList, { threadId }).catch(() => []);
+  const events = await readChatLog(ctx, threadId).catch(() => []);
   const close = events.findLast(
     (event) => event.data?.event_type === RunEvent.RunFinished && event.data.payload?.runId === runId,
   );

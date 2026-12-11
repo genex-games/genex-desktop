@@ -97,6 +97,20 @@ export const SandboxLaunchCode = {
    * (the person may not change its permissions), which the session left out to start the rest.
    */
   WriteRefused: "write-refused",
+  /**
+   * Windows: Windows refused, as ERROR_ACCESS_DENIED, an entry Genex must set for the sandbox user
+   * on a folder of its own or a deny that keeps it out of one in Genex's data (the person may not
+   * change that folder's permissions: another account owns it, as one of Genex's data moved onto
+   * another drive). A deny on the person's own private data is {@link DenyRefused}.
+   */
+  OwnEntryRefused: "own-entry-refused",
+  /**
+   * Windows: Windows refused, as ERROR_ACCESS_DENIED, a deny that keeps the sandbox user out of the
+   * person's own private data outside Genex's (a browser's profile, a sign-in store), and the
+   * sandbox user could still open something there. A security program that guards browser data
+   * can do this; taking the folder over is never the way out.
+   */
+  DenyRefused: "deny-refused",
   /** Windows: every port of srt-win's proxy range is reserved by Windows or held by another program. */
   ProxyPortsRefused: "proxy-ports-refused",
   /** Windows: Windows kept refusing to start srt-win as the sandbox user, after Genex tried again. */
@@ -116,6 +130,11 @@ export const SandboxSetupFailure = {
    * `NetUserAdd` failed): a security program, a device-management policy or a password policy.
    */
   UserNotCreated: "sandbox-user-not-created",
+  /**
+   * Windows: the account was made, but Windows refused to hide it from the sign-in screen (srt-win's
+   * write of Winlogon's `SpecialAccounts\UserList` failed): a security program guarding that key.
+   */
+  UserNotHidden: "sandbox-user-not-hidden",
 } as const;
 export type SandboxSetupFailure = (typeof SandboxSetupFailure)[keyof typeof SandboxSetupFailure];
 

@@ -42,6 +42,7 @@ import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { DESIGN_SCHEME } from "../shared/design-board.ts";
+import { linuxSession } from "../shared/linux-desktop.ts";
 import { type ThreadStatusMap, UiEvent } from "../shared/ui-events.ts";
 import { onSoundShortcut } from "./game-sound.ts";
 import type { GameFullScreen } from "./game-full-screen.ts";
@@ -2643,6 +2644,7 @@ async function main(): Promise<void> {
       version: app.isPackaged ? app.getVersion() : null,
       platform: process.platform,
       arch: process.arch,
+      ...linuxSession(process.platform, process.env),
     }),
   });
   setAppMenu();

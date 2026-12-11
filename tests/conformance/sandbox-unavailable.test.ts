@@ -252,6 +252,31 @@ describe("Windows proxy ports", () => {
       SandboxSetupFailure.UserNotCreated,
     );
   });
+
+  // Feedback 12-06 (Windows 10.0.26100): Set up made the account, then Windows refused to hide it from
+  // the sign-in screen (Winlogon's UserList, error 5), and the screen showed srt-win's words alone.
+  it("Windows refusing to hide the sandbox user from the sign-in screen says what to do", () => {
+    const srtWin = (code: string, message: string) => Object.assign(new Error(message), { code });
+    const hidden =
+      "srt-win install: sandbox user provisioning failed: srt-win: error: sandbox user step: provision sandbox user: RegSetValueExW(SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon\\SpecialAccounts\\UserList\\srt-sandbox): WIN32_ERROR(5)";
+    const refused = srtWin("install_user_failed", hidden);
+    const setup = windowsSetupError(refused);
+    assert.ok(setup instanceof SandboxSetupError);
+    assert.equal(setup.code, SandboxSetupFailure.UserNotHidden);
+    assert.equal(setup.windowsError, 5);
+    assert.equal(setup.cause, refused);
+    assert.match(setup.message, /sign-in screen/);
+    assert.match(setup.message, /Windows error 5/);
+    assert.match(setup.message, /security program/);
+    assert.ok(setup.message.endsWith(`(${hidden})`), "srt-win's own words stay, for a report");
+    assert.equal(sandboxStartFailureCode(setup), SandboxSetupFailure.UserNotHidden);
+    for (const error of [
+      srtWin("install_user_failed", hidden.replace("SpecialAccounts\\UserList", "Policies\\System")),
+      srtWin("install_wfp_failed", hidden),
+      new Error(hidden),
+    ])
+      assert.equal(windowsSetupError(error), null, String(error));
+  });
 });
 
 describe("missing Linux tools", () => {

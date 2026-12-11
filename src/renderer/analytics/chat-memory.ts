@@ -44,7 +44,7 @@ export interface AwaitingReply {
 export interface OpenTurn {
   at: number;
   engine: string;
-  /** It runs on an Ollama copy raised to 16K. */
+  /** It runs on an Ollama copy Raise context made (`madeByRaiseContext`). */
   raised?: boolean;
   failure?: string;
   streamed: boolean;

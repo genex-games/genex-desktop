@@ -24,6 +24,7 @@ import { workAskOf, workBudget } from "./work-time.ts";
 import type { AnyRecord, ForwardedCall, HarnessCtx, Host, HostCall } from "../types/harness.d.ts";
 import type { ModelPreferences, RunSpec } from "../types/host-api.d.ts";
 import { type QueueAction, type SteerHandle } from "./message-queue.ts";
+import { ENGINE_TELEMETRY, readChatLog } from "./log-reads.ts";
 
 /** The folder a run builds in when neither the chat nor the interview names one. */
 const FALLBACK_PROJECT = "game";
@@ -116,7 +117,7 @@ async function routeMessage(studio: Studio, action: QueueAction): Promise<RunRec
   // A Stop pressed for this very message (still sending, or waiting at the front) is kept.
   const stoppedFirst = studio.stoppedMessages?.has(String(action.messageId)) === true;
   if (!active && !stoppedFirst) studio.cancels.delete(action.threadId);
-  const previousRun = latestRun(await studio.host.call(HostMethod.EventsList, { threadId: action.threadId }));
+  const previousRun = latestRun(await readChatLog(studio.host, action.threadId));
   return existingRun(action, active, previousRun);
 }
 
@@ -229,7 +230,9 @@ function threadViewCtx(ctx: HarnessCtx, action: QueueAction): HarnessCtx {
       const readsLog = method === HostMethod.EventsList || method === HostMethod.EventsMessages;
       const readsThisThread = readsLog && p?.threadId === action.threadId;
       if (action.messageId && readsThisThread) {
-        const view = conversationThrough(await ctx.call(HostMethod.EventsList, p), action.messageId);
+        // Messages are read from the log without engine telemetry, which they never come from.
+        const asked = method === HostMethod.EventsMessages ? { ...p, omit: [...ENGINE_TELEMETRY] } : p;
+        const view = conversationThrough(await ctx.call(HostMethod.EventsList, asked), action.messageId);
         return method === HostMethod.EventsMessages ? eventsToMessages(view) : view;
       }
       return (ctx.call as ForwardedCall)(method, p);

@@ -36,7 +36,11 @@ import { GENEX_MARK } from "../../src/substrate/engines/genex-mark-prompts.ts";
 import { MessageFrom } from "../../src/shared/engine-requests.ts";
 import { ProcessSandbox } from "../../src/substrate/spawn.ts";
 import { cliName, writeCliLauncher } from "../helpers/external-cli.ts";
+import { stopOutlived } from "../helpers/session-tree.ts";
 import { tmpDir } from "../helpers/tmp.ts";
+
+/** POSIX only: Windows ends a session's tree with taskkill, by its parent ids. */
+const POSIX_ONLY = process.platform === "win32" ? "taskkill already ends the tree on Windows" : false;
 
 /**
  * A stand-in for 2.x's CLI, run by Node: `serve --port <n>` answers on that port to its password
@@ -390,6 +394,24 @@ describe("OpenCode sessions", () => {
       await assert.rejects(async () => {
         for await (const _event of openCodeEvents(sandbox, process.execPath, invocation));
       }, new Error("Error: You must provide a message or a command"));
+    } finally {
+      await sandbox.dispose();
+    }
+  });
+
+  it("Stop ends the whole session, not only the process the sandbox started", { skip: POSIX_ONLY }, async () => {
+    const root = await tmpDir("opencode-stop-tree-");
+    const sandbox = await ProcessSandbox.create({
+      writableRoots: [root],
+      scratchDir: path.join(root, "scratch"),
+      secretPaths: [],
+      enabled: false,
+    });
+    try {
+      const stopped = await stopOutlived(root, (cli, signal) =>
+        openCodeEvents(sandbox, process.execPath, { argv: [cli], cwd: root, prompt: "", env: {}, signal, domains: [] }),
+      );
+      assert.deepEqual(stopped, { outlived: false, running: [] });
     } finally {
       await sandbox.dispose();
     }

@@ -19,6 +19,7 @@ import { MINUTE_MS } from "./time.ts";
 import { SESSION_HANDOVER_ASK } from "./session-compact-prompts.ts";
 import type { CompactResult } from "./compact.ts";
 import type { HarnessCtx, HarnessEvent } from "../types/harness.d.ts";
+import { readSessionLog } from "./log-reads.ts";
 
 /** The handover turn's budget: a reply, not a build. */
 const HANDOVER_TURN_MS = 3 * MINUTE_MS;
@@ -39,7 +40,7 @@ export async function compactSession(
   ctx: HarnessCtx,
   { threadId, engine, model, native = false }: ChatCompaction & { native?: boolean },
 ): Promise<CompactResult | null> {
-  const events: HarnessEvent[] = await ctx.call(HostMethod.EventsList, { threadId });
+  const events: HarnessEvent[] = await readSessionLog(ctx, threadId);
   // Only the chat's latest session is compacted: one another model answered after is not its.
   const found = goesOn(lastContractorSession(events), engine);
   if (!found?.sessionId || !found.project) return null;

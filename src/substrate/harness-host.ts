@@ -18,7 +18,7 @@ import path from "node:path";
 import { atomicWriteJson, ensureDir, listJsonFiles, readJson } from "./fsx.ts";
 import { shortId } from "./ids.ts";
 import { MINUTE_MS, SECOND_MS } from "../shared/duration.ts";
-import { HostRefusal, harnessParamsProblem } from "../shared/harness-api.ts";
+import { type HostCallContext, HostRefusal, harnessParamsProblem } from "../shared/harness-api.ts";
 import {
   BootReason,
   DispatchActionType,
@@ -94,6 +94,8 @@ interface InFlightRpc {
   method: string;
   startedAt: number;
   timer?: NodeJS.Timeout;
+  /** Aborted when nobody waits for the answer any more, so a long read stops instead of piling up (#933). */
+  abandon: AbortController;
 }
 
 interface PendingDispatch {
@@ -119,7 +121,7 @@ function errorData(error: Error & Record<string, unknown>): Record<string, unkno
 }
 
 export interface SubstrateApi {
-  [method: string]: (params: never) => Promise<unknown> | unknown;
+  [method: string]: (params: never, call: HostCallContext) => Promise<unknown> | unknown;
 }
 
 /** Where a self-update stands in its durable record. Persisted: never rename a value. */
@@ -595,7 +597,7 @@ export class HarnessHost {
     const generation = this.#generation;
     const call = this.#track(message.id, message.method);
     try {
-      const value = await handler(message.params as never);
+      const value = await handler(message.params as never, { signal: call.abandon.signal });
       if (this.#settle(message.id, call, generation))
         this.#send({ kind: "rpc-result", id: message.id, ok: true, value: value ?? null });
     } catch (err) {
@@ -613,7 +615,7 @@ export class HarnessHost {
 
   /** Count a call as in flight, and answer it with `RpcDeadline` if its class's deadline passes first. */
   #track(id: number, method: string): InFlightRpc {
-    const call: InFlightRpc = { method, startedAt: this.#now() };
+    const call: InFlightRpc = { method, startedAt: this.#now(), abandon: new AbortController() };
     this.#inFlight.set(id, call);
     const deadlineMs = (this.options.rpcDeadlineMs ?? rpcDeadlineMs)(method);
     if (deadlineMs !== null && deadlineMs > 0) {
@@ -639,6 +641,7 @@ export class HarnessHost {
   #expire(id: number, call: InFlightRpc, deadlineMs: number): void {
     if (this.#inFlight.get(id) !== call) return;
     this.#inFlight.delete(id);
+    call.abandon.abort();
     this.#lastHeartbeat = this.#now();
     this.options.onLog?.(MESSAGE.RpcDeadlineLog(call.method, deadlineMs), "stderr");
     this.#refuseRpc(id, {
@@ -664,7 +667,10 @@ export class HarnessHost {
     this.#stopHeartbeatMonitor();
     this.#child = null;
     // Nobody is awaiting these any more; left counted, they would mute the next self's watchdog.
-    for (const call of this.#inFlight.values()) if (call.timer) clearTimeout(call.timer);
+    for (const call of this.#inFlight.values()) {
+      if (call.timer) clearTimeout(call.timer);
+      call.abandon.abort();
+    }
     this.#inFlight.clear();
     this.#inbox?.close();
     this.#inbox = null;

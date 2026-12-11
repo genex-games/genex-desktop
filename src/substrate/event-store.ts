@@ -16,10 +16,19 @@
 import path from "node:path";
 import { CHAT_PAGE_SIZE, chatContext, type ChatPage } from "../shared/chat-history.ts";
 import { rewindsOf, withdrawnId, withoutRewound } from "../shared/chat-rewind.ts";
-import { EventKind } from "../shared/event-log.ts";
+import { EventKind, kindListed, recordKindOf } from "../shared/event-log.ts";
 import { redactDeep } from "../shared/redact.ts";
 import { rename, stat } from "node:fs/promises";
-import { AsyncLock, atomicWriteJson, ensureDir, listDirs, listJsonFiles, readJson, readJsonIfExists } from "./fsx.ts";
+import {
+  AsyncLock,
+  atomicWriteJson,
+  atomicWriteText,
+  ensureDir,
+  listDirs,
+  listJsonFiles,
+  readJson,
+  readJsonIfExists,
+} from "./fsx.ts";
 import { compareIds, isUuidV7, processUuidv7, uuid7Timestamp, uuidv7, type Uuidv7Generator } from "./ids.ts";
 import {
   type AgentRecord,
@@ -55,6 +64,15 @@ export interface ListOptions {
   limit?: number;
   /** Return the newest matching events, still in ascending order. */
   tail?: boolean;
+  /**
+   * Kinds of event left out (`recordKindOf`; an entry ending in "." names a family). A limit, a
+   * tail and a cursor count only the events kept. Once the store knows an event's kind it never
+   * opens a left-out event's file, so a read of a long chat without its engine telemetry opens
+   * only what it returns (#933).
+   */
+  omit?: readonly string[];
+  /** Stops the read: it opens no more files and rejects with the signal's reason. */
+  signal?: AbortSignal;
 }
 
 /** A derived state of one thread's log, kept by {@link EventStore.foldThread}. */
@@ -95,6 +113,18 @@ const READ_CONCURRENCY = 32;
 const CHAT_CONTEXT_VERSION = 8;
 /** Events folded into the chat context per read while it is rebuilt. */
 const CHAT_CONTEXT_BATCH = 256;
+/** The file beside a thread's record that keeps its events' kinds, so a restart opens none again. */
+const KINDS_FILE = "event-kinds.json";
+/** The kinds file's format; a file of another version is learned again. */
+const KINDS_VERSION = 1;
+/** Unknown kinds a read learns by itself rather than waiting for another read learning many. */
+const LEARN_ALONE_UP_TO = 256;
+/**
+ * Kinds learned since the last save before a read saves them again: a restart opens at most this
+ * many bodies to learn the rest, and a long chat's file (7 MB at 167,000 events) is not rewritten
+ * for every few events it gains.
+ */
+const KINDS_SAVE_EVERY = 4096;
 /** How much of a refused id an error message quotes. */
 const REFUSED_ID_PREVIEW_CHARS = 80;
 /** A thread or artifact id: one path segment of letters, digits, `.`, `_` and `-`. */
@@ -140,6 +170,20 @@ export class EventStore {
    * wrong (a quarantine, a head it does not hold) and listed again from the folder.
    */
   readonly #index = new Map<string, string[]>();
+  /**
+   * Each conversation's event kinds by id (`recordKindOf`), learned as bodies are written, or read
+   * for a thread read with `omit`, and kept in `event-kinds.json` beside its record: what lets a read leave kinds out without
+   * opening their files. An event's body never changes, so an entry stays true. Derived and
+   * disposable: a missing or unreadable file is learned again by reading the bodies.
+   */
+  readonly #kinds = new Map<string, ThreadKinds>();
+  /** One copy of each kind's name, however many events have it. */
+  readonly #kindNames = new Map<string, string>();
+  /**
+   * A read learning many of a thread's kinds: another read with many to learn waits for it instead
+   * of opening the same files; one with a few learns them itself.
+   */
+  readonly #learning = new Map<string, Promise<unknown>>();
   readonly #records = new Map<string, { stamp: string; record: ConversationRecord }>();
   readonly #unreadableRecords = new Set<string>();
   readonly #now: () => number;
@@ -487,6 +531,7 @@ export class EventStore {
       // Atomic per event: a crash here leaves every earlier event intact and loadable.
       await atomicWriteJson(this.eventPath(threadId, id), event);
       this.#indexed(threadId, id);
+      this.#learnKind(threadId, id, data, true);
       written.push(event);
       latest = id;
     }
@@ -513,6 +558,7 @@ export class EventStore {
     const ids = await this.#idsThrough(threadId, head);
     const start = options.after ? countThrough(ids, options.after) : 0;
     const end = countThrough(ids, upTo);
+    if (options.omit?.length) return this.#listKept(threadId, ids.slice(start, end), options.omit, options);
     // Bound references before materializing them: rebuilding a checkpoint reads many small pages
     // of one history, and mapping every remaining id on each page makes that rebuild quadratic.
     // A fractional limit has always returned the next whole row; zero and NaN mean unbounded.
@@ -522,8 +568,103 @@ export class EventStore {
       : ids.slice(start, Math.min(end, start + count));
     return this.#readBodies(
       selected.map((id) => ({ threadId, id })),
-      { ...(options.limit ? { limit: options.limit } : {}), ...(options.tail ? { tail: true } : {}) },
+      {
+        ...(options.limit ? { limit: options.limit } : {}),
+        ...(options.tail ? { tail: true } : {}),
+        ...(options.signal ? { signal: options.signal } : {}),
+      },
     );
+  }
+
+  /**
+   * A read that leaves kinds out: an event whose kind is known and left out is never opened, and a
+   * limit counts kept events, so the whole range is a candidate. What a read learns is saved beside
+   * the thread's record once enough of it is new, so the next start of the app knows it too.
+   */
+  async #listKept(
+    threadId: string,
+    range: readonly string[],
+    omit: readonly string[],
+    options: ListOptions,
+  ): Promise<EventEnvelope[]> {
+    const known = await this.#knownKinds(threadId);
+    options.signal?.throwIfAborted();
+    const candidates = range.filter((id) => !omittedKind(known.byId.get(id), omit));
+    const read = () =>
+      this.#readBodies(
+        candidates.map((id) => ({ threadId, id })),
+        {
+          ...(options.limit ? { limit: options.limit } : {}),
+          ...(options.tail ? { tail: true } : {}),
+          omit,
+          ...(options.signal ? { signal: options.signal } : {}),
+        },
+      );
+    const unknown = candidates.reduce((count, id) => (known.byId.has(id) ? count : count + 1), 0);
+    // A few unknown kinds (the newest events since the last save) are learned by the read itself.
+    // Many are one read's job at a time: another waits for it, then skips what it learned.
+    const earlier = this.#learning.get(threadId);
+    if (unknown > LEARN_ALONE_UP_TO && earlier) {
+      await untilAborted(
+        earlier.catch(() => {}),
+        options.signal,
+      );
+      return this.#listKept(threadId, range, omit, options);
+    }
+    const learning = read();
+    if (unknown > LEARN_ALONE_UP_TO) this.#learning.set(threadId, learning);
+    try {
+      return await learning;
+    } finally {
+      if (this.#learning.get(threadId) === learning) this.#learning.delete(threadId);
+      // Saved before the read answers, so a quit right after it loses nothing it learned.
+      await this.#saveKinds(threadId, known).catch(() => {});
+    }
+  }
+
+  /** A thread's known kinds, with those saved beside its record read in on first use. */
+  async #knownKinds(threadId: string): Promise<ThreadKinds> {
+    const kinds = this.#threadKinds(threadId);
+    if (kinds.loaded) return kinds;
+    const file = path.join(this.threadDir(threadId), KINDS_FILE);
+    const saved = await readJsonIfExists<SavedKinds>(file).catch(() => null);
+    const usable = saved?.version === KINDS_VERSION && typeof saved.kinds === "object" && saved.kinds !== null;
+    for (const [kind, ids] of usable ? Object.entries(saved.kinds) : []) {
+      if (!Array.isArray(ids)) continue;
+      const name = this.#kindName(kind);
+      for (const id of ids) if (typeof id === "string" && !kinds.byId.has(id)) kinds.byId.set(id, name);
+    }
+    kinds.loaded = true;
+    return kinds;
+  }
+
+  /** Save a thread's known kinds, once enough of them are new since the last save. */
+  async #saveKinds(threadId: string, kinds: ThreadKinds): Promise<void> {
+    if (kinds.unsaved < KINDS_SAVE_EVERY || kinds.saving) return;
+    const saving = kinds.unsaved;
+    kinds.saving = true;
+    try {
+      await this.#writeKinds(threadId, kinds);
+    } finally {
+      // Written or failed alike: a disk that refuses it is asked again only after as many more.
+      kinds.unsaved -= saving;
+      kinds.saving = false;
+    }
+  }
+
+  /** Write a thread's known kinds beside its record. */
+  async #writeKinds(threadId: string, kinds: ThreadKinds): Promise<void> {
+    const byKind: Record<string, string[]> = {};
+    for (const [id, kind] of kinds.byId) {
+      const ids = byKind[kind] ?? [];
+      ids.push(id);
+      byKind[kind] = ids;
+    }
+    // A thread removed or moved meanwhile gets no folder back holding only this file.
+    if (!(await stat(this.threadDir(threadId)).catch(() => null))) return;
+    // Compact, unlike the other checkpoints: it is megabytes for a long chat, and a read waits for it.
+    const text = JSON.stringify({ version: KINDS_VERSION, kinds: byKind });
+    await atomicWriteText(path.join(this.threadDir(threadId), KINDS_FILE), text);
   }
 
   /** Read only the selected page bodies; the id index finds them without parsing old messages. */
@@ -570,6 +711,38 @@ export class EventStore {
   }
 
   /**
+   * Remember an event's kind, for reads that leave kinds out. Every write does (a run that writes a
+   * chat's telemetry before anyone reads it leaves nothing to learn); a read only for a thread such
+   * a read has asked about, so reading whole projects (run summaries, a watch's replay) keeps no id
+   * it opened.
+   */
+  #learnKind(threadId: string, id: string, data: EventData, written = false): void {
+    if (!(written || this.#kinds.get(threadId)?.loaded)) return;
+    const kinds = this.#threadKinds(threadId);
+    const kind = recordKindOf(data);
+    if (!kindToLearn(kinds.byId.get(id), kind)) return;
+    kinds.byId.set(id, this.#kindName(kind));
+    kinds.unsaved++;
+  }
+
+  /** A thread's kinds as this store knows them so far. */
+  #threadKinds(threadId: string): ThreadKinds {
+    const known = this.#kinds.get(threadId);
+    if (known) return known;
+    const kinds: ThreadKinds = { byId: new Map(), loaded: false, unsaved: 0, saving: false };
+    this.#kinds.set(threadId, kinds);
+    return kinds;
+  }
+
+  /** The one copy of a kind's name, however many events have it. */
+  #kindName(kind: string): string {
+    const name = this.#kindNames.get(kind);
+    if (name !== undefined) return name;
+    this.#kindNames.set(kind, kind);
+    return kind;
+  }
+
+  /**
    * These events' bodies, in the given order, a bounded number at a time. An entry persisted
    * before appends were validated is skipped, so the thread stays readable. With a `limit`,
    * reading stops once that many are in hand, counted from the end when `tail`; the result is
@@ -577,8 +750,10 @@ export class EventStore {
    */
   async #readBodies(
     wanted: readonly EventRef[],
-    options: { limit?: number; tail?: boolean } = {},
+    options: { limit?: number; tail?: boolean; omit?: readonly string[]; signal?: AbortSignal } = {},
   ): Promise<EventEnvelope[]> {
+    const { omit, signal } = options;
+    signal?.throwIfAborted();
     const order = options.tail ? [...wanted].reverse() : wanted;
     // No limit (or a zero one) reads everything.
     const limit = options.limit || Number.POSITIVE_INFINITY;
@@ -590,6 +765,7 @@ export class EventStore {
     const reads = new Map<number, Promise<EventEnvelope>>();
     let started = 0;
     for (let at = 0; at < order.length; at++) {
+      signal?.throwIfAborted();
       const room = () => started - at < READ_CONCURRENCY && out.length + started - at < limit;
       for (let ref = order[started]; ref && room(); ref = order[started]) reads.set(started++, this.#readEvent(ref));
       const read = reads.get(at);
@@ -597,6 +773,7 @@ export class EventStore {
       if (!read) break;
       const event = await read;
       if (!isEventData(event.data)) continue;
+      if (omit && kindListed(recordKindOf(event.data), omit)) continue;
       out.push(event);
       if (out.length >= limit) return inGivenOrder(out);
     }
@@ -609,19 +786,25 @@ export class EventStore {
       const raw = await readJson<Record<string, unknown>>(this.eventPath(threadId, id));
       const event = normalizeEvent(raw);
       if (event.id !== id || event.thread_id !== threadId || !isEventData(event.data)) throw new Error("Invalid event");
+      this.#learnKind(threadId, id, event.data);
       return event;
     } catch {
+      const data: EventData = {
+        type: EventKind.Error,
+        message:
+          "Stored event is unreadable. Its original file is preserved; restore it from a backup to recover its contents.",
+      };
+      // Known as what it reads as, so later reads do not wait to learn it: an error row is never
+      // left out, so the file is opened again by each read, and once it reads its own kind replaces
+      // this one (`kindToLearn`).
+      this.#learnKind(threadId, id, data);
       return {
         id,
         thread_id: threadId,
         session_id: null,
         turn_id: null,
         created_at: new Date(uuid7Timestamp(id)).toISOString(),
-        data: {
-          type: EventKind.Error,
-          message:
-            "Stored event is unreadable. Its original file is preserved; restore it from a backup to recover its contents.",
-        },
+        data,
       };
     }
   }
@@ -880,6 +1063,23 @@ export class EventStore {
   }
 }
 
+/** One thread's known event kinds (`recordKindOf`), by event id. */
+interface ThreadKinds {
+  byId: Map<string, string>;
+  /** Whether the kinds file beside the thread's record has been read in. */
+  loaded: boolean;
+  /** Kinds learned since the last save. */
+  unsaved: number;
+  /** A save is being written. */
+  saving: boolean;
+}
+
+/** The kinds file: each kind's event ids. */
+interface SavedKinds {
+  version: number;
+  kinds: Record<string, unknown>;
+}
+
 /** One event, by where it lives. */
 interface EventRef {
   threadId: string;
@@ -898,6 +1098,32 @@ function countThrough(ids: readonly string[], id: string): number {
     else hi = mid;
   }
   return lo;
+}
+
+/** `promise`, or the signal's reason as soon as it aborts. */
+function untilAborted<T>(promise: Promise<T>, signal: AbortSignal | undefined): Promise<T> {
+  if (!signal) return promise;
+  signal.throwIfAborted();
+  return new Promise<T>((resolve, reject) => {
+    const abort = () => reject(signal.reason);
+    signal.addEventListener("abort", abort, { once: true });
+    promise.then(resolve, reject).finally(() => signal.removeEventListener("abort", abort));
+  });
+}
+
+/**
+ * Whether a body read as `kind` teaches something new: an event never seen, or one known only as
+ * the unreadable row it once read as (a file locked for a moment, say), so that it is not opened
+ * on every later read once it reads.
+ */
+function kindToLearn(known: string | undefined, kind: string): boolean {
+  if (known === undefined) return true;
+  return known === EventKind.Error && kind !== EventKind.Error;
+}
+
+/** Whether an event of a known kind is one a read leaves out; an unknown kind is read to learn it. */
+function omittedKind(kind: string | undefined, omit: readonly string[]): boolean {
+  return kind !== undefined && kindListed(kind, omit);
 }
 
 /** An event file's id: its name without `.json`. */

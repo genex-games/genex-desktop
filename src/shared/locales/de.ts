@@ -1095,6 +1095,8 @@ export default {
   "Couldn't download Unity Hub ({why}). Check your connection, then try again.":
     "Unity Hub konnte nicht heruntergeladen werden ({why}). Prüf deine Verbindung und versuch es noch mal.",
   "Couldn't download it. Check your connection.": "Download fehlgeschlagen. Prüf deine Verbindung.",
+  "{name}'s download was refused. {name} may not be available in your country or region.":
+    "Der Download von {name} wurde abgelehnt. {name} ist in deinem Land oder deiner Region vielleicht nicht verfügbar.",
   "Couldn't download {name}. Check your internet connection and try again.":
     "{name} konnte nicht heruntergeladen werden. Prüf deine Internetverbindung und versuch es noch mal.",
   "Couldn't drive the route": "Konnte die Strecke nicht abfahren",
@@ -1699,8 +1701,6 @@ export default {
     "Genex hat es noch nicht bestätigt. {game} schließt den Kauf ab, sobald das passiert. Dir wird nichts doppelt berechnet.",
   "Genex installs Epic's launcher itself on Windows only.":
     "Genex installiert Epics Launcher nur unter Windows selbst.",
-  "Genex installs Unity Hub on a Mac only: get it from Unity's page.":
-    "Genex installiert Unity Hub nur auf dem Mac: Lade es von der Unity-Website herunter.",
   "Genex is already getting Roblox Studio.": "Genex holt Roblox Studio bereits.",
   "Genex is already open, or its data folder is locked.":
     "Genex ist schon geöffnet oder sein Datenordner ist gesperrt.",
@@ -6350,10 +6350,10 @@ export default {
     "Der alte Link öffnet das Spiel weiterhin, auch bei allen, die ihn schon haben.",
   "{count, plural, one {# change left} other {# changes left}}":
     "{count, plural, one {noch # Änderung} other {noch # Änderungen}}",
-  "Genex can copy {model} to run with a 16K context. The copy shares its files, so nothing is downloaded.":
-    "Genex kann {model} kopieren, damit es mit 16K Kontext läuft. Die Kopie nutzt dieselben Dateien, es wird also nichts heruntergeladen.",
+  "Genex can copy {model} to run with a 32K context. The copy shares its files, so nothing is downloaded.":
+    "Genex kann {model} kopieren, damit es mit 32K Kontext läuft. Die Kopie nutzt dieselben Dateien, es wird also nichts heruntergeladen.",
   "Ollama is unavailable": "Ollama ist nicht verfügbar",
-  "Raise context to 16K": "Kontext auf 16K erhöhen",
+  "Raise context to 32K": "Kontext auf 32K erhöhen",
   "Raising…": "Wird erhöht…",
   "The chat now uses {model}. Send your message again.":
     "Der Chat nutzt jetzt {model}. Schick deine Nachricht noch mal.",

@@ -208,7 +208,7 @@ export const ModelMenuFrom = {
 } as const;
 export type ModelMenuFrom = (typeof ModelMenuFrom)[keyof typeof ModelMenuFrom];
 
-/** How a Raise context to 16K press ended: Ollama made the copy, or refused. */
+/** How a Raise context to 32K press ended: Ollama made the copy, or refused. */
 export const ContextRaiseOutcome = { Raised: "raised", Failed: "failed" } as const;
 export type ContextRaiseOutcome = (typeof ContextRaiseOutcome)[keyof typeof ContextRaiseOutcome];
 
