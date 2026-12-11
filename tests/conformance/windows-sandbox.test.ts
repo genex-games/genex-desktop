@@ -1414,7 +1414,10 @@ Set-Acl -LiteralPath $env:GENEX_ACL_PATH -AclObject $acl`,
     icacls(cookies, "/grant", `*${USERS}:(R)`);
     const [outcome] = (await folderOwnEditor()([denyLater(secret)])) ?? [];
     assert.equal(outcome?.ok && outcome.deferred, undefined, "walked now");
-    assert.equal(outcome?.ok && outcome.open, `${cookies} is open to someone the sandbox user may be`);
+    assert.equal(
+      outcome?.ok && outcome.open,
+      `${cookies} is open to someone the sandbox user may be (an allow for ${USERS})`,
+    );
   });
 
   it("grants a folder and what is in it, and the folder entry above the grants comes and goes beside it", async () => {
