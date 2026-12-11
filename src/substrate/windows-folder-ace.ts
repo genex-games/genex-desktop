@@ -28,6 +28,7 @@
 import { execFile, execFileSync } from "node:child_process";
 import path from "node:path";
 import { promisify } from "node:util";
+import { gzipSync } from "node:zlib";
 import { MINUTE_MS, SECOND_MS } from "../shared/duration.ts";
 import { errorMessage } from "../shared/errors.ts";
 import { windowsPowerShellEnv } from "./child-env.ts";
@@ -119,7 +120,7 @@ export interface FolderOwnEdit {
  */
 export type FolderAceOutcome =
   | { ok: true; ms?: number; deferred?: true; refused?: string; open?: string }
-  | { ok: false; error: string; timedOut?: true; accessDenied?: true };
+  | { ok: false; error: string; timedOut?: true; accessDenied?: true; open?: string };
 
 /** Applies edits in order and answers one outcome per edit; never throws. */
 export type FolderAceEditor = (edits: readonly FolderAceEdit[]) => Promise<FolderAceOutcome[]>;
@@ -189,7 +190,7 @@ const EDITS_ENV = "GENEX_FOLDER_ACES";
  */
 const SCRIPT_ENV = "GENEX_FOLDER_ACE_SCRIPT";
 /** The command line's whole script: run the one {@link SCRIPT_ENV} carries. */
-const SCRIPT_LOADER = `$ErrorActionPreference = 'Stop'; Invoke-Expression ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($env:${SCRIPT_ENV})))`;
+const SCRIPT_LOADER = `$ErrorActionPreference = 'Stop'; $z = New-Object IO.Compression.GZipStream((New-Object IO.MemoryStream(,[Convert]::FromBase64String($env:${SCRIPT_ENV}))), ([IO.Compression.CompressionMode]::Decompress)); Invoke-Expression (New-Object IO.StreamReader($z, [Text.Encoding]::UTF8)).ReadToEnd()`;
 
 /**
  * Edits each folder's DACL through GetFileSecurityW and SetFileSecurityW, which touch that folder
@@ -314,11 +315,12 @@ function PassesAllowDown($acl) {
 # Administrators or the person running Genex, and every allow in it Unreached. Anything else,
 # no DACL or an entry of a kind not judged here included, answers no.
 function OpensNothing($sd) {
-  if ($null -eq $sd.DiscretionaryAcl -or $UNREACHED -notcontains $sd.Owner) { return $false }
+  if ($null -eq $sd.DiscretionaryAcl) { $script:why = 'no DACL'; return $false }
+  if ($UNREACHED -notcontains $sd.Owner) { $script:why = "owner $($sd.Owner)"; return $false }
   foreach ($ace in $sd.DiscretionaryAcl) {
-    if ($ace -isnot [Security.AccessControl.QualifiedAce]) { return $false }
+    if ($ace -isnot [Security.AccessControl.QualifiedAce]) { $script:why = "an entry of type $($ace.AceType)"; return $false }
     $allow = $ace.AceQualifier -eq [Security.AccessControl.AceQualifier]::AccessAllowed
-    if ($allow -and -not (Unreached $ace.SecurityIdentifier)) { return $false }
+    if ($allow -and -not (Unreached $ace.SecurityIdentifier)) { $script:why = "an allow for $($ace.SecurityIdentifier)"; return $false }
   }
   return $true
 }
@@ -344,7 +346,7 @@ function ClosedBelow($dir) {
       $descriptor = [Convert]::ToBase64String($SCAN_BUFFER, 0, $needed)
       if (-not $judged.Contains($descriptor)) {
         if (-not (OpensNothing (New-Object Security.AccessControl.RawSecurityDescriptor($SCAN_BUFFER, 0)))) {
-          $script:openEntry = "$($item.FullName) is open to someone the sandbox user may be"
+          $script:openEntry = "$($item.FullName) is open to someone the sandbox user may be ($script:why)"
           return $false
         }
         [void]$judged.Add($descriptor)
@@ -360,10 +362,19 @@ function ClosedBelow($dir) {
 # walk could wait).
 function ClosedAt($dir) {
   $needed = 0
-  if (-not $api::GetFileSecurityW($dir, $OWNER_AND_DACL, $SCAN_BUFFER, $SCAN_BUFFER.Length, [ref]$needed)) { return $false }
-  if (-not (OpensNothing (New-Object Security.AccessControl.RawSecurityDescriptor($SCAN_BUFFER, 0)))) { return $false }
+  if (-not $api::GetFileSecurityW($dir, $OWNER_AND_DACL, $SCAN_BUFFER, $SCAN_BUFFER.Length, [ref]$needed)) {
+    $script:openEntry = "Genex could not read who may open $dir"
+    return $false
+  }
+  if (-not (OpensNothing (New-Object Security.AccessControl.RawSecurityDescriptor($SCAN_BUFFER, 0)))) {
+    $script:openEntry = "$dir is open to someone the sandbox user may be ($script:why)"
+    return $false
+  }
   if ($script:closedBelow) { return $true }
-  try { return ClosedBelow $dir } catch { return $false }
+  try { return ClosedBelow $dir } catch {
+    $script:openEntry = "Genex could not list what is under it: $($_.Exception.Message)"
+    return $false
+  }
 }
 # An entry's mask with its generic rights mapped to the file rights they come to.
 function Mapped($mask) {
@@ -600,7 +611,10 @@ foreach ($edit in @($request)) {
   } catch {
     $refusal = $_.Exception
     if (Unneeded $edit $refusal) { $outcome = @{ ok = $true; ms = $watch.ElapsedMilliseconds; refused = $refusal.Message } }
-    else { $outcome = @{ ok = $false; error = $refusal.Message; accessDenied = $refusal.NativeErrorCode -eq $ACCESS_DENIED } }
+    else {
+      $outcome = @{ ok = $false; error = $refusal.Message; accessDenied = $refusal.NativeErrorCode -eq $ACCESS_DENIED }
+      if ($script:openEntry) { $outcome.open = $script:openEntry }
+    }
   }
   Answer ((ConvertTo-Json -InputObject $outcome -Compress) + [char]10)
 }
@@ -618,7 +632,8 @@ export function folderAceCommand(
   env: NodeJS.ProcessEnv = process.env,
 ) {
   const loader = Buffer.from(SCRIPT_LOADER, "utf16le").toString("base64");
-  const script = Buffer.from(FOLDER_ACE_SCRIPT, "utf8").toString("base64");
+  // Gzipped: the script as it is would leave a variable no room inside Windows' 32,767 characters.
+  const script = gzipSync(Buffer.from(FOLDER_ACE_SCRIPT, "utf8")).toString("base64");
   const payload = Buffer.from(JSON.stringify(edits), "utf8").toString("base64");
   const variables: NodeJS.ProcessEnv = { ...windowsPowerShellEnv(env), [SCRIPT_ENV]: script, [EDITS_ENV]: payload };
   return {
@@ -628,13 +643,24 @@ export function folderAceCommand(
   };
 }
 
+/** What a line says the sandbox user could open where an edit's walk could not wait or its refusal mattered. */
+function openField(answer: object): { open?: string } {
+  return "open" in answer && typeof answer.open === "string" ? { open: answer.open } : {};
+}
+
 /** An edit the script did: how long Windows took, whether it left its walk for later, why not, and a refusal it did without. */
 function doneOutcome(answer: object): FolderAceOutcome {
   const ms = "ms" in answer && typeof answer.ms === "number" ? { ms: answer.ms } : {};
   const deferred = "deferred" in answer && answer.deferred === true ? { deferred: true as const } : {};
   const refused = "refused" in answer && typeof answer.refused === "string" ? { refused: answer.refused } : {};
-  const open = "open" in answer && typeof answer.open === "string" ? { open: answer.open } : {};
-  return { ok: true, ...ms, ...deferred, ...refused, ...open };
+  return { ok: true, ...ms, ...deferred, ...refused, ...openField(answer) };
+}
+
+/** An edit Windows refused: its words, whether as ERROR_ACCESS_DENIED, and what stayed open. */
+function refusedOutcome(answer: object): FolderAceOutcome {
+  const error = "error" in answer ? String(answer.error) : MESSAGE.Refused;
+  const denied = "accessDenied" in answer && answer.accessDenied === true ? { accessDenied: true as const } : {};
+  return { ok: false, error, ...denied, ...openField(answer) };
 }
 
 /** What the script says the edit under way is doing, before any outcome of its own. */
@@ -662,14 +688,10 @@ function lineOf(line: string): { outcome: FolderAceOutcome } | { stop: FolderAce
     if ("phase" in answer && !("ok" in answer)) {
       const phase = Object.values(FolderAcePhase).find((one) => one === answer.phase);
       if (!phase) return null;
-      const open = "open" in answer && typeof answer.open === "string" ? { open: answer.open } : {};
-      return { stop: { phase, ...open } };
+      return { stop: { phase, ...openField(answer) } };
     }
     if (!("ok" in answer)) return null;
-    if (answer.ok === true) return { outcome: doneOutcome(answer) };
-    const error = "error" in answer ? String(answer.error) : MESSAGE.Refused;
-    const denied = "accessDenied" in answer && answer.accessDenied === true ? { accessDenied: true as const } : {};
-    return { outcome: { ok: false, error, ...denied } };
+    return { outcome: answer.ok === true ? doneOutcome(answer) : refusedOutcome(answer) };
   } catch {
     return null;
   }

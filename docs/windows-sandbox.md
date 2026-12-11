@@ -168,7 +168,7 @@ the setup screen opens on `git-missing`. What differs from macOS:
   sandbox among them, stamps and cleans up the user's entries, and its cleanup took Genex's on
   `AppData`. The entry is set on that folder alone
   ([`windows-folder-ace.ts`](../src/substrate/windows-folder-ace.ts): `SetFileSecurityW` from one
-  Windows PowerShell run per batch, given two minutes, since on a very slow PC PowerShell alone
+  Windows PowerShell run per batch (its script gzipped into an environment variable, far inside Windows' 32,767 characters), given two minutes, since on a very slow PC PowerShell alone
   took longer than 15 s to start, #862); `icacls`, the fallback only where PowerShell is locked
   down, rewrites everything under the folder as well, and its failure says when its 15 s deadline
   stopped it. A batch that runs out of time is slow, not locked down: it keeps what it finished,
@@ -290,7 +290,11 @@ the setup screen opens on `git-missing`. What differs from macOS:
   unset) stops the start as `own-entry-refused`, told by Windows' code in the batch's answer
   (`accessDenied`), not its words: the agents' start line names the folder and says to move
   Genex's data to a folder of the person's own in Settings → Storage, or to make their account
-  the folder's owner. A per-command
+  the folder's owner. A deny refused so on the person's own private data outside Genex's data (a
+  security program guarding Chrome's `User Data` refused it, and something under it was still
+  open) stops the start as `deny-refused` instead, which says to allow Genex in that program and
+  never to take the folder over; the log names what the sandbox user could still open there
+  (`was still needed:`, the entry and the owner or allow that opens it). A per-command
   deny Genex already sets is not sent again. Without the group, where PowerShell cannot run the
   batch or the running user holds the SID, srt-win sets every grant and deny as before, and the
   log says so (`own entries off`). srt-win keeps a missing deny path (it makes its placeholder), a

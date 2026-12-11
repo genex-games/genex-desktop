@@ -207,6 +207,8 @@ const MESSAGE = {
   WalkFailed: (error: unknown) => `own entries passed down later: ${errorMessage(error)}`,
   OwnEntry: (dir: string, error: unknown) =>
     `could not set the sandbox user's entries on ${dir}: ${errorMessage(error)}`,
+  /** Why a refused edit was still needed: what the sandbox user could open at or under its path. */
+  StillOpen: (dir: string, open: string) => `own entries: ${dir} was still needed: ${open}`,
   SlowOwnEdit: (dir: string, ms: number, open?: string) =>
     `own entries: ${dir} took ${Math.round(ms / SECOND_MS)} s (once; they stay)${open ? `; its walk could not wait: ${open}` : ""}`,
   /** A grant the start did not wait for in full; the walk after the start finishes it. */
@@ -1204,13 +1206,30 @@ function editNotes(edits: readonly FolderOwnEdit[], outcomes: readonly FolderAce
   });
 }
 
+/** An edit Windows refused, and whether it refused it as ERROR_ACCESS_DENIED. */
+interface RefusedEdit {
+  edit: FolderOwnEdit;
+  error: string;
+  final: boolean;
+  denied: boolean;
+  /** What the sandbox user could still open at or under the path, as the script found it. */
+  open?: string;
+}
+
 /**
  * Why an own edit could not be set: one Windows refused as ERROR_ACCESS_DENIED is a folder whose
- * permissions the person may not change, which only they can fix ({@link SandboxLaunchCode.OwnEntryRefused}).
+ * permissions the person may not change, which only they can fix. A deny on their own private data
+ * outside Genex's (a browser's profile) is theirs to allow in what guards it
+ * ({@link SandboxLaunchCode.DenyRefused}); any other is a folder to move or own
+ * ({@link SandboxLaunchCode.OwnEntryRefused}).
  */
-function ownEntryError(dir: string, error: string, accessDenied: boolean): Error {
-  const words = MESSAGE.OwnEntry(dir, error);
-  return accessDenied ? new SandboxLaunchError(SandboxLaunchCode.OwnEntryRefused, words) : new Error(words);
+function ownEntryError(refused: RefusedEdit, genexData: (dir: string) => boolean): Error {
+  const { edit, error, denied } = refused;
+  const words = MESSAGE.OwnEntry(edit.dir, error);
+  if (!denied) return new Error(words);
+  const privateData = edit.deny !== null && edit.grant === null && !genexData(edit.dir);
+  const code = privateData ? SandboxLaunchCode.DenyRefused : SandboxLaunchCode.OwnEntryRefused;
+  return new SandboxLaunchError(code, words);
 }
 
 /**
@@ -1225,6 +1244,7 @@ async function ownEach(
   edits: readonly FolderOwnEdit[],
   retryMs: number,
   log?: (line: string) => void,
+  genexData: (dir: string) => boolean = () => false,
 ): Promise<string[] | null> {
   let pending = [...edits];
   const deferred: string[] = [];
@@ -1233,17 +1253,20 @@ async function ownEach(
     if (!outcomes) return null;
     for (const line of editNotes(pending, outcomes)) log?.(line);
     deferred.push(...pending.filter((_, i) => outcomes[i]?.ok && outcomes[i]?.deferred).map((one) => one.dir));
-    const refused = pending.flatMap((one, i) => {
+    const refused = pending.flatMap((one, i): RefusedEdit[] => {
       const outcome = outcomes[i];
       if (outcome?.ok || !setsEntry(one)) return [];
       if (!outcome) return [{ edit: one, error: MESSAGE.NoAnswer, final: false, denied: false }];
-      return [
-        { edit: one, error: outcome.error, final: outcome.timedOut === true, denied: outcome.accessDenied === true },
-      ];
+      const open = outcome.open === undefined ? {} : { open: outcome.open };
+      const final = outcome.timedOut === true;
+      return [{ edit: one, error: outcome.error, final, denied: outcome.accessDenied === true, ...open }];
     });
     const first = refused[0];
     if (!first) return deferred;
-    if (first.final || attempt >= GRANT_ATTEMPTS) throw ownEntryError(first.edit.dir, first.error, first.denied);
+    if (first.final || attempt >= GRANT_ATTEMPTS) {
+      if (first.open) log?.(MESSAGE.StillOpen(first.edit.dir, first.open));
+      throw ownEntryError(first, genexData);
+    }
     await sleep(retryMs);
     pending = refused.map((r) => r.edit);
   }
@@ -1375,6 +1398,11 @@ export interface OwnAclDeps {
   urgent?: (dir: string) => boolean;
   /** How long a start waits for the other grants (default {@link GRANT_BUDGET_MS}). */
   grantBudgetMs?: number;
+  /**
+   * Whether `dir` is in Genex's own data folder, which the person can move in Settings → Storage;
+   * a refused deny anywhere else keeps out their own private data (default: nowhere).
+   */
+  genexData?: (dir: string) => boolean;
   /** How long a walk after the start may run (default {@link LATE_WALK_TIMEOUT_MS}). */
   walkTimeoutMs?: number;
 }
@@ -1448,9 +1476,9 @@ export function ownAclEntries(holders: string, deps: OwnAclDeps): OwnAclEntries 
    */
   const setAll = async (edits: readonly FolderOwnEdit[], later: readonly FolderOwnEdit[]) => {
     const now = edits.filter((one) => !later.includes(one));
-    const deferred = await ownEach(edit, now, retryMs, deps.log);
+    const deferred = await ownEach(edit, now, retryMs, deps.log, deps.genexData);
     const late = deferred && (await grantsWithin(edit, later, budgetMs, deps.log));
-    const again = late && (await ownEach(edit, late.refused, retryMs, deps.log));
+    const again = late && (await ownEach(edit, late.refused, retryMs, deps.log, deps.genexData));
     return deferred && late && again ? [...deferred, ...late.later, ...again] : null;
   };
   const takeBackAll = () => {
@@ -2562,6 +2590,7 @@ export function windowsSessionFor(
   const own = ownAclEntries(windowsDenyHolders(options.profile), {
     sid: groupSidOnce(() => srtSandboxGroup(options.srtWin)),
     urgent: (dir) => needed.some((root) => insideWindowsPath(root, dir)),
+    genexData: (dir) => options.dataRoot !== undefined && insideWindowsPath(options.dataRoot, dir),
     ...(log ? { log } : {}),
   });
   if (log) void logSrtSteps(log);
