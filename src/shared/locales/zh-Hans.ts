@@ -977,6 +977,8 @@ export default {
   "Couldn't download Unity Hub ({why}). Check your connection, then try again.":
     "无法下载 Unity Hub（{why}）。请检查网络连接，然后重试。",
   "Couldn't download it. Check your connection.": "无法下载。请检查网络连接。",
+  "{name}'s download was refused. {name} may not be available in your country or region.":
+    "{name} 的下载被拒绝。{name} 可能在你所在的国家或地区不可用。",
   "Couldn't download {name}. Check your internet connection and try again.": "无法下载 {name}。请检查网络连接后重试。",
   "Couldn't drive the route": "无法沿路线行驶",
   "Couldn't edit {blueprint}": "无法编辑 {blueprint}",

@@ -1032,6 +1032,8 @@ export default {
   "Couldn't download Unity Hub ({why}). Check your connection, then try again.":
     "Unity Hubをダウンロードできませんでした（{why}）。接続を確認して、もう一度試してください。",
   "Couldn't download it. Check your connection.": "ダウンロードできませんでした。接続を確認してください。",
+  "{name}'s download was refused. {name} may not be available in your country or region.":
+    "{name}のダウンロードが拒否されました。お住まいの国や地域では{name}を利用できない可能性があります。",
   "Couldn't download {name}. Check your internet connection and try again.":
     "{name}をダウンロードできませんでした。インターネット接続を確認して、もう一度試してください。",
   "Couldn't drive the route": "ルートを走れませんでした",

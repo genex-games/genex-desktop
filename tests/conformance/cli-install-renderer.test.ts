@@ -63,3 +63,22 @@ test("a failed update of an app's own copy names the app to update", () => {
   const generic = cliInstallProblemWords({ ...failed, problem: CliInstallProblem.Installer });
   assert.notEqual(cliInstallProblemWords(failed), generic);
 });
+
+test("a download its vendor refused (403) says the vendor refused it, not to check the connection", () => {
+  const refused: CliInstallJob = {
+    provider: "codex",
+    phase: CliInstallPhase.Failed,
+    problem: CliInstallProblem.Download,
+    httpStatus: 403,
+    startedAt: "2026-12-11T03:41:04.000Z",
+  };
+  const unreachable = String(cliInstallProblemWords({ ...refused, httpStatus: undefined }));
+  for (const job of [refused, { ...refused, problem: CliInstallProblem.Installer, provider: "claude-code" as const }]) {
+    const words = String(cliInstallProblemWords(job));
+    assert.notEqual(words, unreachable);
+    assert.doesNotMatch(words, /internet connection/);
+    assert.match(words, /country or region/);
+  }
+  // Any other refusal keeps the words of its problem.
+  assert.equal(cliInstallProblemWords({ ...refused, httpStatus: 500 }), unreachable);
+});
