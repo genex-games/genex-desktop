@@ -6861,4 +6861,9 @@ export default {
   "an AI judge": "AI 裁判",
   "Full window": "完整窗口",
   "Back to the full Genex window, with the game beside the chat": "回到完整的 Genex 窗口，游戏显示在聊天旁边",
+  "{name} {latest} is out with the newest models. The ChatGPT app has {version}.":
+    "{name} {latest} 已发布，带来最新模型。ChatGPT 应用里的是 {version}。",
+  "{name} {latest} is out with the newest models. You have {version}.":
+    "{name} {latest} 已发布，带来最新模型。你现在是 {version}。",
+  "Install {name} {latest}": "安装 {name} {latest}",
 } satisfies LocaleCatalog;

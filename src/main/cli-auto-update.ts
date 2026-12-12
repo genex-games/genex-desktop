@@ -70,8 +70,9 @@ async function check(deps: CliAutoUpdateDeps): Promise<{ code: CliAutoUpdateOutc
   if (deps.busy()) return { code: CliAutoUpdateOutcome.Busy };
   const selected = await deps.selected();
   if (!selected) return { code: CliAutoUpdateOutcome.NoCli };
-  if (!(await deps.owned(selected.path))) return { code: CliAutoUpdateOutcome.NotOwned };
+  // Read for every Codex: Settings offers an update of one Genex does not keep current itself.
   const latest = await deps.latest();
+  if (!(await deps.owned(selected.path))) return { code: CliAutoUpdateOutcome.NotOwned };
   if (!selected.version || !latest) return { code: CliAutoUpdateOutcome.Unknown };
   if (meetsMinimumVersion(selected.version, latest)) return { code: CliAutoUpdateOutcome.Current };
   // The answers took a moment: work may have started meanwhile.

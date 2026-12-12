@@ -55,6 +55,7 @@ import {
 import { createCommandOutput, type CommandOutput } from "./command-output.ts";
 import { createCommandRunsStore, terminalChanged, type CommandRunsStore } from "./command-runs.ts";
 import { createEnginesStore, enginesLoaded, type EnginesStore } from "./engines.ts";
+import { followProviderDefaults } from "../follow-default.ts";
 import { createEventLogStore, type EventLogStore } from "./event-log.ts";
 import {
   createLaunchStore,
@@ -312,6 +313,15 @@ function gameAnalyticsFor(api: StudioApi, people: PeopleStore, host: StoresHost)
   return store;
 }
 
+/** The engines store; each list it takes moves fresh chats' picks to a provider's new default. */
+function enginesFor(api: StudioApi, storage: KeyValueStorage | null): EnginesStore {
+  const store = createEnginesStore(api);
+  store.subscribe((state, before) => {
+    if (state.list !== before.list) followProviderDefaults(storage, state.list);
+  });
+  return store;
+}
+
 function createStores(api: StudioApi, host: StoresHost): Stores {
   const { storage, timers, visibility } = host;
   const publication = createPublicationBatch(unstable_batchedUpdates);
@@ -325,7 +335,7 @@ function createStores(api: StudioApi, host: StoresHost): Stores {
       publish: publication.publish,
     }),
     library: createLibraryStore(api, timers, visibility, publication.publish),
-    engines: createEnginesStore(api),
+    engines: enginesFor(api, storage),
     plugins: createPluginsStore(api),
     // A change from a card's menu shows on a profile's cards too.
     play: createPlayStore(api, storage, Date.now, (gameId, next) => people.gameChanged(gameId, next)),

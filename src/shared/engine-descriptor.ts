@@ -5,6 +5,7 @@ import type { ModelCatalogStatus } from "./model-catalog.ts";
  * `substrate/engines/types.ts` re-exports the status and account types for engine code.
  */
 import type { CodingCliStatus } from "./coding-cli.ts";
+import type { CliInstallKind } from "./cli-install.ts";
 import type { LocalServerInfo } from "./local-server.ts";
 import type { ProviderInfo } from "./providers.ts";
 import type { ProviderUsage } from "./provider-usage.ts";
@@ -69,7 +70,15 @@ export interface EngineAccount {
   variable?: string;
   /** What signing out of Studio's own login leaves: the Terminal login, or no connection. */
   afterSignOut: "terminal" | "signed-out";
-  cli: { state: CodingCliStatus["state"]; version?: string; path?: string };
+  cli: {
+    state: CodingCliStatus["state"];
+    version?: string;
+    path?: string;
+    /** Codex only: who installed the selected copy, and so who updates it. */
+    install?: CliInstallKind;
+    /** Codex only: the latest stable release, when it is newer than `version`. */
+    latest?: string;
+  };
 }
 
 export interface EngineDescriptor {

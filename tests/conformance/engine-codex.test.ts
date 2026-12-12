@@ -32,6 +32,7 @@ import { NeverTouchKind } from "../../src/substrate/engines/never-touch.ts";
 import { planModeNote } from "../../src/substrate/engines/codex-prompts.ts";
 import { GENEX_MARK } from "../../src/substrate/engines/genex-mark-prompts.ts";
 import { MessageFrom } from "../../src/shared/engine-requests.ts";
+import { CliInstallKind } from "../../src/shared/cli-install.ts";
 import { PermissionMode } from "../../src/shared/permissions.ts";
 import { spawn } from "node:child_process";
 import { tmpDir } from "../helpers/tmp.ts";
@@ -877,6 +878,27 @@ describe("codex engine", () => {
     const status = await missing.status();
     assert.equal(status.code, "not_installed");
     assert.match(status.remedy ?? "", /codex/i);
+  });
+
+  it("names who installed its Codex, and the latest release only when it is newer", async () => {
+    const root = await tmpDir("studio-codex-currency-");
+    const engine = (latest: string | null) =>
+      new CodexEngine({
+        resolveCli: async (provider) => ({
+          ...(await fixtureCodingCli(provider)),
+          status: { ...(await fixtureCodingCli(provider)).status, version: "codex-cli 0.169.1" },
+        }),
+        engineHome: path.join(root, "engine-home"),
+        systemHome: path.join(root, "system-home"),
+        latestCli: () => latest,
+        installKind: async () => CliInstallKind.App,
+      });
+    const behind = (await engine("0.177.3").account()).cli;
+    assert.equal(behind.install, CliInstallKind.App);
+    assert.equal(behind.latest, "0.177.3");
+    assert.equal((await engine("0.169.1").account()).cli.latest, undefined);
+    assert.equal((await engine("0.160.0").account()).cli.latest, undefined);
+    assert.equal((await engine(null).account()).cli.latest, undefined);
   });
 
   it("refuses an API-key login: D8 says subscription, and a key is a bill nobody agreed to", async () => {

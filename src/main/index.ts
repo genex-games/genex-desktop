@@ -1053,6 +1053,8 @@ const optionalStand = (genexStand: GenexStand | undefined): Pick<StudioCoreOptio
 
 /** Computer control (cua-driver), made with the first core: one registry, stopped on quit. */
 let desktop: DesktopControl | undefined;
+/** The latest stable Codex release, as the background check last read it (`startCodexAutoUpdate`). */
+let codexLatest: string | null = null;
 
 async function createCore(userData: string): Promise<StudioCore> {
   desktop ??= createDesktopControl({ automated: isSmoke || isSelfTest, resources });
@@ -1060,6 +1062,8 @@ async function createCore(userData: string): Promise<StudioCore> {
   const launch = launchCoreOptions();
   const studio: StudioCore = new StudioCore({
     renderGameCover,
+    // Settings offers an update of a Codex that Genex does not update itself once a newer one is out.
+    codexLatest: () => codexLatest,
     // Google's page for verifying an Antigravity account (a fixture profile's engines open none).
     openPage: (url: string) => shell.openExternal(url),
     // Read at send time, once the core exists: Play's catalog and account hang off it.
@@ -2427,7 +2431,14 @@ function startCodexAutoUpdate(studio: StudioCore, installs: CliInstalls): void {
           return cli?.state === CodingCliState.Ready && cli.path ? { path: cli.path, version: cli.version } : null;
         },
         owned: (executable) => installedByCodexInstaller(executable),
-        latest: () => latestCodexVersion(net.fetch),
+        latest: async () => {
+          const version = await latestCodexVersion(net.fetch);
+          if (version && version !== codexLatest) {
+            codexLatest = version;
+            pushUiEvent({ type: UiEvent.EnginesChanged, payload: { engine: EngineId.Codex } });
+          }
+          return version;
+        },
         busy: () => installs.busy(),
         update: async (provider, operation) => {
           installs.start(provider, operation);

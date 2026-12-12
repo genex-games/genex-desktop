@@ -13,6 +13,7 @@ import { CodingCliState } from "../../shared/coding-cli.ts";
 import { EngineStatusCode, EngineStatusReason } from "../../shared/engine-descriptor.ts";
 import { t } from "../../shared/i18n.ts";
 import { EngineId } from "../../shared/providers.ts";
+import { CliInstallKind } from "../../shared/cli-install.ts";
 import {
   reportAccountChanged,
   reportProviderPress,
@@ -600,6 +601,57 @@ function CatalogLine({
 }
 
 /**
+ * A newer Codex is out and Genex does not update this one by itself: say so with the one button
+ * that gets it. An npm, Homebrew or other copy updates in place; the ChatGPT app's copy cannot,
+ * so Install puts OpenAI's own Codex beside it, which Genex then runs and keeps current. OpenAI's
+ * installer's copy says nothing: Genex updates it in the background.
+ */
+function NewerCliLine({
+  engine,
+  words,
+  install,
+  act,
+}: {
+  engine: EngineDescriptor;
+  words: ProviderWords;
+  install: RowInstall;
+  act: RowActions;
+}): JSX.Element | null {
+  const cli = engine.account?.cli;
+  if (!cli?.latest || !cli.version || cli.install === undefined || cli.install === CliInstallKind.Installer)
+    return null;
+  const inApp = cli.install === CliInstallKind.App;
+  const line = inApp
+    ? t("{name} {latest} is out with the newest models. The ChatGPT app has {version}.", {
+        name: words.name,
+        latest: cli.latest,
+        version: cli.version,
+      })
+    : t("{name} {latest} is out with the newest models. You have {version}.", {
+        name: words.name,
+        latest: cli.latest,
+        version: cli.version,
+      });
+  const label = inApp
+    ? t("Install {name} {latest}", { name: words.name, latest: cli.latest })
+    : t("Update {name}", { name: words.name });
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-body-sm text-muted-foreground" data-newer-cli={engine.id}>
+      <span>{line}</span>
+      <Button
+        disabled={install.installing}
+        onClick={() => {
+          act.press(inApp ? ProviderAction.Install : ProviderAction.Update);
+          void (inApp ? install.install() : install.update());
+        }}
+      >
+        {install.installing ? t("Installing…") : label}
+      </Button>
+    </div>
+  );
+}
+
+/**
  * The provider's accounts as tabs under its name: the one in use is selected, another runs from the
  * next message once clicked (signing in on the web first when it is signed out), and + adds one.
  */
@@ -726,6 +778,7 @@ function ProviderRow({
       {/* The model catalog belongs to a connected account; a signed-out row keeps its one Sign in action. */}
       {connected && (
         <>
+          <NewerCliLine engine={engine} words={words} install={install} act={act} />
           <CatalogLine engine={engine} engineId={engineId} install={install} act={act} />
           <PickerModels engine={engine} name={words.name} />
         </>

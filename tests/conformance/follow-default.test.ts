@@ -1,0 +1,123 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { followProviderDefaults } from "../../src/renderer/follow-default.ts";
+import { modelKey } from "../../src/renderer/model-key.ts";
+import { STORAGE_KEYS, storageKeyFor } from "../../src/renderer/storage.ts";
+import { EngineId } from "../../src/shared/providers.ts";
+
+function memoryStorage(entries: Record<string, string> = {}) {
+  const map = new Map(Object.entries(entries));
+  return {
+    map,
+    getItem: (key: string) => map.get(key) ?? null,
+    setItem: (key: string, value: string) => void map.set(key, value),
+    removeItem: (key: string) => void map.delete(key),
+  };
+}
+
+const row = (id: string, providerDefault = false, resolvedModel?: string) => ({
+  id,
+  label: id,
+  contextWindow: 0,
+  supportsTools: true,
+  supportsVision: true,
+  ...(providerDefault ? { providerDefault } : {}),
+  ...(resolvedModel ? { resolvedModel } : {}),
+});
+
+/** Codex 0.169.1's list: GPT-6.2-Sol is the default. */
+const CODEX_OLD = {
+  id: EngineId.Codex,
+  models: [row("gpt-6.2-sol", true), row("gpt-6.2-astra"), row("gpt-6.1-terra"), row("gpt-6-luna")],
+};
+/** Codex 0.177.3's list: GPT-6.3-Astra took over as the default. */
+const CODEX_NEW = {
+  id: EngineId.Codex,
+  models: [row("gpt-6.3-astra", true), row("gpt-6.2-sol"), row("gpt-6.1-terra"), row("gpt-6-luna")],
+};
+const codex = (model: string) => modelKey(EngineId.Codex, model);
+
+test("a fresh chat's pick moves to the new default when it was the old one", () => {
+  const storage = memoryStorage({ [STORAGE_KEYS.lastModel]: codex("gpt-6.2-sol") });
+  followProviderDefaults(storage, [CODEX_OLD]);
+  assert.equal(storage.getItem(STORAGE_KEYS.lastModel), codex("gpt-6.2-sol"));
+  followProviderDefaults(storage, [CODEX_NEW]);
+  assert.equal(storage.getItem(STORAGE_KEYS.lastModel), codex("gpt-6.3-astra"));
+});
+
+test("a model chosen over the default stays chosen when the default changes", () => {
+  const storage = memoryStorage({ [STORAGE_KEYS.lastModel]: codex("gpt-6-luna") });
+  followProviderDefaults(storage, [CODEX_OLD]);
+  followProviderDefaults(storage, [CODEX_NEW]);
+  assert.equal(storage.getItem(STORAGE_KEYS.lastModel), codex("gpt-6-luna"));
+});
+
+test("a pick moves once: going back to the old model by hand afterwards stays", () => {
+  const storage = memoryStorage({ [STORAGE_KEYS.lastModel]: codex("gpt-6.2-sol") });
+  followProviderDefaults(storage, [CODEX_OLD]);
+  followProviderDefaults(storage, [CODEX_NEW]);
+  storage.setItem(STORAGE_KEYS.lastModel, codex("gpt-6.2-sol"));
+  followProviderDefaults(storage, [CODEX_NEW]);
+  assert.equal(storage.getItem(STORAGE_KEYS.lastModel), codex("gpt-6.2-sol"));
+});
+
+test("Studio's own pick follows the default the same way", () => {
+  const storage = memoryStorage({ [STORAGE_KEYS.studioChatModel]: codex("gpt-6.2-sol") });
+  followProviderDefaults(storage, [CODEX_OLD]);
+  followProviderDefaults(storage, [CODEX_NEW]);
+  assert.equal(storage.getItem(STORAGE_KEYS.studioChatModel), codex("gpt-6.3-astra"));
+});
+
+test("an existing chat's own pick is never moved", () => {
+  const chat = storageKeyFor.threadModel("thread-1");
+  const storage = memoryStorage({ [chat]: codex("gpt-6.2-sol") });
+  followProviderDefaults(storage, [CODEX_OLD]);
+  followProviderDefaults(storage, [CODEX_NEW]);
+  assert.equal(storage.getItem(chat), codex("gpt-6.2-sol"));
+});
+
+test("before any default was seen, a pick from the replaced generation moves and an older one stays", () => {
+  const replaced = memoryStorage({ [STORAGE_KEYS.lastModel]: codex("gpt-6.2-sol") });
+  followProviderDefaults(replaced, [CODEX_NEW]);
+  assert.equal(replaced.getItem(STORAGE_KEYS.lastModel), codex("gpt-6.3-astra"));
+
+  for (const kept of ["gpt-6.1-terra", "gpt-6-luna", "default"]) {
+    const storage = memoryStorage({ [STORAGE_KEYS.lastModel]: codex(kept) });
+    followProviderDefaults(storage, [CODEX_NEW]);
+    assert.equal(storage.getItem(STORAGE_KEYS.lastModel), codex(kept), kept);
+  }
+});
+
+test("another provider's pick and a list naming no default change nothing", () => {
+  const claude = modelKey(EngineId.ClaudeCode, "opus");
+  const storage = memoryStorage({ [STORAGE_KEYS.lastModel]: claude });
+  followProviderDefaults(storage, [CODEX_OLD, CODEX_NEW]);
+  assert.equal(storage.getItem(STORAGE_KEYS.lastModel), claude);
+
+  const unnamed = memoryStorage({ [STORAGE_KEYS.lastModel]: codex("gpt-6.2-sol") });
+  followProviderDefaults(unnamed, [{ id: EngineId.Codex, models: [row("default"), row("gpt-6.3-astra")] }]);
+  assert.equal(unnamed.getItem(STORAGE_KEYS.lastModel), codex("gpt-6.2-sol"));
+  assert.equal(unnamed.getItem(storageKeyFor.providerDefault(EngineId.Codex)), null);
+});
+
+test("Claude Code's alias rows follow its default by the model they resolve to", () => {
+  const before = {
+    id: EngineId.ClaudeCode,
+    models: [row("opus", true, "claude-opus-5"), row("claude-fable-5-1", false, "claude-fable-5-1")],
+  };
+  const after = {
+    id: EngineId.ClaudeCode,
+    models: [row("opus", true, "claude-opus-5-5"), row("claude-opus-5", false, "claude-opus-5")],
+  };
+  const storage = memoryStorage({ [STORAGE_KEYS.lastModel]: modelKey(EngineId.ClaudeCode, "opus") });
+  followProviderDefaults(storage, [before]);
+  followProviderDefaults(storage, [after]);
+  // The alias already runs the new Opus: nothing to move.
+  assert.equal(storage.getItem(STORAGE_KEYS.lastModel), modelKey(EngineId.ClaudeCode, "opus"));
+
+  const pinned = memoryStorage({ [STORAGE_KEYS.lastModel]: modelKey(EngineId.ClaudeCode, "claude-opus-5") });
+  followProviderDefaults(pinned, [before]);
+  followProviderDefaults(pinned, [after]);
+  // The old default picked by its own id moves to the alias that now runs the new one.
+  assert.equal(pinned.getItem(STORAGE_KEYS.lastModel), modelKey(EngineId.ClaudeCode, "opus"));
+});

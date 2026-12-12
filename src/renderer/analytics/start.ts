@@ -8,6 +8,7 @@ import type { AppAbout } from "../../shared/app-update.ts";
 import { EngineStatusCode } from "../../shared/engine-descriptor.ts";
 import type { EngineDescriptor } from "../../shared/engine-descriptor.ts";
 import { currentLocale } from "../../shared/i18n.ts";
+import { EngineId } from "../../shared/providers.ts";
 import type { SessionState } from "../state/session.ts";
 import { SessionStatus } from "../state/session.ts";
 import type { Studio } from "../state/studio.ts";
@@ -85,6 +86,7 @@ export function startUsageAnalytics(
       engines_ready: ready,
       engines_ready_count: ready.length,
       any_model_ready: ready.length > 0,
+      ...codexInstall(list),
     });
   };
   const offEngines = app.engines.subscribe(guarded((state) => engines(state.list)));
@@ -99,6 +101,12 @@ export function startUsageAnalytics(
     offPeople();
     offObservers();
   };
+}
+
+/** Who installed the Codex Genex runs, and whether a newer one is out. */
+function codexInstall(list: readonly EngineDescriptor[]): Pick<SuperProperties, "codex_install" | "codex_behind"> {
+  const cli = list.find((engine) => engine.id === EngineId.Codex)?.account?.cli;
+  return { codex_install: cli?.install ?? null, codex_behind: cli?.latest !== undefined };
 }
 
 /**

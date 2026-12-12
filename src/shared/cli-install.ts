@@ -32,6 +32,20 @@ export const CliInstallProblem = {
 export type CliInstallProblem = (typeof CliInstallProblem)[keyof typeof CliInstallProblem];
 
 /**
+ * Who put the selected Codex on this computer, and so who keeps it current: OpenAI's installer
+ * (Genex updates it by itself), npm, Homebrew, the ChatGPT app, or something else. Sent to the
+ * renderer and to analytics: never rename a value.
+ */
+export const CliInstallKind = {
+  Installer: "installer",
+  Npm: "npm",
+  Homebrew: "homebrew",
+  App: "app",
+  Other: "other",
+} as const;
+export type CliInstallKind = (typeof CliInstallKind)[keyof typeof CliInstallKind];
+
+/**
  * The systems a CLI's vendor publishes no installer for that Genex can run: OpenCode installs on
  * Windows only through a package manager (Chocolatey, Scoop or npm), never a PowerShell script,
  * and Pi installs only through npm on every system.

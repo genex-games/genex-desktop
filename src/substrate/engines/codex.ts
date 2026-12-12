@@ -6,6 +6,8 @@ import { t } from "../../shared/i18n.ts";
 import { readCodexModels } from "./codex-models.ts";
 import { ReasoningEffort, supportedPreferences, type ModelPreferences } from "../../shared/model-preferences.ts";
 import { cliVersion, requireCodingCli, resolveCodingCli, invalidateCodingCli } from "./external-cli.ts";
+import { codexInstallKind } from "../cli-update.ts";
+import { CliInstallKind } from "../../shared/cli-install.ts";
 import { codexSessionMetadata, type CodexSessionMetadata } from "./codex-session.ts";
 /**
  * Delegated engine — Codex on a ChatGPT subscription, the second
@@ -191,6 +193,10 @@ export interface CodexEngineOptions {
   readRateLimits?: (home: string) => Promise<unknown>;
   /** The OS Codex runs on (default: this process's); a test picks one to see its flags. */
   platform?: NodeJS.Platform;
+  /** The latest stable Codex release, as the app last read it; null while unknown (`cli-auto-update.ts`). */
+  latestCli?: () => string | null;
+  /** Injected in tests: who installed the selected Codex (`codexInstallKind`). */
+  installKind?: (executable: string) => Promise<CliInstallKind>;
 }
 
 /** One `codex exec` invocation, as an async stream of the CLI's own JSONL events. */
@@ -403,6 +409,8 @@ export class CodexEngine implements Engine {
   /** Bumped by every login recheck: a usage read begun before it read the account before. */
   #loginGeneration = 0;
   readonly #readRateLimits: CodexEngineOptions["readRateLimits"];
+  readonly #latestCli: () => string | null;
+  readonly #installKind: (executable: string) => Promise<CliInstallKind>;
   /** The host-skills folder whose skills every `codex exec` disables, or null when they are kept. */
   readonly #suppressedSkillsDir: string | null;
   /** The opt-in to dynamic tools on the app server (`CodexEngineOptions.codexDynamicTools`). */
@@ -446,6 +454,8 @@ export class CodexEngine implements Engine {
     this.#refreshCatalogue = options.refreshCatalogue ?? (options.execFn ? async () => {} : refreshCodexCatalogue);
     this.#findBinaryFn = options.findBinaryFn;
     this.#readRateLimits = options.readRateLimits;
+    this.#latestCli = options.latestCli ?? (() => null);
+    this.#installKind = options.installKind ?? ((executable) => codexInstallKind(executable));
   }
 
   /**
@@ -459,16 +469,29 @@ export class CodexEngine implements Engine {
     const binary = found ? null : await this.#resolveBinary().catch(() => null);
     const version = cliVersion(found?.status.version);
     const login = await this.resolveLogin();
+    const cliPath = found?.status.path ?? binary ?? undefined;
     return {
       source: login.source,
       ...(login.source === LoginSource.Env ? { variable: "CODEX_HOME" } : {}),
       afterSignOut: "signed-out",
       cli: {
         state: cliState(found, binary),
-        path: found?.status.path ?? binary ?? undefined,
+        path: cliPath,
         ...(version ? { version } : {}),
+        ...(cliPath ? await this.#currency(cliPath, version) : {}),
       },
     };
+  }
+
+  /** Who installed the Codex at `cliPath`, and the latest stable release when it is newer than `version`. */
+  async #currency(
+    cliPath: string,
+    version: string | undefined,
+  ): Promise<Pick<EngineAccount["cli"], "install" | "latest">> {
+    const install = await this.#installKind(cliPath).catch(() => CliInstallKind.Other);
+    const latest = this.#latestCli();
+    const behind = version !== undefined && latest !== null && !meetsMinimumVersion(version, latest);
+    return { install, ...(behind ? { latest } : {}) };
   }
 
   /**

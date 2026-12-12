@@ -197,6 +197,25 @@ const sameVersion = (a: Lineage, b: Lineage): boolean => a.major === b.major && 
 
 type Read = { model: LineupModel; lineage: Lineage };
 
+/**
+ * Is `saved` from the generation `next` replaces: the newest version the catalog lists below
+ * `next`'s, in a family that is not a small one? A model whose version cannot be read never is.
+ */
+export function replacedBy(
+  engine: string,
+  listed: readonly LineupModel[],
+  saved: LineupModel,
+  next: LineupModel,
+): boolean {
+  const savedLine = lineageOf(engine, saved);
+  const nextLine = lineageOf(engine, next);
+  if (!savedLine || !nextLine || isSmall(savedLine) || !isNewer(nextLine, savedLine)) return false;
+  const below = listed
+    .map((model) => lineageOf(engine, model))
+    .filter((line): line is Lineage => line !== undefined && isNewer(nextLine, line));
+  return below.every((line) => !isNewer(line, savedLine));
+}
+
 /** Of two rows for one family, the newer; for the same model, the provider default, else the first listed. */
 function preferred(kept: Read | undefined, next: Read): Read {
   if (!kept || isNewer(next.lineage, kept.lineage)) return next;

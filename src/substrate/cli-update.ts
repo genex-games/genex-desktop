@@ -5,12 +5,13 @@ import { z } from "zod";
 import { requireCodingCli, invalidateCodingCli } from "./engines/external-cli.ts";
 import { runCommand } from "./engines/claude-cli.ts";
 import type { CodingProvider } from "../shared/coding-cli.ts";
-import { CliInstallProblem } from "../shared/cli-install.ts";
+import { CliInstallKind, CliInstallProblem } from "../shared/cli-install.ts";
 import { MINUTE_MS } from "../shared/duration.ts";
 import { EngineId } from "../shared/providers.ts";
 import { SECOND_MS } from "../shared/duration.ts";
 import { installCodingCli, type FetchInstaller, type InstallOutcome } from "./cli-installer.ts";
 import { isBelow } from "./paths.ts";
+import { pathExists } from "./fsx.ts";
 
 const UPDATE_TIMEOUT_MS = 10 * MINUTE_MS;
 /** How long the question "which Codex is the latest" may take. */
@@ -71,6 +72,28 @@ export async function installedByCodexInstaller(
   const file = await real(executable).catch(() => null);
   if (!file) return false;
   return isBelow(await real(root).catch(() => root), file, options.platform);
+}
+
+/** Codex's npm package (`@openai/codex`, named like the engine), as the folders it installs into. */
+const NPM_PACKAGE_DIRS = ["node_modules", "@openai", EngineId.Codex] as const;
+/** An npm global package's files: `…/node_modules/@openai/codex/…`. */
+const NPM_PACKAGE = /[\\/]node_modules[\\/]@openai[\\/]codex[\\/]/;
+/** Homebrew's formula and cask folders. */
+const HOMEBREW = /[\\/](Cellar|Caskroom)[\\/]/;
+
+/** Who put `executable` (followed through its links) on this computer, and so who updates it. */
+export async function codexInstallKind(
+  executable: string,
+  options: { home?: string; real?: (file: string) => Promise<string>; platform?: NodeJS.Platform } = {},
+): Promise<CliInstallKind> {
+  if (await shippedInsideApp(executable, options.real)) return CliInstallKind.App;
+  if (await installedByCodexInstaller(executable, options)) return CliInstallKind.Installer;
+  const file = await (options.real ?? realpath)(executable).catch(() => executable);
+  // npm on Windows leaves a `codex.cmd` shim beside its global `node_modules`, not a link into it.
+  const shimmed = await pathExists(path.join(path.dirname(file), ...NPM_PACKAGE_DIRS));
+  if (NPM_PACKAGE.test(file) || shimmed) return CliInstallKind.Npm;
+  if (HOMEBREW.test(file)) return CliInstallKind.Homebrew;
+  return CliInstallKind.Other;
 }
 
 /** The latest stable Codex version ("0.169.0"), or null when nobody answers with one. */

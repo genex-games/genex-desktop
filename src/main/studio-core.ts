@@ -507,6 +507,8 @@ export interface StudioCoreOptions {
   claudeExecutable?: string;
   /** `codex` binary to spawn; unset = whatever is on PATH or in the usual install locations. */
   codexExecutable?: string;
+  /** The latest stable Codex release, as the app last read it; null while unknown (`cli-auto-update.ts`). */
+  codexLatest?: () => string | null;
   /**
    * Building with Genex: genex.games's API and the app's Genex sign-in, which the Genex engine runs
    * Claude Code on (`substrate/engines/genex.ts`). Unset (tests, smoke runs) = no Genex engine.
@@ -1831,6 +1833,7 @@ export class StudioCore {
         engineHome: path.join(this.layout.engineHomes, EngineId.Codex),
         protectedPaths: this.#protectedPaths(),
         ...(this.options.codexExecutable ? { executable: this.options.codexExecutable } : {}),
+        ...(this.options.codexLatest ? { latestCli: this.options.codexLatest } : {}),
       }),
       // Cursor on the person's Cursor plan, signed in in its own CLI. Registered whether or not the
       // CLI is on this computer, so the picker and Settings can offer it.

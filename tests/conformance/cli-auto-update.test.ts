@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
+import { mkdir, writeFile } from "node:fs/promises";
 import {
   AUTO_UPDATE_EVERY_MS,
   AUTO_UPDATE_FIRST_CHECK_MS,
@@ -9,10 +10,21 @@ import {
   scheduleCliAutoUpdate,
   type CliAutoUpdateDeps,
 } from "../../src/main/cli-auto-update.ts";
-import { CliInstallPhase, CliInstallProblem, type CliInstallJob } from "../../src/shared/cli-install.ts";
+import {
+  CliInstallKind,
+  CliInstallPhase,
+  CliInstallProblem,
+  type CliInstallJob,
+} from "../../src/shared/cli-install.ts";
 import { EngineId } from "../../src/shared/providers.ts";
-import { installedByCodexInstaller, latestCodexVersion, updateCodingCli } from "../../src/substrate/cli-update.ts";
+import {
+  codexInstallKind,
+  installedByCodexInstaller,
+  latestCodexVersion,
+  updateCodingCli,
+} from "../../src/substrate/cli-update.ts";
 import { fixtureCodingCli } from "../helpers/external-cli.ts";
+import { tmpDir } from "../helpers/tmp.ts";
 
 const job = (phase: CliInstallPhase): CliInstallJob => ({
   provider: EngineId.Codex,
@@ -68,6 +80,20 @@ test("the installer's own Codex moves to a newer stable release, and only then",
     assert.equal(await autoUpdateCodex(quiet.deps), expected, name);
     assert.deepEqual(quiet.updates, [], name);
   }
+});
+
+test("a Codex Genex does not update still has the latest release read, for Settings to offer", async () => {
+  let asked = 0;
+  const other = world({
+    owned: async () => false,
+    latest: async () => {
+      asked++;
+      return "0.177.3";
+    },
+  });
+  assert.equal(await autoUpdateCodex(other.deps), CliAutoUpdateOutcome.NotOwned);
+  assert.equal(asked, 1);
+  assert.deepEqual(other.updates, []);
 });
 
 test("an alpha of the latest stable release moves to the release itself", async () => {
@@ -306,4 +332,36 @@ test("Update on the installer's own Codex runs the installer, never `codex updat
     assert.deepEqual(self, { ok: true }, executable);
     assert.deepEqual(ran, [`${executable} update`], executable);
   }
+});
+
+test("who installed a Codex is read from the file its command leads to", async () => {
+  const home = "/Users/sam";
+  const links: Record<string, string> = {
+    "/Users/sam/.local/bin/codex": "/Users/sam/.codex/packages/standalone/0.177.3/codex",
+    "/opt/homebrew/bin/codex": "/opt/homebrew/Caskroom/codex/0.175.0/codex-aarch64-apple-darwin",
+    "/usr/local/bin/codex": "/usr/local/lib/node_modules/@openai/codex/bin/codex.js",
+    "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex":
+      "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex",
+    "/usr/bin/codex": "/usr/bin/codex",
+  };
+  const real = async (file: string): Promise<string> => links[file] ?? file;
+  const cases: Array<[string, CliInstallKind]> = [
+    ["/Users/sam/.local/bin/codex", CliInstallKind.Installer],
+    ["/opt/homebrew/bin/codex", CliInstallKind.Homebrew],
+    ["/usr/local/bin/codex", CliInstallKind.Npm],
+    ["/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex", CliInstallKind.App],
+    ["/usr/bin/codex", CliInstallKind.Other],
+  ];
+  for (const [file, kind] of cases)
+    assert.equal(await codexInstallKind(file, { home, real, platform: "darwin" }), kind, file);
+});
+
+test("npm's Windows shim beside its global node_modules reads as npm", async () => {
+  const root = await tmpDir("codex-npm-shim-");
+  await mkdir(path.join(root, "node_modules", "@openai", "codex"), { recursive: true });
+  await writeFile(path.join(root, "codex.cmd"), "@echo off\n");
+  assert.equal(await codexInstallKind(path.join(root, "codex.cmd"), { home: root }), CliInstallKind.Npm);
+  const lone = await tmpDir("codex-lone-");
+  await writeFile(path.join(lone, "codex.cmd"), "@echo off\n");
+  assert.equal(await codexInstallKind(path.join(lone, "codex.cmd"), { home: lone }), CliInstallKind.Other);
 });

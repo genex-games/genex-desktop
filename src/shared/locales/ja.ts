@@ -7261,4 +7261,9 @@ export default {
   "Full window": "ウィンドウ全体",
   "Back to the full Genex window, with the game beside the chat":
     "Genex のウィンドウ全体に戻ります。チャットの横にゲームが表示されます",
+  "{name} {latest} is out with the newest models. The ChatGPT app has {version}.":
+    "最新モデル入りの {name} {latest} が出ました。ChatGPT アプリのものは {version} です。",
+  "{name} {latest} is out with the newest models. You have {version}.":
+    "最新モデル入りの {name} {latest} が出ました。今は {version} です。",
+  "Install {name} {latest}": "{name} {latest} をインストール",
 } satisfies LocaleCatalog;

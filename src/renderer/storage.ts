@@ -68,6 +68,8 @@ export const STORAGE_KEYS = {
 export const storageKeyFor = {
   /** A game chat's own model pick. */
   threadModel: (threadId: string): string => `studio.model.${threadId}`,
+  /** The model a provider last named its default, per engine (`follow-default.ts` owns the value). */
+  providerDefault: (engineId: string): string => `studio.model.providerDefault.${engineId}`,
   /** The roles panel's picks, per engine (`stored-roles.ts` owns the format). */
   roles: (engineId: string): string => `studio.roles.${engineId}`,
   /** Effort per model; Studio's assistant keeps its own apart from game chats. */

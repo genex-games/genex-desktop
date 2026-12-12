@@ -7307,4 +7307,9 @@ export default {
   "an AI judge": "ИИ-судью",
   "Full window": "Всё окно",
   "Back to the full Genex window, with the game beside the chat": "Вернуть всё окно Genex, где игра рядом с чатом",
+  "{name} {latest} is out with the newest models. The ChatGPT app has {version}.":
+    "Вышел {name} {latest} с новейшими моделями. В приложении ChatGPT — {version}.",
+  "{name} {latest} is out with the newest models. You have {version}.":
+    "Вышел {name} {latest} с новейшими моделями. У тебя {version}.",
+  "Install {name} {latest}": "Установить {name} {latest}",
 } satisfies LocaleCatalog;

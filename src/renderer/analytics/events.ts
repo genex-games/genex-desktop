@@ -4,6 +4,7 @@
  * a string, and `track` takes only the properties declared for it.
  */
 import type { LinuxDesktop } from "../../shared/linux-desktop.ts";
+import type { CliInstallKind } from "../../shared/cli-install.ts";
 import { BuildsEvent, type BuildsEventProperties } from "./events/builds.ts";
 import { ChatEvent, type ChatEventProperties } from "./events/chat.ts";
 import { CoreEvent, type CoreEventProperties } from "./events/core.ts";
@@ -51,6 +52,10 @@ export type SuperProperties = {
   engines_ready: readonly string[];
   engines_ready_count: number;
   any_model_ready: boolean;
+  /** Who installed the Codex Genex runs (OpenAI's installer, npm, Homebrew, the ChatGPT app); null without one. */
+  codex_install: CliInstallKind | null;
+  /** That Codex is older than the latest stable release. */
+  codex_behind: boolean;
   /** A Genex account is signed in (never which). */
   genex_signed_in: boolean;
   /** This install is recording a replay of its first week. */

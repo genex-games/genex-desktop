@@ -7096,4 +7096,9 @@ export default {
   "an AI judge": "AI 심판",
   "Full window": "전체 창",
   "Back to the full Genex window, with the game beside the chat": "게임이 채팅 옆에 보이는 Genex 전체 창으로 돌아가요",
+  "{name} {latest} is out with the newest models. The ChatGPT app has {version}.":
+    "최신 모델이 들어간 {name} {latest}가 나왔어요. ChatGPT 앱에는 {version}이 있어요.",
+  "{name} {latest} is out with the newest models. You have {version}.":
+    "최신 모델이 들어간 {name} {latest}가 나왔어요. 지금은 {version}이에요.",
+  "Install {name} {latest}": "{name} {latest} 설치",
 } satisfies LocaleCatalog;

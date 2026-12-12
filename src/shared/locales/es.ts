@@ -7355,4 +7355,9 @@ export default {
   "Full window": "Ventana completa",
   "Back to the full Genex window, with the game beside the chat":
     "Vuelve a la ventana completa de Genex, con el juego junto al chat",
+  "{name} {latest} is out with the newest models. The ChatGPT app has {version}.":
+    "Ya salió {name} {latest} con los modelos más nuevos. La app de ChatGPT tiene la {version}.",
+  "{name} {latest} is out with the newest models. You have {version}.":
+    "Ya salió {name} {latest} con los modelos más nuevos. Tienes la {version}.",
+  "Install {name} {latest}": "Instalar {name} {latest}",
 } satisfies LocaleCatalog;
