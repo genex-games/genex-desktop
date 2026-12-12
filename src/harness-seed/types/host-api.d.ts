@@ -829,6 +829,9 @@ export interface CodingCliStatus {
 }
 // ↑ src/shared/coding-cli.ts
 
+export type CliInstallKind = 'installer' | 'npm' | 'homebrew' | 'app' | 'other';
+// ↑ src/shared/cli-install.ts
+
 /** Subscription engines only: which login Studio uses and the state of the external CLI. */
 export interface EngineAccount {
   /** env: a variable decides; isolated: Studio's own login; system: the CLI's own login, as used in Terminal. */
@@ -837,7 +840,15 @@ export interface EngineAccount {
   variable?: string;
   /** What signing out of Studio's own login leaves: the Terminal login, or no connection. */
   afterSignOut: "terminal" | "signed-out";
-  cli: { state: CodingCliStatus["state"]; version?: string; path?: string };
+  cli: {
+    state: CodingCliStatus["state"];
+    version?: string;
+    path?: string;
+    /** Codex only: who installed the selected copy, and so who updates it. */
+    install?: CliInstallKind;
+    /** Codex only: the latest stable release, when it is newer than `version`. */
+    latest?: string;
+  };
 }
 // ↑ src/shared/engine-descriptor.ts
 
