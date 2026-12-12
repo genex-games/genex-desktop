@@ -7227,6 +7227,7 @@ export default {
   "Download Inkling 2 Mini in Settings › Local Models.":
     "設定 › ローカルモデルで Inkling 2 Mini をダウンロードしてください。",
   "Download Inkling 2 Mini to build locally": "ローカルで作るにはInkling 2 Miniをダウンロード",
+  "{model} installed · starts on demand": "{model}インストール済み · 必要なときに起動",
   "Inkling 2 Mini installed · starts on demand": "Inkling 2 Miniインストール済み · 必要なときに起動",
   "Local models need an Apple Silicon Mac or a 64-bit Windows or Linux PC":
     "ローカルモデルにはAppleシリコン搭載のMac、または64ビットのWindowsかLinuxのPCが必要です",

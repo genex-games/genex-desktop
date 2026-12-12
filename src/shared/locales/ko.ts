@@ -7063,6 +7063,7 @@ export default {
     "로컬 모델이 채팅이나 빌드에 답하는 중이에요. 끝나면 모델을 삭제해 주세요.",
   "Download Inkling 2 Mini in Settings › Local Models.": "설정 › 로컬 모델에서 Inkling 2 Mini를 다운로드해 주세요.",
   "Download Inkling 2 Mini to build locally": "로컬에서 만들려면 Inkling 2 Mini를 다운로드하세요",
+  "{model} installed · starts on demand": "{model} 설치됨 · 필요할 때 시작",
   "Inkling 2 Mini installed · starts on demand": "Inkling 2 Mini 설치됨 · 필요할 때 시작",
   "Local models need an Apple Silicon Mac or a 64-bit Windows or Linux PC":
     "로컬 모델에는 Apple 실리콘 Mac이나 64비트 Windows 또는 Linux PC가 필요해요",
