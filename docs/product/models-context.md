@@ -3,20 +3,20 @@
 ## Selecting a model
 
 The model button opens Main agent, Workers and Reviewers by provider; Add more models opens
-setup. Blocked plans keep the request, offering settings or retry.
+setup. Blocked plans keep requests, offering settings or retry.
 
 Claude Code and Codex discover models without generating. The list names each family's newest
 model of the newest generation; older ones switch on in Settings; one in use stays listed.
 Unset picks or effort run the CLI's named default, else a default row. Aliases follow the CLI;
 versions stay pinned.
 
-Settings shows CLI versions; Account rechecks or updates; installer-owned Codex self-updates;
-failed refreshes offer Try again.
+Settings shows CLI versions; Account rechecks or updates; installer-owned Codex self-updates,
+others prompt; failed refreshes offer Try again.
 Tabs switch [accounts](../connections-and-context.md#several-accounts-per-subscription).
 Unavailable picks block sends; without models, Connect AI model replaces the pill. A
 listing proves no access.
 
-Chats keep their model and effort; fresh games inherit the last picks. One effort, on the
+Chats keep their model and effort; fresh games inherit the last picks; old defaults move up. One effort, on the
 main agent's levels, serves every role (Workers and Reviewers at most high).
 The Workers pick runs the chat's workers too; Reviewers
 run only in a Loop. Both survive a main-agent change; models unlisted twice fall back. Each Ollama job picks its model; Reviewers must see images and
@@ -32,18 +32,18 @@ Studio, llama.cpp or TabbyAPI ([details](../connections-and-context.md#your-own-
 
 ## What the model knows
 
-The context ring shows reported orchestrator usage and capacity; unknown stays unknown. Its panel
+The context ring shows reported usage and capacity; unknown stays unknown. Its panel
 offers Compact now (or `/compact`; Claude Code, Codex and Grok use
 [their own](../connections-and-context.md#compact-now), others hand over); every provider, workers
 included, compacts automatically. Then plan limits
 ([details](../connections-and-context.md#plan-limits)).
 
 Ollama's context is a loaded model's report, else an estimate that refuses nothing; refusals
-offer a 32K copy. Tools and images need reported capability; unsupported requests fail
+offer a 32K copy. Tools and images need reported capability, else fail
 before inference.
 
-Game files, instructions, reference images and enabled tools contribute through channels
-([tool setup](assets-plugins.md)). Credentials stay in protected storage, never in messages
+Game files, instructions, images and tools contribute through channels
+([tool setup](assets-plugins.md)). Credentials stay in protected storage, never messages
 or logs.
 
 ## Permissions
