@@ -84,7 +84,11 @@ the newer answer lands: the earlier read may predate the sign-in (OpenCode's sig
 finishing seconds after focus started a read). Late answers from a previous identity are
 discarded. A new CLI version or path on the same account (login home or sign-in) reads again at
 once and keeps the last rows as stale meanwhile; another account starts from an empty list. Failed
-refreshes retain the rows as stale; absent catalogs expose provider default. A saved pick that a
+refreshes retain the rows as stale; absent catalogs expose provider default. A failed read keeps
+its code, how long it ran and, where Codex's app-server or Claude's SDK can tell, where it stopped
+(`start` before the CLI answered `initialize`, `list` after). `studio.log` gets one line per failure
+(`models of codex not read: timeout at start after 10004 ms`) and `provider_status_changed` carries
+`catalog_step` and `catalog_ms`. A saved pick that a
 ready provider's list leaves out still sends while that list is loading, failed, stale or being
 read again; only a settled list that leaves it out, or a provider not ready, holds the send. Authentication and discovery failures stay separate,
 except in first launch: discovery starts the CLI, so a signed-in subscription whose list never

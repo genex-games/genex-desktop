@@ -103,6 +103,7 @@ import { BonsaiEngine } from "../substrate/engines/bonsai.ts";
 import { ClaudeCodeEngine } from "../substrate/engines/claude-code.ts";
 import { createGenexLane, type GenexLaneDeps } from "../substrate/engines/genex.ts";
 import { CodexEngine } from "../substrate/engines/codex.ts";
+import { catalogProblemNews } from "../substrate/engines/model-catalog.ts";
 import { OllamaEngine, OllamaSidecar } from "../substrate/engines/ollama.ts";
 import { OpenCodeEngine, openCodeSessionFolders } from "../substrate/engines/opencode.ts";
 import { PiEngine } from "../substrate/engines/pi.ts";
@@ -607,6 +608,8 @@ export class StudioCore {
   readonly snapshots: SnapshotEngine;
   readonly snapshotIndex = new SnapshotIndex();
   readonly engines = new EngineRegistry();
+  /** The model-list failures already in the log, each told once (`#modelsChanged`). */
+  readonly #toldCatalogProblems = new WeakSet<object>();
   /** The fast decision model a play's pilot may ask, on the TypeSafe key saved in Settings (optional). */
   readonly fastDecisions: FastDecisions;
   readonly contextPreferences: ContextPreferences;
@@ -1769,9 +1772,22 @@ export class StudioCore {
       protectedPaths: this.#protectedPaths(),
       toolPath: async () => (await this.sandbox.toolPath()) ?? process.env.PATH ?? "",
       lockRecovery: path.join(this.layout.engineHomes, LOCK_RECOVERY_DIR),
-      onModelsChanged: () => this.emit(UiEvent.EnginesChanged, { engine: EngineId.Antigravity }),
+      onModelsChanged: this.#modelsChanged(EngineId.Antigravity),
       ...(this.options.openPage ? { openPage: this.options.openPage } : {}),
     });
+  }
+
+  /**
+   * An engine's `onModelsChanged`: logs a failed model-list read once, where it stopped and how long
+   * it ran (`catalogProblemNews`), then tells the window the engines changed.
+   */
+  #modelsChanged(id: EngineId): () => void {
+    return () => {
+      const engine = this.engines.has(id) ? this.engines.get(id) : undefined;
+      const line = catalogProblemNews(this.#toldCatalogProblems, id, engine?.catalogSnapshot?.());
+      if (line) this.options.onLog?.(line, "stderr");
+      this.emit(UiEvent.EnginesChanged, { engine: id });
+    };
   }
 
   #defaultEngines(): Engine[] {
@@ -1792,10 +1808,10 @@ export class StudioCore {
         settings: serverSettings(path.join(this.layout.engineHomes, EngineId.LocalServer, "server.json")),
         keys: secretKeyStore(path.join(this.layout.secrets, "providers"), LOCAL_SERVER_KEY_SECRET),
         ...(this.options.ollamaHost ? { ollamaHost: this.options.ollamaHost } : {}),
-        onModelsChanged: () => this.emit(UiEvent.EnginesChanged, { engine: EngineId.LocalServer }),
+        onModelsChanged: this.#modelsChanged(EngineId.LocalServer),
       }),
       new ClaudeCodeEngine({
-        onModelsChanged: () => this.emit(UiEvent.EnginesChanged, { engine: EngineId.ClaudeCode }),
+        onModelsChanged: this.#modelsChanged(EngineId.ClaudeCode),
         engineHome: path.join(this.layout.engineHomes, EngineId.ClaudeCode),
         protectedPaths: this.#protectedPaths(),
         // Windows: Genex's sandbox runs a worker's or builder's commands (`studioShell`), its scratch
@@ -1811,7 +1827,7 @@ export class StudioCore {
       // The second subscription. Registered whether or not the CLI is on this Mac: an engine that
       // is not installed says so in the picker, which is how the user learns it is an option.
       new CodexEngine({
-        onModelsChanged: () => this.emit(UiEvent.EnginesChanged, { engine: EngineId.Codex }),
+        onModelsChanged: this.#modelsChanged(EngineId.Codex),
         engineHome: path.join(this.layout.engineHomes, EngineId.Codex),
         protectedPaths: this.#protectedPaths(),
         ...(this.options.codexExecutable ? { executable: this.options.codexExecutable } : {}),
@@ -1823,7 +1839,7 @@ export class StudioCore {
         protectedPaths: this.#protectedPaths(),
         toolPath: async () => (await this.sandbox.toolPath()) ?? process.env.PATH ?? "",
         lockRecovery: path.join(this.layout.engineHomes, LOCK_RECOVERY_DIR),
-        onModelsChanged: () => this.emit(UiEvent.EnginesChanged, { engine: EngineId.Cursor }),
+        onModelsChanged: this.#modelsChanged(EngineId.Cursor),
       }),
       this.#antigravityEngine(),
       // Metered: OpenCode, Pi or Grok Build on whatever the person signed them in to, OpenRouter on
@@ -1833,14 +1849,14 @@ export class StudioCore {
         protectedPaths: this.#protectedPaths(),
         toolPath: async () => (await this.sandbox.toolPath()) ?? process.env.PATH ?? "",
         lockRecovery: path.join(this.layout.engineHomes, LOCK_RECOVERY_DIR),
-        onModelsChanged: () => this.emit(UiEvent.EnginesChanged, { engine: EngineId.OpenCode }),
+        onModelsChanged: this.#modelsChanged(EngineId.OpenCode),
       }),
       new PiEngine({
         scratchRoot: path.join(this.layout.scratch, EngineId.Pi),
         protectedPaths: this.#protectedPaths(),
         toolPath: async () => (await this.sandbox.toolPath()) ?? process.env.PATH ?? "",
         lockRecovery: path.join(this.layout.engineHomes, LOCK_RECOVERY_DIR),
-        onModelsChanged: () => this.emit(UiEvent.EnginesChanged, { engine: EngineId.Pi }),
+        onModelsChanged: this.#modelsChanged(EngineId.Pi),
       }),
       // Grok Build on the person's own Grok sign-in, in the studio's sandbox as OpenCode is (a
       // Bypass chat's builds run as the person, as Codex's do).
@@ -1849,7 +1865,7 @@ export class StudioCore {
         protectedPaths: this.#protectedPaths(),
         toolPath: async () => (await this.sandbox.toolPath()) ?? process.env.PATH ?? "",
         lockRecovery: path.join(this.layout.engineHomes, LOCK_RECOVERY_DIR),
-        onModelsChanged: () => this.emit(UiEvent.EnginesChanged, { engine: EngineId.Grok }),
+        onModelsChanged: this.#modelsChanged(EngineId.Grok),
       }),
       // Genex: the same Claude Code on the person's Genex credits, when the app says where genex.games is.
       ...(this.options.genexBuild ? [this.#genexEngine(this.options.genexBuild)] : []),
@@ -1859,7 +1875,7 @@ export class StudioCore {
         protectedPaths: this.#protectedPaths(),
         toolPath: async () => (await this.sandbox.toolPath()) ?? process.env.PATH ?? "",
         keys: secretKeyStore(path.join(this.layout.secrets, "providers"), OPENROUTER_KEY_SECRET),
-        onModelsChanged: () => this.emit(UiEvent.EnginesChanged, { engine: EngineId.OpenRouter }),
+        onModelsChanged: this.#modelsChanged(EngineId.OpenRouter),
       }),
     ];
   }

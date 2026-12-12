@@ -544,6 +544,8 @@ function statusChange(
     cli_state: is.cli,
     catalog_state: after?.catalog?.state ?? null,
     catalog_problem: after?.catalog?.problem?.code ?? null,
+    catalog_step: after?.catalog?.problem?.step ?? null,
+    catalog_ms: after?.catalog?.problem?.ms ?? null,
     login_source: after?.account?.source ?? null,
     during_welcome: duringWelcome,
   };

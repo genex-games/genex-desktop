@@ -20,7 +20,7 @@ import type { CodexLoginState } from "../../src/shared/codex-login.ts";
 import { CodingCliState } from "../../src/shared/coding-cli.ts";
 import { type EngineDescriptor, EngineKind, EngineStatusCode } from "../../src/shared/engine-descriptor.ts";
 import { LocalServerKind, LocalServerProblem } from "../../src/shared/local-server.ts";
-import { ModelCatalogProblemCode, ModelCatalogState } from "../../src/shared/model-catalog.ts";
+import { ModelCatalogProblemCode, ModelCatalogState, ModelCatalogStep } from "../../src/shared/model-catalog.ts";
 import { InstallPhase, type ModelInstallJob } from "../../src/shared/model-install.ts";
 import { EngineId } from "../../src/shared/providers.ts";
 import type { HardwareReport, LocalModelChoice } from "../../src/shared/studio-api.ts";
@@ -546,6 +546,8 @@ describe("usage analytics: CLI installs and engines", () => {
         cli_state: null,
         catalog_state: null,
         catalog_problem: null,
+        catalog_step: null,
+        catalog_ms: null,
         login_source: null,
         during_welcome: false,
       },
@@ -557,6 +559,8 @@ describe("usage analytics: CLI installs and engines", () => {
         cli_state: CodingCliState.Ready,
         catalog_state: null,
         catalog_problem: null,
+        catalog_step: null,
+        catalog_ms: null,
         login_source: "none",
         during_welcome: false,
       },
@@ -568,6 +572,8 @@ describe("usage analytics: CLI installs and engines", () => {
         cli_state: null,
         catalog_state: null,
         catalog_problem: null,
+        catalog_step: null,
+        catalog_ms: null,
         login_source: null,
         during_welcome: false,
       },
@@ -576,11 +582,18 @@ describe("usage analytics: CLI installs and engines", () => {
       state: ModelCatalogState.Unavailable,
       revision: 3,
       refreshing: false,
-      problem: { code: ModelCatalogProblemCode.Timeout, message: "/Users/ada/.claude timed out" },
+      problem: {
+        code: ModelCatalogProblemCode.Timeout,
+        message: "/Users/ada/.claude timed out",
+        step: ModelCatalogStep.Start,
+        ms: 10_004,
+      },
     };
     const unlisted = engine(EngineId.ClaudeCode, { catalog });
     const change = engineChanges([engine(EngineId.ClaudeCode)], [unlisted], true);
     assert.equal(change[0]?.catalog_problem, ModelCatalogProblemCode.Timeout);
+    assert.equal(change[0]?.catalog_step, ModelCatalogStep.Start, "where the read stopped");
+    assert.equal(change[0]?.catalog_ms, 10_004, "and how long it ran");
     assert.equal(signedInNotStarting(unlisted), true);
     assert.equal(signedInNotStarting({ ...unlisted, catalog: { ...catalog, refreshing: true } }), false);
     assert.deepEqual(notStartingShown(unlisted, ProviderSurface.Onboarding), {

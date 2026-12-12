@@ -11,7 +11,7 @@ import type { CodingCliState } from "../../../shared/coding-cli.ts";
 import type { EngineStatusCode, EngineStatusReason, LoginSource } from "../../../shared/engine-descriptor.ts";
 import type { StudioErrorCode } from "../../../shared/error-codes.ts";
 import type { LocalServerKind, LocalServerProblem } from "../../../shared/local-server.ts";
-import type { ModelCatalogProblemCode, ModelCatalogState } from "../../../shared/model-catalog.ts";
+import type { ModelCatalogProblemCode, ModelCatalogState, ModelCatalogStep } from "../../../shared/model-catalog.ts";
 import type { InstallPhase, ModelInstallProblem, ModelPullProblem } from "../../../shared/model-install.ts";
 import type { OpenRouterSignInProblem } from "../../../shared/openrouter-login.ts";
 import { EngineId } from "../../../shared/providers.ts";
@@ -149,6 +149,10 @@ export type ProviderStatusProperties = {
   cli_state: CodingCliState | null;
   catalog_state: ModelCatalogState | null;
   catalog_problem: ModelCatalogProblemCode | null;
+  /** Where the model list's failed read stopped, when its reader can tell. */
+  catalog_step: ModelCatalogStep | null;
+  /** How long the model list's failed read ran. */
+  catalog_ms: number | null;
   login_source: LoginSource | null;
   during_welcome: boolean;
 };

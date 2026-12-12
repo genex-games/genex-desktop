@@ -1,7 +1,7 @@
 import { spawnCommand } from "../command-launch.ts";
 import { stopChild } from "../process-tree.ts";
 import { CatalogError, CATALOG_DEADLINE_MS } from "./model-catalog.ts";
-import { ModelCatalogProblemCode } from "../../shared/model-catalog.ts";
+import { ModelCatalogProblemCode, ModelCatalogStep } from "../../shared/model-catalog.ts";
 import { t } from "../../shared/i18n.ts";
 
 const MAX_BYTES = 2 * 1024 * 1024;
@@ -16,6 +16,9 @@ export function codexControl(binary: string, args: string[], env: NodeJS.Process
   let bytes = 0;
   let failure: Error | undefined;
   let stopped: Promise<void> | undefined;
+  /** Whether the CLI answered `initialize`: a read that stops before then never got it started. */
+  let answered = false;
+  const step = (): ModelCatalogStep => (answered ? ModelCatalogStep.List : ModelCatalogStep.Start);
   const close = (): Promise<void> => {
     clearTimeout(timer);
     child.stdin?.end();
@@ -29,7 +32,7 @@ export function codexControl(binary: string, args: string[], env: NodeJS.Process
     void close();
   };
   const timer = setTimeout(
-    () => fail(new CatalogError(ModelCatalogProblemCode.Timeout, t("Model discovery timed out. Try again."))),
+    () => fail(new CatalogError(ModelCatalogProblemCode.Timeout, t("Model discovery timed out. Try again."), step())),
     timeoutMs,
   );
   const send = (message: object): void => {
@@ -78,7 +81,7 @@ export function codexControl(binary: string, args: string[], env: NodeJS.Process
     }
   });
   const disconnected = () =>
-    fail(new CatalogError(ModelCatalogProblemCode.Provider, t("Model discovery disconnected.")));
+    fail(new CatalogError(ModelCatalogProblemCode.Provider, t("Model discovery disconnected."), step()));
   child.on("error", disconnected);
   child.on("close", disconnected);
   child.stdin?.on("error", disconnected);
@@ -87,6 +90,7 @@ export function codexControl(binary: string, args: string[], env: NodeJS.Process
     close,
     async initialize(): Promise<void> {
       await request(Method.Initialize, { clientInfo: { name: "genex", version: "1" }, capabilities: null });
+      answered = true;
       send({ method: Method.Initialized });
     },
   };
