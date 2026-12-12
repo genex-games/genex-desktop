@@ -33,6 +33,14 @@ export function rememberWelcomeModel(storage: Pick<globalThis.Storage, "setItem"
   storage.setItem(LAST_MODEL_KEY, key);
 }
 
+/**
+ * Pins the model a chat opened with to that chat alone. Opening a chat is no pick: an older
+ * chat's model must not become the one new games inherit (it would undo `followProviderDefaults`).
+ */
+export function pinChatModel(storage: Storage, threadId: string, key: string, studio: boolean): void {
+  storage.setItem(studio ? STUDIO_CHAT_MODEL_KEY : storageKeyFor.threadModel(threadId), key);
+}
+
 /** A Studio pick never becomes the model new games inherit. */
 export function rememberChatModel(storage: Storage, threadId: string, key: string, studio = false): void {
   if (studio) {

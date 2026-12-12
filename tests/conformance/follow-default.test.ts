@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { pinComposerOpening } from "../../src/renderer/chat/use-composer-model.ts";
 import { followProviderDefaults } from "../../src/renderer/follow-default.ts";
 import { modelKey } from "../../src/renderer/model-key.ts";
 import { STORAGE_KEYS, storageKeyFor } from "../../src/renderer/storage.ts";
+import { storedChatModel } from "../../src/renderer/stored-model.ts";
+import { ThreadKind } from "../../src/shared/event-log.ts";
 import { EngineId } from "../../src/shared/providers.ts";
 
 function memoryStorage(entries: Record<string, string> = {}) {
@@ -120,4 +123,41 @@ test("Claude Code's alias rows follow its default by the model they resolve to",
   followProviderDefaults(pinned, [after]);
   // The old default picked by its own id moves to the alias that now runs the new one.
   assert.equal(pinned.getItem(STORAGE_KEYS.lastModel), modelKey(EngineId.ClaudeCode, "opus"));
+});
+
+test("opening an older chat keeps the new default for fresh chats", () => {
+  const storage = memoryStorage({ [STORAGE_KEYS.lastModel]: codex("gpt-6.2-sol") });
+  followProviderDefaults(storage, [CODEX_OLD]);
+  followProviderDefaults(storage, [CODEX_NEW]);
+  // A chat from before the update still remembers GPT-6.2-Sol, and opening it pins that.
+  storage.setItem(storageKeyFor.threadModel("old"), codex("gpt-6.2-sol"));
+  pinComposerOpening(storage, { id: "old", meta: { kind: ThreadKind.Game } });
+  assert.equal(storage.getItem(storageKeyFor.threadModel("old")), codex("gpt-6.2-sol"));
+  followProviderDefaults(storage, [CODEX_NEW]);
+  assert.equal(storedChatModel(storage, "fresh", { kind: ThreadKind.Game }), codex("gpt-6.3-astra"));
+});
+
+test("before any default is remembered, a Claude tier picked over the default stays", () => {
+  const sonnet = memoryStorage({ [STORAGE_KEYS.lastModel]: modelKey(EngineId.ClaudeCode, "sonnet") });
+  followProviderDefaults(sonnet, [
+    {
+      id: EngineId.ClaudeCode,
+      models: [row("opus", true, "claude-opus-5-5"), row("sonnet", false, "claude-sonnet-5-1")],
+    },
+  ]);
+  assert.equal(sonnet.getItem(STORAGE_KEYS.lastModel), modelKey(EngineId.ClaudeCode, "sonnet"));
+
+  // A small family listed beside the default does not stop the old Opus from moving up.
+  const opus = memoryStorage({ [STORAGE_KEYS.lastModel]: modelKey(EngineId.ClaudeCode, "claude-opus-5-1") });
+  followProviderDefaults(opus, [
+    {
+      id: EngineId.ClaudeCode,
+      models: [
+        row("opus", true, "claude-opus-5-5"),
+        row("claude-opus-5-1", false, "claude-opus-5-1"),
+        row("haiku", false, "claude-haiku-5-3"),
+      ],
+    },
+  ]);
+  assert.equal(opus.getItem(STORAGE_KEYS.lastModel), modelKey(EngineId.ClaudeCode, "opus"));
 });

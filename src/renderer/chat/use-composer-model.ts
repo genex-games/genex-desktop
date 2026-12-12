@@ -28,7 +28,13 @@ import { readJson, safeStorage, STORAGE_KEYS, storageKeyFor, type KeyValueStorag
 import { useEngines, useModelPicker } from "../state/hooks.ts";
 import { REREAD_UNAVAILABLE } from "../state/engines.ts";
 import { studio } from "../state/studio.ts";
-import { rememberChatEffort, rememberChatModel, storedChatEffort, storedChatModel } from "../stored-model.ts";
+import {
+  pinChatModel,
+  rememberChatEffort,
+  rememberChatModel,
+  storedChatEffort,
+  storedChatModel,
+} from "../stored-model.ts";
 import type { EngineDescriptor, ThreadMeta } from "../types.ts";
 import { ThreadKind } from "../../shared/event-log.ts";
 import { ModelCatalogState } from "../../shared/model-catalog.ts";
@@ -82,7 +88,7 @@ export function pinComposerOpening(
 ): { modelKey: string | null; effort: string | null } {
   const studio = thread.meta.kind !== ThreadKind.Game;
   const opening = composerOpening(storage, thread);
-  if (opening.modelKey) rememberChatModel(storage, thread.id, opening.modelKey, studio);
+  if (opening.modelKey) pinChatModel(storage, thread.id, opening.modelKey, studio);
   if (!studio && opening.effort) rememberChatEffort(storage, thread.id, opening.effort);
   return opening;
 }

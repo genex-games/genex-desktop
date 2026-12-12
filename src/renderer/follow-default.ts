@@ -29,7 +29,8 @@ export function followProviderDefaults(storage: KeyValueStorage | null, engines:
 }
 
 function followEngineDefault(storage: KeyValueStorage | null, engine: EngineModels): void {
-  const current = engine.models.find((model) => model.providerDefault && model.id !== DEFAULT_MODEL);
+  // A descriptor from an older main process, or one still loading, may carry no list.
+  const current = (engine.models ?? []).find((model) => model.providerDefault && model.id !== DEFAULT_MODEL);
   if (!current) return;
   const seenKey = storageKeyFor.providerDefault(engine.id);
   // An alias row (Claude Code's "opus") can name a new model under the same id.

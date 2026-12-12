@@ -198,8 +198,16 @@ const sameVersion = (a: Lineage, b: Lineage): boolean => a.major === b.major && 
 type Read = { model: LineupModel; lineage: Lineage };
 
 /**
+ * Engines whose default can move to another family with a new version (Codex: GPT-6.2-Sol, then
+ * GPT-6.3-Astra). Elsewhere a family is a tier the person chose (Claude's Opus over Sonnet), so a
+ * default replaces only its own family.
+ */
+const DEFAULT_CROSSES_FAMILIES: ReadonlySet<string> = new Set([EngineId.Codex]);
+
+/**
  * Is `saved` from the generation `next` replaces: the newest version the catalog lists below
- * `next`'s, in a family that is not a small one? A model whose version cannot be read never is.
+ * `next`'s, in a family that is not a small one, and in `next`'s own family unless the engine's
+ * default moves between families? A model whose version cannot be read never is.
  */
 export function replacedBy(
   engine: string,
@@ -210,9 +218,12 @@ export function replacedBy(
   const savedLine = lineageOf(engine, saved);
   const nextLine = lineageOf(engine, next);
   if (!savedLine || !nextLine || isSmall(savedLine) || !isNewer(nextLine, savedLine)) return false;
+  const crosses = DEFAULT_CROSSES_FAMILIES.has(engine);
+  if (!crosses && savedLine.family !== nextLine.family) return false;
+  const inScope = (line: Lineage): boolean => (crosses ? !isSmall(line) : line.family === nextLine.family);
   const below = listed
     .map((model) => lineageOf(engine, model))
-    .filter((line): line is Lineage => line !== undefined && isNewer(nextLine, line));
+    .filter((line): line is Lineage => line !== undefined && inScope(line) && isNewer(nextLine, line));
   return below.every((line) => !isNewer(line, savedLine));
 }
 
