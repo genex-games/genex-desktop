@@ -12,13 +12,18 @@
 import type { EngineDescriptor } from "../shared/studio-api.ts";
 import { modelKey, parseModelKey } from "./model-key.ts";
 import { modelBase, replacedBy, succeeds } from "./model-lineup.ts";
+import { HOME_CHAT_ID } from "./stored-model.ts";
 import { readText, STORAGE_KEYS, storageKeyFor, type KeyValueStorage, writeText } from "./storage.ts";
 
 /** The id that means "whatever the CLI is set to": a pick of it follows the default already. */
 const DEFAULT_MODEL = "default";
 
-/** The picks fresh chats inherit: a game chat's, and Studio's assistant's. */
-const INHERITED_PICKS = [STORAGE_KEYS.lastModel, STORAGE_KEYS.studioChatModel] as const;
+/** The picks fresh chats inherit: a game chat's, Studio's assistant's, and home's open composer's. */
+const INHERITED_PICKS = [
+  STORAGE_KEYS.lastModel,
+  STORAGE_KEYS.studioChatModel,
+  storageKeyFor.threadModel(HOME_CHAT_ID),
+] as const;
 
 type EngineModels = Pick<EngineDescriptor, "id" | "models">;
 type ListedModel = EngineDescriptor["models"][number];
@@ -37,9 +42,10 @@ function followEngineDefault(storage: KeyValueStorage | null, engine: EngineMode
   const named = current.resolvedModel ?? current.id;
   const seen = readText(seenKey, storage);
   if (seen === named) return;
-  // Only a newer default takes picks along. Another account's plan can name an older or another
-  // tier's default (Claude Pro's Sonnet beside Max's Opus): it is recorded, and moves nothing.
-  if (seen !== null && succeeds(engine.id, { id: seen, label: seen }, current) === false) {
+  // Only a newer default in the old one's line takes picks along. Another account's plan can name
+  // an older or another tier's default (Claude Pro's Sonnet beside Max's Opus), and an engine whose
+  // versions cannot be read gives no such proof: the default is recorded, and moves nothing.
+  if (seen !== null && succeeds(engine.id, { id: seen, label: seen }, current) !== true) {
     writeText(seenKey, named, storage);
     return;
   }

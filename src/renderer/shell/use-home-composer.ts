@@ -7,10 +7,14 @@ import { useState } from "react";
 import { ThreadKind } from "../../shared/event-log.ts";
 import { useComposerModel } from "../chat/use-composer-model.ts";
 import { safeStorage, storageKeyFor, type KeyValueStorage } from "../storage.ts";
+import { HOME_CHAT_ID } from "../stored-model.ts";
 import type { EngineDescriptor, ThreadMeta } from "../types.ts";
 
 /** The chat home's composer stands in for: a game chat with no game yet. */
-const HOME_CHAT: { id: string; meta: ThreadMeta } = { id: "home", meta: { kind: ThreadKind.Game, project: null } };
+const HOME_CHAT: { id: string; meta: ThreadMeta } = {
+  id: HOME_CHAT_ID,
+  meta: { kind: ThreadKind.Game, project: null },
+};
 
 /** Home opens on the last game pick, not on one it pinned the last time it was open. */
 function forgetHomePick(storage: KeyValueStorage): typeof HOME_CHAT {

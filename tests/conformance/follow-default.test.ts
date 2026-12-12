@@ -4,7 +4,7 @@ import { pinComposerOpening } from "../../src/renderer/chat/use-composer-model.t
 import { followProviderDefaults } from "../../src/renderer/follow-default.ts";
 import { modelKey } from "../../src/renderer/model-key.ts";
 import { STORAGE_KEYS, storageKeyFor } from "../../src/renderer/storage.ts";
-import { pinChatModel, storedChatModel } from "../../src/renderer/stored-model.ts";
+import { HOME_CHAT_ID, pinChatModel, storedChatModel } from "../../src/renderer/stored-model.ts";
 import { ThreadKind } from "../../src/shared/event-log.ts";
 import { EngineId } from "../../src/shared/providers.ts";
 
@@ -193,4 +193,26 @@ test("switching to an account whose plan names another tier's default moves no p
   storage.setItem(STORAGE_KEYS.lastModel, opus);
   followProviderDefaults(storage, [pro]);
   assert.equal(storage.getItem(STORAGE_KEYS.lastModel), opus);
+});
+
+test("home's open composer and Studio's follow a default that lands after they opened", () => {
+  const storage = memoryStorage({ [STORAGE_KEYS.lastModel]: codex("gpt-6.2-sol") });
+  followProviderDefaults(storage, [CODEX_OLD]);
+  const home = { id: HOME_CHAT_ID, meta: { kind: ThreadKind.Game, project: null } };
+  const studio = { id: "studio", meta: { kind: ThreadKind.Studio } };
+  pinComposerOpening(storage, home);
+  pinComposerOpening(storage, studio);
+  followProviderDefaults(storage, [CODEX_NEW]);
+  // What each composer re-reads when the new list lands.
+  assert.equal(storedChatModel(storage, home.id, home.meta), codex("gpt-6.3-astra"));
+  assert.equal(storedChatModel(storage, studio.id, studio.meta), codex("gpt-6.3-astra"));
+});
+
+test("an engine whose versions cannot be read records a new default and moves nothing", () => {
+  const cursor = (id: string) => modelKey(EngineId.Cursor, id);
+  const storage = memoryStorage({ [STORAGE_KEYS.lastModel]: cursor("sonnet-4") });
+  followProviderDefaults(storage, [{ id: EngineId.Cursor, models: [row("sonnet-4", true), row("gpt-5")] }]);
+  followProviderDefaults(storage, [{ id: EngineId.Cursor, models: [row("sonnet-4"), row("gpt-5", true)] }]);
+  assert.equal(storage.getItem(STORAGE_KEYS.lastModel), cursor("sonnet-4"));
+  assert.equal(storage.getItem(storageKeyFor.providerDefault(EngineId.Cursor)), "gpt-5");
 });

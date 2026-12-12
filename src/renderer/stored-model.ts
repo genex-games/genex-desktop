@@ -4,6 +4,8 @@ import { STORAGE_KEYS, storageKeyFor } from "./storage.ts";
 import type { ThreadMeta } from "./types.ts";
 
 export const LAST_MODEL_KEY = STORAGE_KEYS.lastModel;
+/** The chat home's composer stands in for: its pin is the next new game's model. */
+export const HOME_CHAT_ID = "home";
 export const STUDIO_CHAT_MODEL_KEY = STORAGE_KEYS.studioChatModel;
 type Storage = Pick<globalThis.Storage, "getItem" | "setItem">;
 

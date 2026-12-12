@@ -600,6 +600,43 @@ function useKeptShownModel(
   });
 }
 
+/** The pick a chat shows: the key the chat opened with (`opened`), or one made in it. */
+type ComposerPick = { thread?: string; key: string | null; opened?: boolean };
+
+/**
+ * A chat opens on its own pick, and a game chat keeps the model and effort it opened with. The
+ * engines list can land after the chat opened and move that opening to a provider's new default
+ * (`followProviderDefaults`): a chat still on its opening follows it.
+ */
+function useChatOpening(
+  now: {
+    thread: { id: string; meta: ThreadMeta } | null;
+    storage: KeyValueStorage;
+    engines: EngineDescriptor[];
+    pick: ComposerPick;
+  },
+  setPick: (pick: ComposerPick) => void,
+  setEffort: (effort: string | null) => void,
+): void {
+  const { thread, storage, engines, pick } = now;
+  const threadId = thread?.id;
+  // Keyed on the chat alone: a pick made in it must not be re-read.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the opening is read once per chat
+  useEffect(() => {
+    if (!thread) return;
+    const opening = pinComposerOpening(storage, thread);
+    setPick({ thread: threadId, key: opening.modelKey, opened: true });
+    setEffort(opening.effort);
+  }, [threadId]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-read only when the list changes
+  useEffect(() => {
+    if (!thread || !pick.opened || pick.thread !== threadId) return;
+    const moved = storedChatModel(storage, thread.id, thread.meta);
+    if (moved && moved !== pick.key) setPick({ thread: threadId, key: moved, opened: true });
+  }, [engines]);
+}
+
 /** The model a chat shows: its pick made this session, else the one it remembers. */
 function pickedKey(
   pick: { thread?: string; key: string | null },
@@ -636,7 +673,7 @@ export function useComposerModel({
 }): ComposerModel {
   const threadId = thread?.id;
   const studio = thread?.meta.kind !== ThreadKind.Game;
-  const [pick, setPick] = useState<{ thread?: string; key: string | null }>({ key: null });
+  const [pick, setPick] = useState<ComposerPick>({ key: null });
   const [roles, setRoles] = useState<RoleRecord | null>(null);
   const [effort, setEffort] = useState<string | null>(() => storage.getItem(STORAGE_KEYS.effort) || null);
   const [preferences, setPreferences] = useState<ModelPreferences>({});
@@ -654,15 +691,7 @@ export function useComposerModel({
   useRereadMissingPicks(rereadsWanted({ engines, choices, keys, rereads }));
   useReplacedPick(threadId, modelKey, pickReplaced({ engines, choices, modelKey, selected, rereads }), rereads);
 
-  // A chat opens on its own pick, and a game chat keeps the model and effort it opened with.
-  // Keyed on the chat alone: a pick made in it must not be re-read.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the opening is read once per chat
-  useEffect(() => {
-    if (!thread) return;
-    const opening = pinComposerOpening(storage, thread);
-    setModelKey(opening.modelKey);
-    setEffort(opening.effort);
-  }, [threadId]);
+  useChatOpening({ thread, storage, engines, pick }, setPick, setEffort);
 
   useKeptShownModel({ thread, studio, storage, modelKey, selected, choices: view.choices }, setModelKey);
 
