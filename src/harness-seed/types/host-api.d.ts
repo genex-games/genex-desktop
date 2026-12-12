@@ -792,6 +792,18 @@ export type ModelCatalogSource = 'provider' | 'cache';
 export type ModelCatalogProblemCode = 'provider' | 'timeout' | 'unsupported' | 'malformed';
 // ↑ src/shared/model-catalog.ts
 
+export type ModelCatalogStep = 'start' | 'list';
+// ↑ src/shared/model-catalog.ts
+
+/** Why the last read failed, where it stopped when the reader can tell, and how long it ran. */
+export interface ModelCatalogProblem {
+  code: ModelCatalogProblemCode;
+  message: string;
+  step?: ModelCatalogStep;
+  ms?: number;
+}
+// ↑ src/shared/model-catalog.ts
+
 /** Serializable catalog progress for Settings and the model picker. */
 export interface ModelCatalogStatus {
   state: ModelCatalogState;
@@ -799,7 +811,7 @@ export interface ModelCatalogStatus {
   refreshing: boolean;
   source?: ModelCatalogSource;
   refreshedAt?: number;
-  problem?: { code: ModelCatalogProblemCode; message: string };
+  problem?: ModelCatalogProblem;
 }
 // ↑ src/shared/model-catalog.ts
 

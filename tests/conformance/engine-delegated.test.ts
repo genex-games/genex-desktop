@@ -41,6 +41,10 @@ import {
   wokenSession,
 } from "../helpers/scripted-claude.ts";
 import { tmpDir } from "../helpers/tmp.ts";
+import { ModelCatalogProblemCode, ModelCatalogStep } from "../../src/shared/model-catalog.ts";
+
+/** A model-list deadline a stand-in CLI that never lists outruns at once. */
+const SHORT_DEADLINE_MS = 50;
 
 // An engine resolves — and sweeps — its login homes the moment it is built, and `CLAUDE_CONFIG_DIR`
 // is the first home it looks at. A dev shell that has one exported must not hand this file a home
@@ -2299,6 +2303,28 @@ describe("composer Claude context preferences", () => {
     for (const contextWindow of [32_000, 200_000, 1_000_000, 1_500_000]) {
       const settings = await delegatedSettings({ contextWindow });
       assert.equal(settings.autoCompactWindow, undefined, `${contextWindow} is not sent: compaction is Auto only`);
+    }
+  });
+
+  it("says a list that outran the deadline stopped at the start, or at the list once the CLI answered", async () => {
+    for (const [answers, step] of [
+      [false, ModelCatalogStep.Start],
+      [true, ModelCatalogStep.List],
+    ] as const) {
+      const engine = await engineWithLogin(
+        (() => ({
+          supportedModels: () => new Promise(() => {}),
+          initializationResult: () => (answers ? Promise.resolve({}) : new Promise(() => {})),
+          close() {},
+          async *[Symbol.asyncIterator]() {},
+        })) as never,
+        undefined,
+        { catalogDeadlineMs: SHORT_DEADLINE_MS },
+      );
+      await engine.refreshModels();
+      const problem = engine.catalogSnapshot()?.problem;
+      assert.equal(problem?.code, ModelCatalogProblemCode.Timeout);
+      assert.equal(problem?.step, step);
     }
   });
 

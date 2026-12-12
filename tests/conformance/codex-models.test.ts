@@ -5,7 +5,9 @@ import os from "node:os";
 import path from "node:path";
 import { readCodexModels, codexModelPage } from "../../src/substrate/engines/codex-models.ts";
 import { CatalogError } from "../../src/substrate/engines/model-catalog.ts";
-import { ModelCatalogProblemCode } from "../../src/shared/model-catalog.ts";
+import { ModelCatalogProblemCode, ModelCatalogStep } from "../../src/shared/model-catalog.ts";
+/** Long enough for a fresh node to start and answer `initialize` on a loaded CI runner. */
+const LIST_DEADLINE_MS = 3_000;
 const row = (model: string, hidden = false) => ({
   id: model,
   model,
@@ -74,11 +76,26 @@ test("unsupported model/list is distinct from provider failure", async () => {
   );
 });
 
-test("a silent control process times out and is closed", async () => {
+test("a silent control process times out at the start and is closed", async () => {
   await scripted("", async (file) => {
     await assert.rejects(
       readCodexModels(process.execPath, [file], process.env, 30),
-      (error) => error instanceof CatalogError && error.code === ModelCatalogProblemCode.Timeout,
+      (error) =>
+        error instanceof CatalogError &&
+        error.code === ModelCatalogProblemCode.Timeout &&
+        error.step === ModelCatalogStep.Start,
+    );
+  });
+});
+
+test("a CLI that answered but never lists its models times out at the list", async () => {
+  await scripted(`if(m.method==='initialize') return reply({});`, async (file) => {
+    await assert.rejects(
+      readCodexModels(process.execPath, [file], process.env, LIST_DEADLINE_MS),
+      (error) =>
+        error instanceof CatalogError &&
+        error.code === ModelCatalogProblemCode.Timeout &&
+        error.step === ModelCatalogStep.List,
     );
   });
 });

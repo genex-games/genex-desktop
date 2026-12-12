@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { realpath } from "node:fs/promises";
 import { ModelCatalog, CatalogError, CATALOG_DEADLINE_MS } from "./model-catalog.ts";
-import { ModelCatalogSource, ModelCatalogProblemCode } from "../../shared/model-catalog.ts";
+import { ModelCatalogSource, ModelCatalogProblemCode, ModelCatalogStep } from "../../shared/model-catalog.ts";
 import { t } from "../../shared/i18n.ts";
 import { validateClaudeModels } from "./claude-telemetry.ts";
 import { supportedPreferences, type ModelPreferences } from "../../shared/model-preferences.ts";
@@ -139,6 +139,8 @@ import { AccountId, accountsRoot, SubscriptionAccounts } from "./subscription-ac
 
 export interface ClaudeCodeEngineOptions {
   onModelsChanged?: () => void;
+  /** How long a model-list read may run (`CATALOG_DEADLINE_MS`). */
+  catalogDeadlineMs?: number;
   /** Dedicated config home, used when Claude Code has not already been signed in on this Mac. */
   engineHome: string;
   /**
@@ -506,6 +508,7 @@ export class ClaudeCodeEngine implements Engine {
   /** Bumped by every login recheck: a usage read begun before it read the account before. */
   #loginGeneration = 0;
   readonly #catalog: ModelCatalog;
+  readonly #catalogDeadlineMs: number;
   /** The sandbox of a session that runs no tool: the usage read, model discovery, the judge. */
   readonly #toolless: { enabled: boolean };
   /** The OS the CLI runs on: where Claude Code's own sandbox cannot start, Genex's runs the commands. */
@@ -604,6 +607,7 @@ export class ClaudeCodeEngine implements Engine {
     this.id = options.gateway?.id ?? EngineId.ClaudeCode;
     this.label = options.gateway?.label ?? "Claude Code";
     this.#catalog = new ModelCatalog(options.onModelsChanged);
+    this.#catalogDeadlineMs = options.catalogDeadlineMs ?? CATALOG_DEADLINE_MS;
     this.engineHome = options.engineHome;
     this.systemHome = options.systemHome ?? path.join(os.homedir(), ".claude");
     this.accounts =
@@ -1065,13 +1069,25 @@ export class ClaudeCodeEngine implements Engine {
           },
         });
         let timer: ReturnType<typeof setTimeout> | undefined;
+        // Whether the CLI answered the SDK's `initialize`: a read that stops before then never got it
+        // started. A query that cannot say leaves the step at the start.
+        let initialized = false;
+        Promise.resolve()
+          .then(() => stream.initializationResult())
+          .then(
+            () => {
+              initialized = true;
+            },
+            () => {},
+          );
+        const step = (): ModelCatalogStep => (initialized ? ModelCatalogStep.List : ModelCatalogStep.Start);
         try {
           const models = await Promise.race([
             stream.supportedModels(),
             new Promise<never>((_, reject) => {
               timer = setTimeout(
-                () => reject(new CatalogError(ModelCatalogProblemCode.Timeout, MESSAGE.DiscoverySlow())),
-                CATALOG_DEADLINE_MS,
+                () => reject(new CatalogError(ModelCatalogProblemCode.Timeout, MESSAGE.DiscoverySlow(), step())),
+                this.#catalogDeadlineMs,
               );
             }),
           ]);

@@ -3,7 +3,9 @@ import {
   ModelCatalogState,
   ModelCatalogSource,
   ModelCatalogProblemCode,
+  type ModelCatalogProblem,
   type ModelCatalogStatus,
+  type ModelCatalogStep,
 } from "../../shared/model-catalog.ts";
 import type { EngineModel } from "./types.ts";
 import { t } from "../../shared/i18n.ts";
@@ -15,10 +17,29 @@ export const SAME_ACCOUNT = "";
 /** A discovery error with a safe, user-facing explanation. */
 export class CatalogError extends Error {
   readonly code: ModelCatalogProblemCode;
-  constructor(code: ModelCatalogProblemCode, message: string) {
+  /** Where the read stopped, when its reader can tell. */
+  readonly step: ModelCatalogStep | undefined;
+  constructor(code: ModelCatalogProblemCode, message: string, step?: ModelCatalogStep) {
     super(message);
     this.code = code;
+    this.step = step;
   }
+}
+/**
+ * The studio log's line for a catalog's failed read, once per failure (`seen` remembers the ones
+ * told), or null when the snapshot holds no failure it has not told.
+ */
+export function catalogProblemNews(
+  seen: WeakSet<object>,
+  engine: string,
+  snapshot: ModelCatalogStatus | undefined,
+): string | null {
+  const problem = snapshot?.problem;
+  if (!problem || seen.has(problem)) return null;
+  seen.add(problem);
+  const step = problem.step ? ` at ${problem.step}` : "";
+  const ms = problem.ms === undefined ? "" : ` after ${problem.ms} ms`;
+  return `[core] models of ${engine} not read: ${problem.code}${step}${ms}`;
 }
 /** One complete discovery result; partial pages must never be published. */
 export interface CatalogResult {
@@ -111,21 +132,26 @@ export class ModelCatalog {
     return epoch === this.#epoch && reading === this.#reading;
   }
   async #read(read: () => Promise<CatalogResult>, epoch: number, reading: number): Promise<void> {
+    const started = this.#now();
     try {
       const result = await read();
       if (reading === this.#reading) this.publish(result, epoch, false);
     } catch (error) {
       if (!this.#current(epoch, reading)) return;
-      const problem =
-        error instanceof CatalogError
-          ? error
-          : new CatalogError(ModelCatalogProblemCode.Provider, t("Could not refresh models. Try again."));
       this.#status = {
         ...this.#status,
         state: this.#models.length ? ModelCatalogState.Stale : ModelCatalogState.Unavailable,
         refreshing: false,
-        problem: { code: problem.code, message: problem.message },
+        problem: failedRead(error, Math.round(this.#now() - started)),
       };
     }
   }
+}
+/** A failed read as its catalog keeps it: a safe message, where it stopped and how long it ran. */
+function failedRead(error: unknown, ms: number): ModelCatalogProblem {
+  const problem =
+    error instanceof CatalogError
+      ? error
+      : new CatalogError(ModelCatalogProblemCode.Provider, t("Could not refresh models. Try again."));
+  return { code: problem.code, message: problem.message, ...(problem.step ? { step: problem.step } : {}), ms };
 }
