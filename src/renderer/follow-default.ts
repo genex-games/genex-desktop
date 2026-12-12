@@ -11,7 +11,7 @@
  */
 import type { EngineDescriptor } from "../shared/studio-api.ts";
 import { modelKey, parseModelKey } from "./model-key.ts";
-import { modelBase, replacedBy } from "./model-lineup.ts";
+import { modelBase, replacedBy, succeeds } from "./model-lineup.ts";
 import { readText, STORAGE_KEYS, storageKeyFor, type KeyValueStorage, writeText } from "./storage.ts";
 
 /** The id that means "whatever the CLI is set to": a pick of it follows the default already. */
@@ -37,6 +37,12 @@ function followEngineDefault(storage: KeyValueStorage | null, engine: EngineMode
   const named = current.resolvedModel ?? current.id;
   const seen = readText(seenKey, storage);
   if (seen === named) return;
+  // Only a newer default takes picks along. Another account's plan can name an older or another
+  // tier's default (Claude Pro's Sonnet beside Max's Opus): it is recorded, and moves nothing.
+  if (seen !== null && succeeds(engine.id, { id: seen, label: seen }, current) === false) {
+    writeText(seenKey, named, storage);
+    return;
+  }
   for (const pickKey of INHERITED_PICKS) {
     const saved = parseModelKey(readText(pickKey, storage));
     if (saved.engine === engine.id && wasDefault(engine, saved.model, seen, current))

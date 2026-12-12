@@ -205,9 +205,20 @@ type Read = { model: LineupModel; lineage: Lineage };
 const DEFAULT_CROSSES_FAMILIES: ReadonlySet<string> = new Set([EngineId.Codex]);
 
 /**
- * Is `saved` from the generation `next` replaces: the newest version the catalog lists below
- * `next`'s, in a family that is not a small one, and in `next`'s own family unless the engine's
- * default moves between families? A model whose version cannot be read never is.
+ * Is `next` a later model in `previous`'s line: a newer version, in its family unless the engine's
+ * default moves between families? Undefined when either version cannot be read.
+ */
+export function succeeds(engine: string, previous: LineupModel, next: LineupModel): boolean | undefined {
+  const previousLine = lineageOf(engine, previous);
+  const nextLine = lineageOf(engine, next);
+  if (!previousLine || !nextLine) return undefined;
+  const sameLine = DEFAULT_CROSSES_FAMILIES.has(engine) || previousLine.family === nextLine.family;
+  return sameLine && isNewer(nextLine, previousLine);
+}
+
+/**
+ * Is `saved` from the generation `next` replaces: a later model in its line (`succeeds`), and the
+ * newest version of that line the catalog lists below `next`'s? Small families never are.
  */
 export function replacedBy(
   engine: string,
@@ -217,9 +228,8 @@ export function replacedBy(
 ): boolean {
   const savedLine = lineageOf(engine, saved);
   const nextLine = lineageOf(engine, next);
-  if (!savedLine || !nextLine || isSmall(savedLine) || !isNewer(nextLine, savedLine)) return false;
+  if (!savedLine || !nextLine || isSmall(savedLine) || succeeds(engine, saved, next) !== true) return false;
   const crosses = DEFAULT_CROSSES_FAMILIES.has(engine);
-  if (!crosses && savedLine.family !== nextLine.family) return false;
   const inScope = (line: Lineage): boolean => (crosses ? !isSmall(line) : line.family === nextLine.family);
   const below = listed
     .map((model) => lineageOf(engine, model))

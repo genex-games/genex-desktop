@@ -4,7 +4,7 @@ import { pinComposerOpening } from "../../src/renderer/chat/use-composer-model.t
 import { followProviderDefaults } from "../../src/renderer/follow-default.ts";
 import { modelKey } from "../../src/renderer/model-key.ts";
 import { STORAGE_KEYS, storageKeyFor } from "../../src/renderer/storage.ts";
-import { storedChatModel } from "../../src/renderer/stored-model.ts";
+import { pinChatModel, storedChatModel } from "../../src/renderer/stored-model.ts";
 import { ThreadKind } from "../../src/shared/event-log.ts";
 import { EngineId } from "../../src/shared/providers.ts";
 
@@ -160,4 +160,37 @@ test("before any default is remembered, a Claude tier picked over the default st
     },
   ]);
   assert.equal(opus.getItem(STORAGE_KEYS.lastModel), modelKey(EngineId.ClaudeCode, "opus"));
+});
+
+test("a send in an older chat keeps the new default for fresh chats", () => {
+  const storage = memoryStorage({ [STORAGE_KEYS.lastModel]: codex("gpt-6.2-sol") });
+  followProviderDefaults(storage, [CODEX_OLD]);
+  followProviderDefaults(storage, [CODEX_NEW]);
+  storage.setItem(storageKeyFor.threadModel("old"), codex("gpt-6.2-sol"));
+  pinComposerOpening(storage, { id: "old", meta: { kind: ThreadKind.Game } });
+  pinChatModel(storage, "old", codex("gpt-6.2-sol"), false);
+  followProviderDefaults(storage, [CODEX_NEW]);
+  assert.equal(storedChatModel(storage, "fresh", { kind: ThreadKind.Game }), codex("gpt-6.3-astra"));
+});
+
+test("switching to an account whose plan names another tier's default moves no pick", () => {
+  const max = {
+    id: EngineId.ClaudeCode,
+    models: [row("opus", true, "claude-opus-5-5"), row("sonnet", false, "claude-sonnet-5-1")],
+  };
+  const pro = {
+    id: EngineId.ClaudeCode,
+    models: [row("opus", false, "claude-opus-5-5"), row("sonnet", true, "claude-sonnet-5-1")],
+  };
+  const sonnet = modelKey(EngineId.ClaudeCode, "sonnet");
+  const storage = memoryStorage({ [STORAGE_KEYS.lastModel]: sonnet });
+  followProviderDefaults(storage, [max]);
+  followProviderDefaults(storage, [pro]);
+  followProviderDefaults(storage, [max]);
+  assert.equal(storage.getItem(STORAGE_KEYS.lastModel), sonnet);
+  // Back on Max a deliberate Opus pick stays Opus too.
+  const opus = modelKey(EngineId.ClaudeCode, "opus");
+  storage.setItem(STORAGE_KEYS.lastModel, opus);
+  followProviderDefaults(storage, [pro]);
+  assert.equal(storage.getItem(STORAGE_KEYS.lastModel), opus);
 });

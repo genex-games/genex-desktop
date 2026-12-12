@@ -616,7 +616,10 @@ export interface ComposerModel extends ComposerModelView {
   bar: ComposerModelProps;
   /** Select a model without the preset and sign-in side effects of a pick (Continue on a local model). */
   setModelKey(key: string | null): void;
-  /** A send remembers the model it went with, for this chat and (a game chat's) for the next new one. */
+  /**
+   * A send pins the model it went with to its chat. Only a pick sets the model new games inherit:
+   * a send in an older chat must not put its old model back (`followProviderDefaults`).
+   */
   remember(threadId: string, key: string): void;
 }
 
@@ -734,7 +737,7 @@ export function useComposerModel({
     ...view,
     preferences,
     setModelKey,
-    remember: (id, key) => rememberChatModel(storage, id, key, studio),
+    remember: (id, key) => pinChatModel(storage, id, key, studio),
     bar: {
       // The resolved list: a saved pick that is no longer listed stays in it, so the picker names
       // the model the chat really sends with instead of falling back to another row.
