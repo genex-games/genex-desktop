@@ -30,6 +30,7 @@ import {
   runtimeCandidatesFor,
   type PluginManifest,
   type PluginBinding,
+  type NativeHardware,
   type PluginNativeJob,
   type PluginNativeRuntime,
   type PluginNativeStatus,
@@ -59,6 +60,7 @@ import { insideWindowsPath } from "../windows-sandbox.ts";
 import { SandboxLaunchCode, SandboxLaunchError } from "../sandbox-unavailable.ts";
 import { credentialHomes } from "../credential-homes.ts";
 import { errorMessage } from "../../shared/errors.ts";
+import { detectHardware, type HardwareInfo } from "../hardware.ts";
 
 const exec = promisify(execFile);
 /**
@@ -676,6 +678,8 @@ export interface NativeServiceOptions {
   windows?: WindowsNativeHost;
   /** This computer as candidates and pins name it (`win32-x64`); the host's own when left out. */
   platform?: string;
+  /** Reads this computer's memory and graphics cards (`native.hardware`); the host's own when left out. */
+  hardware?: () => Promise<Pick<HardwareInfo, "ramGb" | "appleSilicon" | "gpus">>;
 }
 
 /** Whose runtime is detected: the plugin, by its id, and its settings. */
@@ -693,6 +697,10 @@ export class PluginNativeServices {
   #installing = new Map<string, Promise<PluginNativeStatus>>();
   #installControllers = new Map<string, AbortController>();
   #active = new Set<string>();
+  /** Detached jobs still running, by their folder (a plugin's own), with what stops each. */
+  #detached = new Map<string, AbortController>();
+  /** This computer's processor, memory and graphics cards, read once. */
+  #hardware: Promise<NativeHardware> | null = null;
   constructor(studioData: string, protectedPaths: string[], options: NativeServiceOptions = {}) {
     this.studioData = studioData;
     this.protectedPaths = protectedPaths;
@@ -779,6 +787,8 @@ export class PluginNativeServices {
     await mkdir(jobs, { recursive: true, mode: 0o700 });
     if (method === PluginService.NativeJobs || method === PluginService.NativeResult)
       return this.#readJobs(jobs, method, args, binding);
+    if (method === PluginService.NativeCancel) return this.#cancel(jobs, args);
+    if (method === PluginService.NativeHardware) return this.#machine();
     if (method !== PluginService.NativeRun || !binding) throw new Error(MESSAGE.NeedsProject);
     return this.#run(manifest, directory, root, jobs, args, binding, invocation, emit);
   }
@@ -906,17 +916,49 @@ export class PluginNativeServices {
     const argv = await jobArgv(recipe, directory, inputs, dirs, args.values);
     await save();
     this.#active.add(id);
-    try {
-      await this.#execute(recipe, status.path, argv, directory, root, dirs, record, invocation);
-    } catch (e) {
-      record.state = invocation.signal.aborted ? NativeJobState.Cancelled : NativeJobState.Failed;
-      record.reason = errorMessage(e);
-    } finally {
-      this.#active.delete(id);
-      record.finishedAt = new Date().toISOString();
-      await save();
+    // A detached job outlives the call: its own stop, `native.cancel`, ends it, never the call's deadline.
+    const detached = args.detach === true ? new AbortController() : null;
+    if (detached) this.#detached.set(jobDir, detached);
+    const signal = detached?.signal ?? invocation.signal;
+    const running = (async () => {
+      try {
+        await this.#execute(recipe, status.path as string, argv, directory, root, dirs, record, {
+          ...invocation,
+          signal,
+        });
+      } catch (e) {
+        record.state = signal.aborted ? NativeJobState.Cancelled : NativeJobState.Failed;
+        record.reason = errorMessage(e);
+      } finally {
+        this.#active.delete(id);
+        this.#detached.delete(jobDir);
+        record.finishedAt = new Date().toISOString();
+        await save();
+      }
+    })();
+    if (!detached) {
+      await running;
+      return record;
     }
-    return record;
+    running.catch(() => {});
+    return { ...record };
+  }
+  /** Stop a detached job of this plugin's that still runs; false when none by that id runs. */
+  #cancel(jobs: string, args: any): boolean {
+    if (!idPattern.test(args?.id)) throw new Error(MESSAGE.InvalidJobId);
+    const job = this.#detached.get(path.join(jobs, args.id));
+    job?.abort();
+    return Boolean(job);
+  }
+  /** This computer as a runtime's fit is judged: its system, memory and graphics cards (read once). */
+  #machine(): Promise<NativeHardware> {
+    this.#hardware ??= (this.#options.hardware ?? detectHardware)().then((h) => ({
+      platform: this.#platform,
+      ramGb: h.ramGb,
+      appleSilicon: h.appleSilicon,
+      gpus: h.gpus.map((gpu) => ({ name: gpu.name, memoryGb: gpu.memoryGb })),
+    }));
+    return this.#hardware;
   }
   /** A new job's folders, made: under its record's folder, or on Windows its work under the granted work folder. */
   async #jobDirs(jobs: string, id: string): Promise<JobDirs> {

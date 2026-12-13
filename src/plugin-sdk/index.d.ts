@@ -17,7 +17,7 @@
 
 /** A runtime's candidate paths for one supported operating system and processor. */
 export interface PluginRuntimeCandidates {
-  platform: "darwin-arm64" | "win32-x64" | "win32-arm64";
+  platform: "darwin-arm64" | "win32-x64" | "win32-arm64" | "linux-x64";
   candidates: string[];
 }
 
@@ -46,9 +46,15 @@ export interface PluginRuntimePin {
   executable: string;
   notices: string[];
   /** The computer this download runs on; left out, a Mac with Apple silicon. */
-  platform?: "darwin-arm64" | "win32-x64" | "win32-arm64";
+  platform?: "darwin-arm64" | "win32-x64" | "win32-arm64" | "linux-x64";
+  /**
+   * Files the runtime needs beside its archive, such as a model's weights (at most 16, each up to
+   * 64 GiB): downloaded resumably, checked by digest and placed at `name` in the runtime's folder.
+   */
+  files?: Array<{ name: string; url: string; sha256: string; bytes: number }>;
 }
-export type PluginNativeArg = string | { source: "package" | "input" | "output" | "value"; name: string };
+/** `runtime` names a file of the runtime's pinned folder (one of its `files`), which the job may read. */
+export type PluginNativeArg = string | { source: "package" | "input" | "output" | "value" | "runtime"; name: string };
 export interface PluginNativeJob {
   id: string;
   runtime: string;
@@ -56,7 +62,7 @@ export interface PluginNativeJob {
   inputs: string[];
   values: Record<string, { pattern: string; maxLength: number }>;
   outputs: string[];
-  /** Integer milliseconds, 1000–300000. Expiry terminates the local process. */
+  /** Integer milliseconds, 1000–3600000. Expiry terminates the local process. */
   timeoutMs: number;
   /** Retained stdout/stderr tail per stream, 1–256000 bytes. This is not the asset size. */
   maxOutputBytes: number;
@@ -588,10 +594,25 @@ export interface PluginHostCall {
   (method: "runtime.installation", args: { runtime: string }): Promise<PluginRuntimeInstall | null>;
   /** User setup actions only. Downloaded partial bytes remain available for retry. */
   (method: "runtime.cancelInstall", args: { runtime: string }): Promise<true>;
+  /**
+   * Runs a declared job and answers its record once it ended; with `detach: true` answers the running
+   * record at once and the job outlives the call (read it with `native.result`, stop it with `native.cancel`).
+   */
   (
     method: "native.run",
-    args: { job: string; inputs: Record<string, string>; values: Record<string, string> },
+    args: { job: string; inputs: Record<string, string>; values: Record<string, string>; detach?: boolean },
   ): Promise<PluginNativeResult>;
+  /** Stops a detached job of this plugin's; false when it no longer runs. */
+  (method: "native.cancel", args: { id: string }): Promise<boolean>;
+  /** This computer's platform (`linux-x64`), memory and graphics cards, to judge what a runtime fits. */
+  (
+    method: "native.hardware",
+  ): Promise<{
+    platform: string;
+    ramGb: number;
+    appleSilicon: boolean;
+    gpus: Array<{ name: string; memoryGb: number }>;
+  }>;
   (method: "native.jobs"): Promise<PluginNativeResult[]>;
   /**
    * `game-engine`: starts a long job in Genex's process sandbox and answers its id at once; Genex owns

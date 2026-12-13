@@ -31,6 +31,7 @@ const hasBubblewrap = (() => {
 /** A runtime that reports a stable-diffusion.cpp-style build number and copies a model file into its output. */
 const TOOL = `#!/bin/sh
 if [ "$1" = "--version" ]; then echo "stable-diffusion.cpp version master-995-fd21ecf"; exit 0; fi
+if [ "$1" = "wait" ]; then /bin/sleep 30; exit 0; fi
 /bin/cat "$1" > "$2"
 `;
 const WEIGHTS = Buffer.from("pretend these are four gigabytes of weights");
@@ -92,6 +93,17 @@ function manifest(pin: Partial<PluginRuntimePin> = {}): PluginManifest {
         values: {},
         outputs: ["copy.bin"],
         timeoutMs: 10_000,
+        maxOutputBytes: 1000,
+        maxAssetBytes: 4096,
+      },
+      {
+        id: "wait",
+        runtime: "engine",
+        args: ["wait", { source: "output", name: "done.txt" }],
+        inputs: [],
+        values: {},
+        outputs: ["done.txt"],
+        timeoutMs: 3_600_000,
         maxOutputBytes: 1000,
         maxAssetBytes: 4096,
       },
@@ -183,7 +195,8 @@ describe("Installing a runtime with its model files", () => {
       files: [{ name: "models/weights.gguf", url: `${base}/w.gguf`, sha256: sha256(WEIGHTS), bytes: WEIGHTS.length }],
     });
     const events: PluginRuntimeInstall[] = [];
-    const native = new PluginNativeServices(root, [], { platform: "linux-x64" });
+    const hardware = async () => ({ ramGb: 32, appleSilicon: false, gpus: [{ name: "RTX 4070", memoryGb: 12 }] });
+    const native = new PluginNativeServices(root, [], { platform: "linux-x64", hardware });
     const call = (method: string, args: Record<string, unknown>, source = "action", name = "install") =>
       native.call(
         m,
@@ -251,6 +264,76 @@ describe("Installing a runtime with its model files", () => {
       assert.deepEqual(await readFile(path.join(result.output, "copy.bin")), WEIGHTS);
     } finally {
       await f.close();
+    }
+  });
+
+  it("answers a detached job at once, outlives the call's own stop, and ends on native.cancel", {
+    skip: !hasBubblewrap && "jobs on Linux run in bubblewrap",
+  }, async () => {
+    const f = await setup();
+    try {
+      await f.call("runtime.install", { runtime: "engine" });
+      const started = Date.now();
+      const job = (await f.call(
+        "native.run",
+        { job: "wait", inputs: {}, values: {}, detach: true },
+        "tool",
+        "model",
+      )) as PluginNativeResult;
+      assert.equal(job.state, "running");
+      assert.ok(Date.now() - started < 10_000, "answered before the 30 s job ended");
+      const read = async () => (await f.call("native.result", { id: job.id }, "tool", "status")) as PluginNativeResult;
+      assert.equal((await read()).state, "running");
+      assert.equal(
+        await f.call("native.cancel", { id: "not-a-job" }, "tool", "stop").catch(() => "refused"),
+        "refused",
+      );
+      assert.equal(await f.call("native.cancel", { id: job.id }, "tool", "stop"), true);
+      for (let i = 0; i < 50 && (await read()).state === "running"; i++) await new Promise((r) => setTimeout(r, 100));
+      assert.equal((await read()).state, "cancelled");
+      assert.equal(await f.call("native.cancel", { id: job.id }, "tool", "stop"), false, "no longer runs");
+    } finally {
+      await f.close();
+    }
+  });
+});
+
+describe("A detached native job and this computer's hardware", () => {
+  it("answers this computer's platform, memory and graphics cards", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "hardware-"));
+    try {
+      let reads = 0;
+      const hardware = async () => {
+        reads++;
+        return { ramGb: 32, appleSilicon: false, gpus: [{ name: "RTX 4070", memoryGb: 12 }] };
+      };
+      const native = new PluginNativeServices(root, [], { platform: "linux-x64", hardware });
+      const ask = () =>
+        native.call(
+          manifest(),
+          root,
+          path.join(root, "s"),
+          "native.hardware",
+          {},
+          { project: "g", directory: root },
+          {
+            method: "tool",
+            name: "status",
+            signal: new AbortController().signal,
+          },
+          () => {},
+        );
+      const expected = {
+        platform: "linux-x64",
+        ramGb: 32,
+        appleSilicon: false,
+        gpus: [{ name: "RTX 4070", memoryGb: 12 }],
+      };
+      assert.deepEqual(await ask(), expected);
+      assert.deepEqual(await ask(), expected);
+      assert.equal(reads, 1, "read once");
+    } finally {
+      await rm(root, { recursive: true, force: true });
     }
   });
 });

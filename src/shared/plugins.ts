@@ -125,6 +125,14 @@ export interface PluginNativeJob {
   maxAssetBytes: number;
   gpu?: boolean;
 }
+/** What `native.hardware` answers: this computer's platform (`linux-x64`), memory and graphics cards. */
+export interface NativeHardware {
+  platform: string;
+  ramGb: number;
+  appleSilicon: boolean;
+  /** A PC's graphics cards, largest first, with their own memory in GB; empty on a Mac. */
+  gpus: Array<{ name: string; memoryGb: number }>;
+}
 export interface PluginNativeStatus {
   state: NativeRuntimeState;
   path?: string;
@@ -1254,6 +1262,10 @@ export const PluginService = {
   NativeRun: "native.run",
   NativeJobs: "native.jobs",
   NativeResult: "native.result",
+  /** `native-runtime`: stops a job `native.run` started with `detach: true`; false when it no longer runs. */
+  NativeCancel: "native.cancel",
+  /** `native-runtime`: this computer's system, memory and graphics cards, to judge what a runtime fits. */
+  NativeHardware: "native.hardware",
   RuntimeDetect: "runtime.detect",
   RuntimeInstall: "runtime.install",
   RuntimeInstallation: "runtime.installation",
