@@ -1,5 +1,4 @@
 {
-  "3D models": "3Dモデル",
   "Download TRELLIS.2 (about 11 GB) into Genex's own folder, so 3D models are made on this computer. Genex checks every file's fingerprint.": "TRELLIS.2（約11 GB）を Genex 専用フォルダにダウンロードして、このコンピュータで3Dモデルを作れるようにします。Genex はすべてのファイルのフィンガープリントを確認します。",
   "Download Z-Image Turbo (about 6 GB) into Genex's own folder, so pictures are made on this computer. Genex checks every file's fingerprint.": "Z-Image Turbo（約6 GB）を Genex 専用フォルダにダウンロードして、このコンピュータで画像を作れるようにします。Genex はすべてのファイルのフィンガープリントを確認します。",
   "Download the 3D model maker": "3Dメーカーをダウンロード",
@@ -8,12 +7,13 @@
   "Make pictures and 3D models on your own computer. Free and private: nothing leaves this computer and no credits are spent.": "自分のコンピュータで画像や3Dモデルを作ろう。無料でプライベート：データはこのコンピュータから出ず、クレジットも使いません。",
   "Make pictures on this computer? Free and private. Genex downloads Z-Image Turbo once, about 6 GB.": "このコンピュータで画像を作る？無料でプライベート。Genex が Z-Image Turbo を一度だけダウンロードします（約6 GB）。",
   "On this computer": "このコンピュータで",
-  "Pictures": "画像",
   "Remove TRELLIS.2 from this computer? This frees about 11 GB. You can download it again any time.": "このコンピュータから TRELLIS.2 を削除する？約11 GB 空きます。いつでもまたダウンロードできます。",
   "Remove Z-Image Turbo from this computer? This frees about 6 GB. You can download it again any time.": "このコンピュータから Z-Image Turbo を削除する？約6 GB 空きます。いつでもまたダウンロードできます。",
   "Remove the 3D model maker": "3Dメーカーを削除",
   "Remove the picture model": "画像モデルを削除",
   "Stop the 3D download": "3Dのダウンロードを停止",
   "Stop the picture download": "画像のダウンロードを停止",
-  "What this computer can make": "このコンピュータで作れるもの"
+  "TRELLIS.2": "TRELLIS.2",
+  "What this computer can make": "このコンピュータで作れるもの",
+  "Z-Image Turbo": "Z-Image Turbo"
 }

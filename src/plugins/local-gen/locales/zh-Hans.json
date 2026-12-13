@@ -1,5 +1,4 @@
 {
-  "3D models": "3D 模型",
   "Download TRELLIS.2 (about 11 GB) into Genex's own folder, so 3D models are made on this computer. Genex checks every file's fingerprint.": "把 TRELLIS.2（约 11 GB）下载到 Genex 自己的文件夹，就能在这台电脑上做 3D 模型。Genex 会核对每个文件的指纹。",
   "Download Z-Image Turbo (about 6 GB) into Genex's own folder, so pictures are made on this computer. Genex checks every file's fingerprint.": "把 Z-Image Turbo（约 6 GB）下载到 Genex 自己的文件夹，就能在这台电脑上做图片。Genex 会核对每个文件的指纹。",
   "Download the 3D model maker": "下载 3D 生成器",
@@ -8,12 +7,13 @@
   "Make pictures and 3D models on your own computer. Free and private: nothing leaves this computer and no credits are spent.": "在你自己的电脑上做图片和 3D 模型。免费又私密：什么都不会离开这台电脑，也不花积分。",
   "Make pictures on this computer? Free and private. Genex downloads Z-Image Turbo once, about 6 GB.": "在这台电脑上做图片？免费又私密。Genex 只下载一次 Z-Image Turbo，约 6 GB。",
   "On this computer": "在这台电脑上",
-  "Pictures": "图片",
   "Remove TRELLIS.2 from this computer? This frees about 11 GB. You can download it again any time.": "从这台电脑移除 TRELLIS.2？可腾出 约 11 GB。随时可以再下载。",
   "Remove Z-Image Turbo from this computer? This frees about 6 GB. You can download it again any time.": "从这台电脑移除 Z-Image Turbo？可腾出 约 6 GB。随时可以再下载。",
   "Remove the 3D model maker": "移除 3D 生成器",
   "Remove the picture model": "移除图片模型",
   "Stop the 3D download": "停止 3D 下载",
   "Stop the picture download": "停止图片下载",
-  "What this computer can make": "这台电脑能做什么"
+  "TRELLIS.2": "TRELLIS.2",
+  "What this computer can make": "这台电脑能做什么",
+  "Z-Image Turbo": "Z-Image Turbo"
 }

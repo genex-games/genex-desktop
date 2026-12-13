@@ -1,5 +1,4 @@
 {
-  "3D models": "Modelos 3D",
   "Download TRELLIS.2 (about 11 GB) into Genex's own folder, so 3D models are made on this computer. Genex checks every file's fingerprint.": "Baixe o TRELLIS.2 (cerca de 11 GB) na pasta do Genex para criar modelos 3D neste computador. O Genex confere a impressão digital de cada arquivo.",
   "Download Z-Image Turbo (about 6 GB) into Genex's own folder, so pictures are made on this computer. Genex checks every file's fingerprint.": "Baixe o Z-Image Turbo (cerca de 6 GB) na pasta do Genex para criar imagens neste computador. O Genex confere a impressão digital de cada arquivo.",
   "Download the 3D model maker": "Baixar o criador 3D",
@@ -8,12 +7,13 @@
   "Make pictures and 3D models on your own computer. Free and private: nothing leaves this computer and no credits are spent.": "Crie imagens e modelos 3D no seu próprio computador. Grátis e privado: nada sai deste computador e nenhum crédito é gasto.",
   "Make pictures on this computer? Free and private. Genex downloads Z-Image Turbo once, about 6 GB.": "Criar imagens neste computador? Grátis e privado. O Genex baixa o Z-Image Turbo uma vez, cerca de 6 GB.",
   "On this computer": "Neste computador",
-  "Pictures": "Imagens",
   "Remove TRELLIS.2 from this computer? This frees about 11 GB. You can download it again any time.": "Remover o TRELLIS.2 deste computador? Isso libera cerca de 11 GB. Você pode baixar de novo quando quiser.",
   "Remove Z-Image Turbo from this computer? This frees about 6 GB. You can download it again any time.": "Remover o Z-Image Turbo deste computador? Isso libera cerca de 6 GB. Você pode baixar de novo quando quiser.",
   "Remove the 3D model maker": "Remover o criador 3D",
   "Remove the picture model": "Remover o modelo de imagens",
   "Stop the 3D download": "Parar o download 3D",
   "Stop the picture download": "Parar o download de imagens",
-  "What this computer can make": "O que este computador pode criar"
+  "TRELLIS.2": "TRELLIS.2",
+  "What this computer can make": "O que este computador pode criar",
+  "Z-Image Turbo": "Z-Image Turbo"
 }

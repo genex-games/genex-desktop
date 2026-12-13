@@ -3,7 +3,7 @@
   "id": "local-gen",
   "version": "1.0.0",
   "name": "On this computer",
-  "publisher": "Studio",
+  "publisher": "Genex",
   "description": "Make pictures and 3D models on your own computer. Free and private: nothing leaves this computer and no credits are spent.",
   "icon": "icon.svg",
   "backend": "backend.mjs",
@@ -141,7 +141,7 @@
   "nativeRuntimes": [
     {
       "id": "pictures",
-      "label": "Pictures",
+      "label": "Z-Image Turbo",
       "candidates": ["storage:runtimes/pictures/sd-cli"],
       "version": {
         "args": ["--version"],
@@ -151,7 +151,7 @@
     },
     {
       "id": "models",
-      "label": "3D models",
+      "label": "TRELLIS.2",
       "candidates": ["storage:runtimes/models/trellis-cli"],
       "version": {
         "args": ["--version"],

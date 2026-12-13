@@ -9,6 +9,7 @@ import { after, before, describe, it } from "node:test";
 import {
   type PluginManifest,
   type PluginNativeResult,
+  type PluginNativeStatus,
   type PluginRuntimeInstall,
   type PluginRuntimePin,
   runtimePinFor,
@@ -223,6 +224,8 @@ describe("Installing a runtime with its model files", () => {
     const f = await setup();
     try {
       requests.length = 0;
+      const before = (await f.call("runtime.detect", { runtime: "engine" })) as PluginNativeStatus;
+      assert.equal(before.download?.bytes, archive.length + WEIGHTS.length, "the offer's size counts the model too");
       const status = (await f.call("runtime.install", { runtime: "engine" })) as { state: string; version?: string };
       assert.equal(status.state, "ready");
       assert.equal(status.version, "995", "a build number reads as a version");

@@ -781,7 +781,7 @@ export class PluginNativeServices {
   }
   async detect(runtime: PluginNativeRuntime, root: string, owner: RuntimeOwner = {}): Promise<PluginNativeStatus> {
     const pin = runtimePinFor(runtime, this.#platform);
-    const download = pin ? { download: { action: pin.action, url: pin.url, bytes: pin.bytes } } : {};
+    const download = pin ? { download: { action: pin.action, url: pin.url, bytes: pinBytes(pin) } } : {};
     let incompatible: PluginNativeStatus | undefined;
     for (const candidate of await this.#candidates(runtime, root, owner)) {
       const status = await this.#probe(runtime, candidate);
