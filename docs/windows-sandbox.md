@@ -114,15 +114,19 @@ the setup screen opens on `git-missing`. What differs from macOS:
   `SandboxLaunchCode.LogonRightRefused`, which names the account and the two rights for the PC's
   administrator.
 - A sandbox user Windows will not create (srt-win's `install_user_failed` with a `NetUserAdd` line
-  naming Windows' error; a field PC answered 1783 at every try; another provisioning step's
-  failure keeps srt-win's words alone) fails Set up as
+  naming Windows' error; a field PC answered 1783 at every try) fails Set up as
   `SandboxSetupFailure.UserNotCreated` (`windowsSetupError`): the message says a security program,
   a work or school device policy or a password policy can block new accounts and keeps srt-win's
   words for a report, and the start's facts carry the code to analytics once the studio opens.
   An account Windows made but would not hide from the sign-in screen (a `RegSetValueExW` line on
   Winlogon's `SpecialAccounts\UserList` with `WIN32_ERROR(5)` on a field PC) fails it as
   `SandboxSetupFailure.UserNotHidden` the same way, its message naming a security program that
-  guards that setting.
+  guards that setting. Any other provisioning failure, including srt-win exiting 14 with no
+  output at all (a field PC, three tries), fails as `SandboxSetupFailure.UserNotProvisioned`,
+  whose message says to restart and try again, then check a security program or the PC's
+  administrator. After a provisioning failure `runSrtInstall` asks srt-win's `user status` once,
+  and the `studio.log` line adds what the account is now (made, in its group, hidden from
+  sign-in, credential saved), never a name or path.
 - srt-win records the setup version of its install. A PC an earlier Genex set up for an older
   srt-win (setup version 2) makes `initialize()` reject with `reinstall_required`, and the setup
   check (`windowsSetupGaps`, from `user status`' `markerVersion` and `setupVersion`) finds it

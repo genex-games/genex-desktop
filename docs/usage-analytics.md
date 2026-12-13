@@ -138,7 +138,10 @@ stops recording, opts out and resets the id.
   so the next launch's `welcome_shown` says it resumed and where. A CLI install whose installer
   download failed says what answered it (`cli_install_finished`'s `http_status`, or Chromium's
   `net_error`), so a vendor refusing a region (403) reads apart from a machine that is offline. A
-  failed Claude Code installer carries what its download host answered the same way.
+  failed or timed-out Claude Code installer carries what its download host answered the same
+  way, and every failed installer its `exit_code`, `output_lines` and `last_output_ms` (whole
+  numbers only, never its words), so a hang after its download reads apart from one that never
+  printed.
 - **Long tasks**: `ui_stall_summarized` sums each five minutes of the window's long tasks per
   screen, with `chat_log_events`, the size of the open chat's log then, so a stall that grows
   with a long Loop reads apart from one that does not, and `held_records`, every record the window

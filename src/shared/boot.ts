@@ -135,6 +135,12 @@ export const SandboxSetupFailure = {
    * write of Winlogon's `SpecialAccounts\UserList` failed): a security program guarding that key.
    */
   UserNotHidden: "sandbox-user-not-hidden",
+  /**
+   * Windows: srt-win could not finish making that account and named no Windows error Genex can
+   * explain (a field PC's srt-win exited 14 with nothing after "failed:"): the advice is general,
+   * and the log says what the account is after it.
+   */
+  UserNotProvisioned: "sandbox-user-not-provisioned",
 } as const;
 export type SandboxSetupFailure = (typeof SandboxSetupFailure)[keyof typeof SandboxSetupFailure];
 

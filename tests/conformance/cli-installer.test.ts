@@ -284,6 +284,54 @@ test("an installer that fails or hangs is reported with its last words, and a hu
   assert.deepEqual(readdirSync(tmpRoot), []);
 });
 
+// A new Windows player's Claude Code install ran into the ten-minute cap twice, and nothing but its
+// last words in studio.log could say how far it had got: analytics carry its shape, never its words.
+test("a failed or hung installer says how far it got: its exit code, the lines it printed and when it last did", {
+  skip: POSIX_ONLY,
+}, async () => {
+  const failed = await installCodingCli("codex", {
+    platform: process.platform,
+    env: PARENT,
+    fetch: serving("#!/bin/sh\necho 'one'\necho 'two' >&2\nprintf 'three'\nexit 7\n"),
+    tmpRoot: await tmpDir("cli-installer-"),
+  });
+  assert.equal(!failed.ok && failed.problem, CliInstallProblem.Installer);
+  if (failed.ok) return;
+  assert.equal(failed.exitCode, 7);
+  assert.equal(failed.outputLines, 3, "a last line with no newline counts");
+  assert.equal(typeof failed.lastOutputMs, "number");
+
+  const silent = await installCodingCli("codex", {
+    platform: process.platform,
+    env: PARENT,
+    fetch: serving("#!/bin/sh\nexit 1\n"),
+    tmpRoot: await tmpDir("cli-installer-"),
+  });
+  assert.equal(!silent.ok && silent.outputLines, 0);
+  assert.equal(!silent.ok && silent.lastOutputMs, undefined, "an installer that said nothing has no last output");
+
+  const RELEASES = "https://downloads.claude.ai/claude-code-releases/latest";
+  const asked: string[] = [];
+  const hung = await installCodingCli("claude-code", {
+    platform: process.platform,
+    env: PARENT,
+    fetch: (async (input: string | URL | Request) => {
+      asked.push(String(input));
+      if (String(input) === RELEASES) throw new TypeError("net::ERR_TIMED_OUT");
+      return serving("#!/bin/sh\necho 'Downloading'\nsleep 30\n")(input);
+    }) as typeof fetch,
+    tmpRoot: await tmpDir("cli-installer-"),
+    timeoutMs: 500,
+  });
+  assert.equal(!hung.ok && hung.problem, CliInstallProblem.TimedOut);
+  if (hung.ok) return;
+  assert.equal(hung.exitCode, undefined, "an installer stopped for time has no exit code of its own");
+  assert.equal(hung.outputLines, 1);
+  assert.ok(hung.lastOutputMs !== undefined && hung.lastOutputMs < 500, "it went quiet before the cap");
+  assert.equal(hung.netError, "ERR_TIMED_OUT", "a hung installer's download host is asked too");
+  assert.ok(asked.includes(RELEASES));
+});
+
 test("a failed installer says what its CLI's download host answered, so a vendor's region block is told apart", {
   skip: POSIX_ONLY,
 }, async () => {
