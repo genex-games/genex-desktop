@@ -1,0 +1,289 @@
+{
+  "apiVersion": 3,
+  "id": "local-gen",
+  "version": "1.0.0",
+  "name": "On this computer",
+  "publisher": "Studio",
+  "description": "Make pictures and 3D models on your own computer. Free and private: nothing leaves this computer and no credits are spent.",
+  "icon": "icon.svg",
+  "backend": "backend.mjs",
+  "capabilities": ["native-runtime", "project.read", "project.write", "jobs"],
+  "tools": [
+    {
+      "name": "status",
+      "description": "Whether this computer can make pictures and 3D models itself (free, private, no credits), and what to tell the user when it can't yet. Read it before making a picture or a 3D prop.",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "picture",
+      "description": "Make a picture on this computer with Z-Image Turbo (about a minute on a recent Mac or graphics card): a reference, a concept, a texture source or a 2D game picture. Free and private. Returns the delivered PNG's path in the game and shows you the picture. For a picture to turn into a 3D model, ask for one object, centered, whole, on a plain white background.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The asset's name: letters, digits, dashes or underscores, at most 40."
+          },
+          "prompt": {
+            "type": "string",
+            "description": "What the picture shows, in English, at most 1000 characters."
+          },
+          "shape": {
+            "type": "string",
+            "enum": ["square", "wide", "tall"],
+            "description": "square (1024x1024, the default), wide (1344x768) or tall (768x1344)."
+          }
+        },
+        "required": ["name", "prompt"]
+      },
+      "asset": {
+        "kind": "image",
+        "prompt": "prompt",
+        "tool": "Z-Image Turbo"
+      },
+      "timeoutMs": 540000
+    },
+    {
+      "name": "model",
+      "description": "Turn a picture in this game into a textured 3D model (GLB) on this computer with TRELLIS.2: a static prop, never rigged or animated. It runs in the background, about 5 to 15 minutes; Genex tells you when it ends, then call model-status for the file. Free and private. The picture works best with one whole object, centered, on a plain background. For a character that must move, use Genex's cloud characters instead.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The asset's name: letters, digits, dashes or underscores, at most 40."
+          },
+          "picture": {
+            "type": "string",
+            "description": "The picture's path in this game, a .png or .jpg under assets/ or public/assets/."
+          },
+          "detail": {
+            "type": "string",
+            "enum": ["light", "normal", "high"],
+            "description": "Triangles: light (about 20,000, for many small props), normal (about 40,000, the default) or high (about 100,000, for a hero object)."
+          }
+        },
+        "required": ["name", "picture"]
+      },
+      "asset": {
+        "kind": "model",
+        "tool": "TRELLIS.2"
+      },
+      "jobStatus": "model-status"
+    },
+    {
+      "name": "model-status",
+      "description": "How the last 3D model made on this computer stands: still running, or its delivered GLB's path once it ended (delivering it the first time you ask).",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "download-pictures",
+      "description": "Ask the user, on a card, to download the picture model (about 6 GB) so pictures are made on this computer, free and private. Call it once, when status says pictures fit this computer but aren't downloaded; if they decline, use Genex's cloud pictures and don't ask again.",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      },
+      "confirmation": "Make pictures on this computer? Free and private. Genex downloads Z-Image Turbo once, about 6 GB."
+    },
+    {
+      "name": "download-models",
+      "description": "Ask the user, on a card, to download the 3D model maker (about 11 GB) so 3D props are made on this computer, free and private. Call it once, when status says 3D models fit this computer but aren't downloaded; if they decline, use Genex's cloud 3D and don't ask again.",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      },
+      "confirmation": "Make 3D models on this computer? Free and private. Genex downloads TRELLIS.2 once, about 11 GB."
+    }
+  ],
+  "skills": [],
+  "panels": [],
+  "settings": [],
+  "actions": [
+    {
+      "name": "status",
+      "label": "What this computer can make"
+    },
+    {
+      "name": "download-pictures",
+      "label": "Download the picture model",
+      "confirmation": "Download Z-Image Turbo (about 6 GB) into Genex's own folder, so pictures are made on this computer. Genex checks every file's fingerprint."
+    },
+    {
+      "name": "download-models",
+      "label": "Download the 3D model maker",
+      "confirmation": "Download TRELLIS.2 (about 11 GB) into Genex's own folder, so 3D models are made on this computer. Genex checks every file's fingerprint."
+    },
+    {
+      "name": "stop-pictures",
+      "label": "Stop the picture download"
+    },
+    {
+      "name": "stop-models",
+      "label": "Stop the 3D download"
+    },
+    {
+      "name": "remove-pictures",
+      "label": "Remove the picture model",
+      "confirmation": "Remove Z-Image Turbo from this computer? This frees about 6 GB. You can download it again any time."
+    },
+    {
+      "name": "remove-models",
+      "label": "Remove the 3D model maker",
+      "confirmation": "Remove TRELLIS.2 from this computer? This frees about 11 GB. You can download it again any time."
+    }
+  ],
+  "nativeRuntimes": [
+    {
+      "id": "pictures",
+      "label": "Pictures",
+      "candidates": ["storage:runtimes/pictures/sd-cli"],
+      "version": {
+        "args": ["--version"],
+        "pattern": "version master-(\\d+)",
+        "minimum": "1.0.0"
+      }
+    },
+    {
+      "id": "models",
+      "label": "3D models",
+      "candidates": ["storage:runtimes/models/trellis-cli"],
+      "version": {
+        "args": ["--version"],
+        "pattern": "trellis\\.cpp (\\d+\\.\\d+\\.\\d+)",
+        "minimum": "0.8.0"
+      }
+    }
+  ],
+  "nativeJobs": [
+    {
+      "id": "picture",
+      "runtime": "pictures",
+      "args": [
+        "--diffusion-model",
+        {
+          "source": "runtime",
+          "name": "models/z_image_turbo-Q4_K.gguf"
+        },
+        "--vae",
+        {
+          "source": "runtime",
+          "name": "models/ae.safetensors"
+        },
+        "--llm",
+        {
+          "source": "runtime",
+          "name": "models/Qwen3-4B-Instruct-2507-Q4_K_M.gguf"
+        },
+        "-p",
+        {
+          "source": "value",
+          "name": "prompt"
+        },
+        "--cfg-scale",
+        "1.0",
+        "--steps",
+        "8",
+        "-W",
+        {
+          "source": "value",
+          "name": "width"
+        },
+        "-H",
+        {
+          "source": "value",
+          "name": "height"
+        },
+        "-s",
+        {
+          "source": "value",
+          "name": "seed"
+        },
+        "-o",
+        {
+          "source": "output",
+          "name": "picture.png"
+        }
+      ],
+      "inputs": [],
+      "values": {
+        "prompt": {
+          "pattern": "^[^\\u0000-\\u001f]{1,1000}$",
+          "maxLength": 1000
+        },
+        "width": {
+          "pattern": "^(768|1024|1344)$",
+          "maxLength": 4
+        },
+        "height": {
+          "pattern": "^(768|1024|1344)$",
+          "maxLength": 4
+        },
+        "seed": {
+          "pattern": "^[0-9]{1,9}$",
+          "maxLength": 9
+        }
+      },
+      "outputs": ["picture.png"],
+      "timeoutMs": 480000,
+      "maxOutputBytes": 64000,
+      "maxAssetBytes": 52428800,
+      "gpu": true
+    },
+    {
+      "id": "model",
+      "runtime": "models",
+      "args": [
+        {
+          "source": "input",
+          "name": "picture"
+        },
+        {
+          "source": "output",
+          "name": "model.glb"
+        },
+        "--models",
+        {
+          "source": "runtime",
+          "name": "models/trellis2"
+        },
+        "--res",
+        "512",
+        "--webp",
+        "off",
+        "--require-gpu",
+        "--faces",
+        {
+          "source": "value",
+          "name": "faces"
+        },
+        "--seed",
+        {
+          "source": "value",
+          "name": "seed"
+        }
+      ],
+      "inputs": ["picture"],
+      "values": {
+        "faces": {
+          "pattern": "^(20000|40000|100000)$",
+          "maxLength": 6
+        },
+        "seed": {
+          "pattern": "^[0-9]{1,9}$",
+          "maxLength": 9
+        }
+      },
+      "outputs": ["model.glb"],
+      "timeoutMs": 3600000,
+      "maxOutputBytes": 64000,
+      "maxAssetBytes": 104857600,
+      "gpu": true
+    }
+  ]
+}

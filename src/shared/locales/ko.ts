@@ -7101,4 +7101,33 @@ export default {
   "{name} {latest} is out with the newest models. You have {version}.":
     "최신 모델이 들어간 {name} {latest}가 나왔어요. 지금은 {version}이에요.",
   "Install {name} {latest}": "{name} {latest} 설치",
+  "3D models": "3D 모델",
+  "Checking this computer…": "이 컴퓨터를 확인하는 중…",
+  "Download again": "다시 내려받기",
+  "Downloading · {done} of {total}": "내려받는 중 · {done} / {total}",
+  "Downloading · {done} of {total} · {left}": "내려받는 중 · {done} / {total} · {left}",
+  "Needs a Mac with Apple silicon and {gb} GB of memory. Genex cloud makes 3D models instead.":
+    "Apple 실리콘과 메모리 {gb}GB 이상인 Mac이 필요해요. 대신 Genex 클라우드가 3D 모델을 만들어요.",
+  "Needs a Mac with Apple silicon and {gb} GB of memory. Genex cloud makes pictures instead.":
+    "Apple 실리콘과 메모리 {gb}GB 이상인 Mac이 필요해요. 대신 Genex 클라우드가 이미지를 만들어요.",
+  "Needs a graphics card from {gb} GB. Genex cloud makes 3D models instead.":
+    "{gb}GB 이상 그래픽 카드가 필요해요. 대신 Genex 클라우드가 3D 모델을 만들어요.",
+  "Needs a graphics card from {gb} GB. Genex cloud makes pictures instead.":
+    "{gb}GB 이상 그래픽 카드가 필요해요. 대신 Genex 클라우드가 이미지를 만들어요.",
+  "Not on this computer yet. Genex cloud makes 3D models instead.":
+    "아직 이 컴퓨터에서는 쓸 수 없어요. 대신 Genex 클라우드가 3D 모델을 만들어요.",
+  "Not on this computer yet. Genex cloud makes pictures instead.":
+    "아직 이 컴퓨터에서는 쓸 수 없어요. 대신 Genex 클라우드가 이미지를 만들어요.",
+  Pictures: "이미지",
+  "Pictures model": "이미지 모델",
+  "Ready · a model in about 5 to 15 minutes": "준비됨 · 모델 하나에 약 5~15분",
+  "Ready · a picture in about a minute": "준비됨 · 이미지 한 장에 약 1분",
+  "Remove · frees {size}": "지우기 · {size} 확보",
+  "TRELLIS.2 by Microsoft, free to use in your games": "Microsoft의 TRELLIS.2, 내 게임에 자유롭게 사용",
+  "The download stopped: {error}": "다운로드가 멈췄어요: {error}",
+  "What it can make": "만들 수 있는 것",
+  "Z-Image Turbo by Alibaba, free for any use": "Alibaba의 Z-Image Turbo, 어떤 용도로든 무료",
+  "{engine} couldn’t start: {detail}": "{engine}을(를) 시작할 수 없어요: {detail}",
+  "{engine} · {size} · fits this computer": "{engine} · {size} · 이 컴퓨터에 맞아요",
+  "{engine} · {size} · needs a graphics card from {gb} GB": "{engine} · {size} · {gb}GB 이상 그래픽 카드 필요",
 } satisfies LocaleCatalog;

@@ -4957,6 +4957,46 @@ export const PLUGINS_WORDS = {
       text: t("Reshape or clean up a GLB already in your game. The original stays."),
     },
   },
+  /** On this computer's card: pictures and 3D models made here, each row where its engine stands. */
+  localGen: {
+    section: t("What it can make"),
+    checking: t("Checking this computer…"),
+    pictures: t("Pictures"),
+    models: t("3D models"),
+    readyPictures: t("Ready · a picture in about a minute"),
+    readyModels: t("Ready · a model in about 5 to 15 minutes"),
+    fits: (engine: string, size: string) => t("{engine} · {size} · fits this computer", { engine, size }),
+    needsCard: (engine: string, size: string, gb: number) =>
+      t("{engine} · {size} · needs a graphics card from {gb} GB", { engine, size, gb }),
+    downloading: (done: string, total: string) => t("Downloading · {done} of {total}", { done, total }),
+    downloadingLeft: (done: string, total: string, left: string) =>
+      t("Downloading · {done} of {total} · {left}", { done, total, left }),
+    installing: t("Installing…"),
+    stopped: (error: string) => t("The download stopped: {error}", { error }),
+    broken: (engine: string, detail: string) => t("{engine} couldn’t start: {detail}", { engine, detail }),
+    tooWeakPcPictures: (gb: number) =>
+      t("Needs a graphics card from {gb} GB. Genex cloud makes pictures instead.", { gb }),
+    tooWeakPcModels: (gb: number) =>
+      t("Needs a graphics card from {gb} GB. Genex cloud makes 3D models instead.", { gb }),
+    tooWeakMacPictures: (gb: number) =>
+      t("Needs a Mac with Apple silicon and {gb} GB of memory. Genex cloud makes pictures instead.", { gb }),
+    tooWeakMacModels: (gb: number) =>
+      t("Needs a Mac with Apple silicon and {gb} GB of memory. Genex cloud makes 3D models instead.", { gb }),
+    unavailablePictures: t("Not on this computer yet. Genex cloud makes pictures instead."),
+    unavailableModels: t("Not on this computer yet. Genex cloud makes 3D models instead."),
+    download: t("Download"),
+    downloadAgain: t("Download again"),
+    retry: t("Try again"),
+    stop: t("Stop"),
+    more: (name: string) => t("More for {name}", { name }),
+    remove: (size: string) => t("Remove · frees {size}", { size }),
+    removeNoSize: t("Remove"),
+    progress: (name: string) => t("Downloading {name}", { name }),
+    picturesModel: t("Pictures model"),
+    picturesBy: t("Z-Image Turbo by Alibaba, free for any use"),
+    modelsModel: t("3D model"),
+    modelsBy: t("TRELLIS.2 by Microsoft, free to use in your games"),
+  },
   github: {
     title: t("Install from GitHub"),
     intro: t("Paste the link to a plugin’s GitHub page. Studio finds the plugin and its latest release."),

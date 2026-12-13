@@ -126,6 +126,9 @@ const MESSAGE = {
   UndeclaredRuntime: "Undeclared runtime",
   InstallInterrupted: "Installation was interrupted. Retry to reuse verified download bytes.",
   CancelNeedsAction: "Only a user setup action can cancel runtime installation",
+  RemoveNeedsAction: "Only a confirmed user setup action can remove a runtime",
+  RemoveWhileInstalling: (label: string) => `${label} is still downloading. Stop the download first.`,
+  RemoveWhileRunning: (label: string) => `${label} is still making something. Try again once it has finished.`,
   UnknownRuntimeOperation: "Unknown runtime operation",
   InstallNeedsAction: "Runtime installation requires its trusted setup action",
   InvalidJobId: "Invalid job id",
@@ -422,6 +425,21 @@ async function collectOutputs(recipe: PluginNativeJob, output: string, record: P
   if (total > recipe.maxAssetBytes) throw new Error(MESSAGE.OutputTooLarge(total, recipe.maxAssetBytes));
 }
 
+/**
+ * A finished job's working files: its scratch, its staged copies of the inputs and, once its
+ * declared outputs were copied to their delivery folder, whatever else it wrote beside them (a
+ * runtime's side files, such as a 3D maker's 67 MB point cloud). A failed job keeps its output to
+ * look at. Best effort: a file the system still holds stays, and the record is what counts.
+ */
+async function clearJobWork(dirs: JobDirs, record: PluginNativeResult): Promise<void> {
+  const delivered = record.output !== dirs.output;
+  const folders = [dirs.scratch, dirs.inputDir, dirs.packageDir, delivered ? dirs.output : undefined];
+  // On Windows the work lives apart from the record, under the sandbox's work folder: all of it goes.
+  const work = path.dirname(dirs.output);
+  if (delivered && work !== dirs.jobDir) folders.push(work);
+  for (const folder of folders) if (folder) await rm(folder, { recursive: true, force: true }).catch(() => {});
+}
+
 /** Copy only the declared outputs into a delivery folder and point the record at it. */
 async function deliverOutputs(jobDir: string, output: string, record: PluginNativeResult): Promise<void> {
   // Never deliver undeclared files written by the script alongside its intended outputs.
@@ -697,6 +715,8 @@ export class PluginNativeServices {
   #installing = new Map<string, Promise<PluginNativeStatus>>();
   #installControllers = new Map<string, AbortController>();
   #active = new Set<string>();
+  /** How many jobs of each runtime run now, by `<plugin>:<runtime>`, so a runtime in use is never removed. */
+  #runningRuntimes = new Map<string, number>();
   /** Detached jobs still running, by their folder (a plugin's own), with what stops each. */
   #detached = new Map<string, AbortController>();
   /** This computer's processor, memory and graphics cards, read once. */
@@ -811,6 +831,7 @@ export class PluginNativeServices {
       this.#installControllers.get(key)?.abort();
       return true;
     }
+    if (method === PluginService.RuntimeRemove) return this.#remove(manifest, root, runtime, owner, invocation);
     if (method !== PluginService.RuntimeInstall) throw new Error(MESSAGE.UnknownRuntimeOperation);
     const install = confirmedPin(manifest, runtime, invocation, this.#platform);
     const byAgent = invocation.method === Invocation.Tool;
@@ -832,6 +853,30 @@ export class PluginNativeServices {
     // The install record says how it ended (`runtime.installation`), so nobody waits on it here.
     installing?.catch(() => {});
     return { started: true };
+  }
+  /**
+   * Remove Genex's own copy of `runtime` (its folder in the runtimes folder, the copy an update kept,
+   * and its install record), on the person's confirmed setup action only and never while it
+   * downloads or a job of it runs. A runtime the person installed elsewhere is never touched.
+   */
+  async #remove(
+    manifest: PluginManifest,
+    root: string,
+    runtime: PluginNativeRuntime,
+    owner: RuntimeOwner,
+    invocation: NativeInvocation,
+  ): Promise<PluginNativeStatus> {
+    const confirmed = invocation.method === Invocation.Action && confirmedEntry(manifest.actions, invocation.name);
+    if (!confirmed) throw new Error(MESSAGE.RemoveNeedsAction);
+    if (this.#installing.has(path.join(root, runtime.id)))
+      throw new Error(MESSAGE.RemoveWhileInstalling(runtime.label));
+    if (this.#runningRuntimes.has(`${manifest.id}:${runtime.id}`))
+      throw new Error(MESSAGE.RemoveWhileRunning(runtime.label));
+    const destination = path.join(this.#runtimesFolder(root, owner.pluginId), runtime.id);
+    await rm(destination, { recursive: true, force: true });
+    await rm(`${destination}.previous`, { recursive: true, force: true });
+    await rm(path.join(root, `runtime-install-${runtime.id}.json`), { force: true });
+    return this.detect(runtime, root, owner);
   }
   /** The last install record; one still marked active with no install running here was interrupted. */
   async #installation(root: string, runtime: PluginNativeRuntime, key: string) {
@@ -916,6 +961,8 @@ export class PluginNativeServices {
     const argv = await jobArgv(recipe, directory, inputs, dirs, args.values);
     await save();
     this.#active.add(id);
+    const using = `${manifest.id}:${runtime.id}`;
+    this.#runningRuntimes.set(using, (this.#runningRuntimes.get(using) ?? 0) + 1);
     // A detached job outlives the call: its own stop, `native.cancel`, ends it, never the call's deadline.
     const detached = args.detach === true ? new AbortController() : null;
     if (detached) this.#detached.set(jobDir, detached);
@@ -930,10 +977,16 @@ export class PluginNativeServices {
         record.state = signal.aborted ? NativeJobState.Cancelled : NativeJobState.Failed;
         record.reason = errorMessage(e);
       } finally {
-        this.#active.delete(id);
-        this.#detached.delete(jobDir);
         record.finishedAt = new Date().toISOString();
-        await save();
+        // Saved before it stops counting as running here, so no reader in between takes it for interrupted.
+        await save().finally(() => {
+          this.#active.delete(id);
+          this.#detached.delete(jobDir);
+          const left = (this.#runningRuntimes.get(using) ?? 1) - 1;
+          if (left > 0) this.#runningRuntimes.set(using, left);
+          else this.#runningRuntimes.delete(using);
+        });
+        await clearJobWork(dirs, record);
       }
     })();
     if (!detached) {

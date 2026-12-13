@@ -1,0 +1,89 @@
+/**
+ * What each row of On this computer's card shows (`renderer/panels/plugins/local-gen-view.ts`):
+ * every state of an engine on this computer becomes one step, and a download's time left comes
+ * from its speed, smoothed, and only once it has moved.
+ */
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { downloadLeft, LocalGenStep, localGenRowView } from "../../src/renderer/panels/plugins/local-gen-view.ts";
+import { LocalGenFit, type LocalGenRow } from "../../src/shared/local-gen.ts";
+import type { PluginRuntimeInstall } from "../../src/shared/plugins.ts";
+
+const GB = 1024 ** 3;
+const DOWNLOAD = { action: "download-pictures", url: "https://plugins.example/sd.tar.gz", bytes: 6.3 * GB };
+
+function row(parts: {
+  state?: string;
+  download?: boolean;
+  fit?: string;
+  job?: Partial<PluginRuntimeInstall>;
+}): LocalGenRow {
+  return {
+    runtime: {
+      state: (parts.state ?? "missing") as LocalGenRow["runtime"]["state"],
+      detail: parts.state === "failed" ? "Runtime probe failed." : "not installed",
+      ...(parts.download === false ? {} : { download: DOWNLOAD }),
+    },
+    installation: parts.job
+      ? {
+          runtime: "pictures",
+          phase: "downloading",
+          completed: 0,
+          total: DOWNLOAD.bytes,
+          active: false,
+          updatedAt: "",
+          ...parts.job,
+        }
+      : null,
+    fit: (parts.fit ?? LocalGenFit.Fits) as LocalGenRow["fit"],
+  };
+}
+
+describe("A row of On this computer's card", () => {
+  it("shows each state of its engine as one step", () => {
+    const rows: Array<[string, Parameters<typeof row>[0], string]> = [
+      ["not downloaded, fits", {}, LocalGenStep.Download],
+      ["ready", { state: "ready" }, LocalGenStep.Ready],
+      ["downloading", { job: { active: true, completed: GB } }, LocalGenStep.Downloading],
+      [
+        "downloading on a computer too weak for it",
+        { fit: LocalGenFit.TooWeak, job: { active: true } },
+        LocalGenStep.Downloading,
+      ],
+      ["too weak", { fit: LocalGenFit.TooWeak }, LocalGenStep.TooWeak],
+      ["ready on a computer said to be too weak", { state: "ready", fit: LocalGenFit.TooWeak }, LocalGenStep.Ready],
+      ["no download for this computer", { download: false }, LocalGenStep.Unavailable],
+      ["downloaded but doesn't start", { state: "failed" }, LocalGenStep.Broken],
+      ["too old, no download here", { state: "incompatible", download: false }, LocalGenStep.Broken],
+      ["the last download failed", { job: { phase: "failed", error: "No space left" } }, LocalGenStep.Retry],
+      ["the last download was cut off", { job: { phase: "interrupted" } }, LocalGenStep.Retry],
+      ["the last download was stopped", { job: { phase: "cancelled" } }, LocalGenStep.Download],
+    ];
+    for (const [label, parts, step] of rows) assert.equal(localGenRowView(row(parts)).step, step, label);
+  });
+
+  it("carries the numbers and words its line needs", () => {
+    const downloading = localGenRowView(row({ job: { active: true, completed: 2 * GB, total: 6 * GB } }));
+    assert.deepEqual([downloading.done, downloading.total, downloading.installing], [2 * GB, 6 * GB, false]);
+    assert.equal(localGenRowView(row({ job: { active: true, phase: "extracting" } })).installing, true);
+    assert.equal(localGenRowView(row({ job: { phase: "failed", error: "No space left" } })).error, "No space left");
+    assert.equal(localGenRowView(row({})).bytes, DOWNLOAD.bytes);
+    assert.equal(localGenRowView(row({ fit: LocalGenFit.Unknown })).unsure, true, "says what graphics card it needs");
+    assert.equal(localGenRowView(row({})).unsure, false);
+  });
+});
+
+describe("A download's time left", () => {
+  it("is unknown until the download has moved, then follows its speed, smoothed", () => {
+    const total = 100;
+    assert.equal(downloadLeft(null, { done: 0, at: 0 }, total).leftMs, null);
+    const first = downloadLeft({ done: 0, at: 0, speed: null }, { done: 10, at: 1000 }, total);
+    assert.equal(first.speed, 0.01);
+    assert.equal(first.leftMs, 9000);
+    const slower = downloadLeft({ done: 10, at: 1000, speed: 0.01 }, { done: 15, at: 2000 }, total);
+    assert.ok(slower.speed !== null && slower.speed < 0.01 && slower.speed > 0.005, "smoothed between the two");
+    const tooSoon = downloadLeft({ done: 10, at: 1000, speed: 0.01 }, { done: 11, at: 1200 }, total);
+    assert.equal(tooSoon.speed, 0.01, "a reading too close to the last keeps its speed");
+    assert.equal(tooSoon.leftMs, 8900);
+  });
+});

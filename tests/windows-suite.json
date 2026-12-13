@@ -169,6 +169,8 @@
   "tests/conformance/link-policy.test.ts",
   "tests/conformance/linux-desktop.test.ts",
   "tests/conformance/live-tool-results.test.ts",
+  "tests/conformance/local-gen-backend.test.ts",
+  "tests/conformance/local-gen-view.test.ts",
   "tests/conformance/loop-health.test.ts",
   "tests/conformance/loop-outcomes.test.ts",
   "tests/conformance/loop-repo-commands.test.ts",

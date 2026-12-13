@@ -209,7 +209,8 @@ Genex's detail page is host-drawn (`panels/plugins/genex/`): a Connect band, `[d
 (Connect enables, signs in) or `[data-genex-account="<state>"]`, `[data-genex-review]` while the open game has
 a review (`[data-genex-candidate="<n>"]`: picture over `Review candidate <n>`; `Review remesh`), and `[data-genex-tools]` (`[data-genex-tool="<id>"]`); it reads the plugin's
 `status` action and runs its declared actions. Local Blender's page leads with
-`[data-blender-runtime="<state>"]` (ready / missing / downloading) instead of its frame.
+`[data-blender-runtime="<state>"]` (ready / missing / downloading) instead of its frame; On this
+computer's with `[data-local-gen-row="pictures|models"][data-local-gen-step]`.
 The post-welcome promo is `aside[data-genex-promo="<phase>"]` (`panels/GenexPromo.tsx`,
 `genex-promo.ts`, storage `studio.genexPromo`; `[data-at-home]` bottom-left over home); see the
 first-launch fixture. No-model composers show `button[data-connect-model]` (`[data-nudge]` lit).
@@ -232,8 +233,7 @@ revokes further calls immediately. See [connections and context](../connections-
 Add more models in the model list opens Settings → Model Providers without navigation or a new chat. Local Models contains downloads. Download
 progress hydrates from the host job; Ready requires native startup. The composer's Context panel shows
 the selected session's measured usage, with unknown telemetry kept unknown, and each plan's limits; compaction policy stays host-owned. Chat activity uses `shared/chat-activity.ts`.
-The installed Local Blender plugin uses the same API 3 managed-native services documented for
-third-party authors; no Genex account is needed.
+Local Blender and On this computer use the public API 3 native services; no Genex account.
 
 Context/model popovers in chat preserve Live when they do not overlap its native slot.
 A modal dialog or overlapping floating panel yields native bounds until clear. See

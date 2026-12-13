@@ -7266,4 +7266,34 @@ export default {
   "{name} {latest} is out with the newest models. You have {version}.":
     "最新モデル入りの {name} {latest} が出ました。今は {version} です。",
   "Install {name} {latest}": "{name} {latest} をインストール",
+  "3D models": "3Dモデル",
+  "Checking this computer…": "このコンピュータを確認中…",
+  "Download again": "もう一度ダウンロード",
+  "Downloading · {done} of {total}": "ダウンロード中 · {done} / {total}",
+  "Downloading · {done} of {total} · {left}": "ダウンロード中 · {done} / {total} · {left}",
+  "Needs a Mac with Apple silicon and {gb} GB of memory. Genex cloud makes 3D models instead.":
+    "Apple シリコン搭載でメモリ {gb} GB 以上の Mac が必要です。代わりに Genex クラウドが3Dモデルを作ります。",
+  "Needs a Mac with Apple silicon and {gb} GB of memory. Genex cloud makes pictures instead.":
+    "Apple シリコン搭載でメモリ {gb} GB 以上の Mac が必要です。代わりに Genex クラウドが画像を作ります。",
+  "Needs a graphics card from {gb} GB. Genex cloud makes 3D models instead.":
+    "{gb} GB 以上のグラフィックカードが必要です。代わりに Genex クラウドが3Dモデルを作ります。",
+  "Needs a graphics card from {gb} GB. Genex cloud makes pictures instead.":
+    "{gb} GB 以上のグラフィックカードが必要です。代わりに Genex クラウドが画像を作ります。",
+  "Not on this computer yet. Genex cloud makes 3D models instead.":
+    "このコンピュータではまだ使えません。代わりに Genex クラウドが3Dモデルを作ります。",
+  "Not on this computer yet. Genex cloud makes pictures instead.":
+    "このコンピュータではまだ使えません。代わりに Genex クラウドが画像を作ります。",
+  Pictures: "画像",
+  "Pictures model": "画像モデル",
+  "Ready · a model in about 5 to 15 minutes": "準備完了 · モデル1つに約5〜15分",
+  "Ready · a picture in about a minute": "準備完了 · 画像1枚に約1分",
+  "Remove · frees {size}": "削除 · {size} 空きます",
+  "TRELLIS.2 by Microsoft, free to use in your games": "TRELLIS.2（Microsoft）、自分のゲームで自由に使えます",
+  "The download stopped: {error}": "ダウンロードが止まりました：{error}",
+  "What it can make": "作れるもの",
+  "Z-Image Turbo by Alibaba, free for any use": "Z-Image Turbo（Alibaba）、どんな用途にも無料",
+  "{engine} couldn’t start: {detail}": "{engine} を起動できませんでした：{detail}",
+  "{engine} · {size} · fits this computer": "{engine} · {size} · このコンピュータで動きます",
+  "{engine} · {size} · needs a graphics card from {gb} GB":
+    "{engine} · {size} · {gb} GB 以上のグラフィックカードが必要",
 } satisfies LocaleCatalog;

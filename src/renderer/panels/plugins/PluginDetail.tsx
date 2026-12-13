@@ -2,11 +2,13 @@
 import type { JSX } from "react";
 import { t } from "../../../shared/i18n.ts";
 import { LOCAL_BLENDER_PLUGIN_ID } from "../../../shared/local-blender.ts";
+import { LOCAL_GEN_PLUGIN_ID } from "../../../shared/local-gen.ts";
 import type { PluginInfo } from "../../../shared/plugins.ts";
 import { PluginAction, trackedPluginAction } from "../../analytics/plugins-page.ts";
 import { Button } from "../../ui/Button.tsx";
 import { BlenderDoes, BlenderRuntimeCard } from "./BlenderRuntime.tsx";
 import { InstalledSteps } from "./CatalogDetail.tsx";
+import { LocalGenCard, localGenInformation } from "./LocalGenCard.tsx";
 import {
   Information,
   OpenPanelSection,
@@ -27,6 +29,8 @@ export type { SettingValues } from "./detail-parts.tsx";
 
 /** Local Blender's page leads with Studio's own setup card instead of the plugin's frame. */
 const isLocalBlender = (p: PluginInfo): boolean => p.manifest.id === LOCAL_BLENDER_PLUGIN_ID;
+/** On this computer's page leads with Studio's own card of what this computer can make. */
+const isLocalGen = (p: PluginInfo): boolean => p.manifest.id === LOCAL_GEN_PLUGIN_ID;
 
 /** An installed plugin's own actions: its panels (unless Studio draws that setup itself) and its settings. */
 function InstalledActions({
@@ -117,6 +121,7 @@ function GenericDetail({
     <>
       <PluginNotes detail={detail} />
       {blender && isActive(detail) && <BlenderRuntimeCard plugin={detail} />}
+      {isLocalGen(detail) && isActive(detail) && <LocalGenCard plugin={detail} />}
       <div className="extensions-detail-actions">
         <AccountStep plugin={detail} page={page} />
         <UpdateButton detail={detail} page={page} />
@@ -148,7 +153,7 @@ function GenericDetail({
       <InstalledSteps manifest={detail.manifest} />
       <PluginConnections plugin={detail} page={page} />
       <PluginSkills detail={detail} onSkill={onSkill} />
-      <Information detail={detail} page={page} />
+      <Information detail={detail} page={page} extra={localGenInformation(detail)} />
     </>
   );
 }

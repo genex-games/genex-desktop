@@ -595,6 +595,12 @@ export interface PluginHostCall {
   /** User setup actions only. Downloaded partial bytes remain available for retry. */
   (method: "runtime.cancelInstall", args: { runtime: string }): Promise<true>;
   /**
+   * A confirmed user setup action only: removes Genex's own downloaded copy of the runtime, its
+   * `files` included, and answers where the runtime stands after. Refused while it downloads or a
+   * job of it runs; a runtime the person installed elsewhere stays as it is.
+   */
+  (method: "runtime.remove", args: { runtime: string }): Promise<PluginNativeStatus>;
+  /**
    * Runs a declared job and answers its record once it ended; with `detach: true` answers the running
    * record at once and the job outlives the call (read it with `native.result`, stop it with `native.cancel`).
    */

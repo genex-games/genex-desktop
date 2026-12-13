@@ -1,0 +1,19 @@
+{
+  "3D models": "Modèles 3D",
+  "Download TRELLIS.2 (about 11 GB) into Genex's own folder, so 3D models are made on this computer. Genex checks every file's fingerprint.": "Télécharge TRELLIS.2 (environ 11 Go) dans le dossier de Genex pour créer des modèles 3D sur cet ordinateur. Genex vérifie l’empreinte de chaque fichier.",
+  "Download Z-Image Turbo (about 6 GB) into Genex's own folder, so pictures are made on this computer. Genex checks every file's fingerprint.": "Télécharge Z-Image Turbo (environ 6 Go) dans le dossier de Genex pour créer des images sur cet ordinateur. Genex vérifie l’empreinte de chaque fichier.",
+  "Download the 3D model maker": "Télécharger le créateur 3D",
+  "Download the picture model": "Télécharger le modèle d’images",
+  "Make 3D models on this computer? Free and private. Genex downloads TRELLIS.2 once, about 11 GB.": "Créer des modèles 3D sur cet ordinateur ? Gratuit et privé. Genex télécharge TRELLIS.2 une fois, environ 11 Go.",
+  "Make pictures and 3D models on your own computer. Free and private: nothing leaves this computer and no credits are spent.": "Crée des images et des modèles 3D sur ton propre ordinateur. Gratuit et privé : rien ne quitte cet ordinateur et aucun crédit n’est dépensé.",
+  "Make pictures on this computer? Free and private. Genex downloads Z-Image Turbo once, about 6 GB.": "Créer des images sur cet ordinateur ? Gratuit et privé. Genex télécharge Z-Image Turbo une fois, environ 6 Go.",
+  "On this computer": "Sur cet ordinateur",
+  "Pictures": "Images",
+  "Remove TRELLIS.2 from this computer? This frees about 11 GB. You can download it again any time.": "Retirer TRELLIS.2 de cet ordinateur ? Cela libère environ 11 Go. Tu peux le retélécharger quand tu veux.",
+  "Remove Z-Image Turbo from this computer? This frees about 6 GB. You can download it again any time.": "Retirer Z-Image Turbo de cet ordinateur ? Cela libère environ 6 Go. Tu peux le retélécharger quand tu veux.",
+  "Remove the 3D model maker": "Retirer le créateur 3D",
+  "Remove the picture model": "Retirer le modèle d’images",
+  "Stop the 3D download": "Arrêter le téléchargement 3D",
+  "Stop the picture download": "Arrêter le téléchargement d’images",
+  "What this computer can make": "Ce que cet ordinateur peut créer"
+}

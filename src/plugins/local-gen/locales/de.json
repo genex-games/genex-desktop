@@ -1,0 +1,19 @@
+{
+  "3D models": "3D-Modelle",
+  "Download TRELLIS.2 (about 11 GB) into Genex's own folder, so 3D models are made on this computer. Genex checks every file's fingerprint.": "TRELLIS.2 (etwa 11 GB) in den eigenen Ordner von Genex laden, damit 3D-Modelle auf diesem Computer entstehen. Genex prüft den Fingerabdruck jeder Datei.",
+  "Download Z-Image Turbo (about 6 GB) into Genex's own folder, so pictures are made on this computer. Genex checks every file's fingerprint.": "Z-Image Turbo (etwa 6 GB) in den eigenen Ordner von Genex laden, damit Bilder auf diesem Computer entstehen. Genex prüft den Fingerabdruck jeder Datei.",
+  "Download the 3D model maker": "3D-Generator laden",
+  "Download the picture model": "Bildmodell laden",
+  "Make 3D models on this computer? Free and private. Genex downloads TRELLIS.2 once, about 11 GB.": "3D-Modelle auf diesem Computer machen? Kostenlos und privat. Genex lädt TRELLIS.2 einmal, etwa 11 GB.",
+  "Make pictures and 3D models on your own computer. Free and private: nothing leaves this computer and no credits are spent.": "Mach Bilder und 3D-Modelle auf deinem eigenen Computer. Kostenlos und privat: Nichts verlässt diesen Computer und es werden keine Credits verbraucht.",
+  "Make pictures on this computer? Free and private. Genex downloads Z-Image Turbo once, about 6 GB.": "Bilder auf diesem Computer machen? Kostenlos und privat. Genex lädt Z-Image Turbo einmal, etwa 6 GB.",
+  "On this computer": "Auf diesem Computer",
+  "Pictures": "Bilder",
+  "Remove TRELLIS.2 from this computer? This frees about 11 GB. You can download it again any time.": "TRELLIS.2 von diesem Computer entfernen? Das macht etwa 11 GB frei. Du kannst es jederzeit wieder laden.",
+  "Remove Z-Image Turbo from this computer? This frees about 6 GB. You can download it again any time.": "Z-Image Turbo von diesem Computer entfernen? Das macht etwa 6 GB frei. Du kannst es jederzeit wieder laden.",
+  "Remove the 3D model maker": "3D-Generator entfernen",
+  "Remove the picture model": "Bildmodell entfernen",
+  "Stop the 3D download": "3D-Download stoppen",
+  "Stop the picture download": "Bild-Download stoppen",
+  "What this computer can make": "Was dieser Computer machen kann"
+}

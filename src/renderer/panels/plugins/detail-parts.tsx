@@ -1,6 +1,6 @@
 /** The parts every plugin's page shares: its More menu, settings form, open panel, skills and what it is. */
 import type { JSX } from "react";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { GENEX_PLUGIN_ID } from "../../../shared/genex.ts";
 import { t } from "../../../shared/i18n.ts";
 import { PluginSourceKind, type PluginInfo, type PluginManifest } from "../../../shared/plugins.ts";
@@ -228,7 +228,16 @@ function AllowedTools({ detail, page }: { detail: PluginInfo; page: PluginsPage 
 }
 
 /** What the plugin is: who makes it, which version from where, what it can do, where outside your games it writes, and what the scan saw. */
-export function Information({ detail, page }: { detail: PluginInfo; page?: PluginsPage }): JSX.Element {
+export function Information({
+  detail,
+  page,
+  extra = [],
+}: {
+  detail: PluginInfo;
+  page?: PluginsPage;
+  /** Rows a plugin's own page adds after what it can do, each a term and its words. */
+  extra?: ReadonlyArray<readonly [string, string]>;
+}): JSX.Element {
   const { manifest, scan } = detail;
   const bundled = detail.source === PluginSourceKind.Bundled;
   return (
@@ -240,6 +249,12 @@ export function Information({ detail, page }: { detail: PluginInfo; page?: Plugi
         <dd>{bundled ? PAGE.bundled(manifest.version) : PAGE.from(manifest.version, sourceWords(detail))}</dd>
         <dt>{PAGE.can}</dt>
         <dd>{capabilityLine(manifest)}</dd>
+        {extra.map(([term, words]) => (
+          <Fragment key={term}>
+            <dt>{term}</dt>
+            <dd>{words}</dd>
+          </Fragment>
+        ))}
         {manifest.folders?.length ? (
           <>
             <dt>{PAGE.folders}</dt>

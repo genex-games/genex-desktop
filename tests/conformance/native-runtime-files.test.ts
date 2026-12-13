@@ -33,6 +33,8 @@ const TOOL = `#!/bin/sh
 if [ "$1" = "--version" ]; then echo "stable-diffusion.cpp version master-995-fd21ecf"; exit 0; fi
 if [ "$1" = "wait" ]; then /bin/sleep 30; exit 0; fi
 /bin/cat "$1" > "$2"
+echo "a mesh the plugin never declared" > "$2.ply"
+echo "a temporary file" > "$TMPDIR/pass.bin"
 `;
 const WEIGHTS = Buffer.from("pretend these are four gigabytes of weights");
 
@@ -51,7 +53,11 @@ function manifest(pin: Partial<PluginRuntimePin> = {}): PluginManifest {
     skills: [],
     panels: [],
     settings: [],
-    actions: [{ name: "install", label: "Install", confirmation: "Download the engine and its model" }],
+    actions: [
+      { name: "install", label: "Install", confirmation: "Download the engine and its model" },
+      { name: "remove", label: "Remove", confirmation: "Remove the engine and its model" },
+      { name: "remove-unasked", label: "Remove without asking" },
+    ],
     nativeRuntimes: [
       {
         id: "engine",
@@ -262,6 +268,49 @@ describe("Installing a runtime with its model files", () => {
       )) as PluginNativeResult;
       assert.equal(result.state, "completed", result.stderr || result.reason);
       assert.deepEqual(await readFile(path.join(result.output, "copy.bin")), WEIGHTS);
+      assert.deepEqual(
+        (await readdir(path.dirname(result.output))).sort(),
+        ["delivery", "job.json"],
+        "the job's scratch, staged inputs and undeclared outputs are gone once its files are delivered",
+      );
+    } finally {
+      await f.close();
+    }
+  });
+
+  it("removes Genex's own copy, its model included, only on the person's confirmed Remove", {
+    skip: process.platform === "win32" && "a shell-script runtime",
+  }, async () => {
+    const f = await setup();
+    try {
+      await f.call("runtime.install", { runtime: "engine" });
+      const folder = path.join(f.storage, "runtimes", "engine");
+      await assert.rejects(f.call("runtime.remove", { runtime: "engine" }, "tool", "remove"), /setup action/);
+      await assert.rejects(f.call("runtime.remove", { runtime: "engine" }, "action", "remove-unasked"), /setup action/);
+      assert.equal((await stat(path.join(folder, "models", "weights.gguf"))).size, WEIGHTS.length, "still there");
+      const status = (await f.call("runtime.remove", { runtime: "engine" }, "action", "remove")) as { state: string };
+      assert.equal(status.state, "missing");
+      await assert.rejects(stat(folder), { code: "ENOENT" });
+      assert.equal(await f.call("runtime.installation", { runtime: "engine" }), null, "no install record is left");
+    } finally {
+      await f.close();
+    }
+  });
+
+  it("refuses to remove a runtime while a job of it runs", {
+    skip: !hasBubblewrap && "jobs on Linux run in bubblewrap",
+  }, async () => {
+    const f = await setup();
+    try {
+      await f.call("runtime.install", { runtime: "engine" });
+      const job = (await f.call(
+        "native.run",
+        { job: "wait", inputs: {}, values: {}, detach: true },
+        "tool",
+        "model",
+      )) as PluginNativeResult;
+      await assert.rejects(f.call("runtime.remove", { runtime: "engine" }, "action", "remove"), /still making/);
+      await f.call("native.cancel", { id: job.id }, "tool", "stop");
     } finally {
       await f.close();
     }

@@ -6866,4 +6866,31 @@ export default {
   "{name} {latest} is out with the newest models. You have {version}.":
     "{name} {latest} 已发布，带来最新模型。你现在是 {version}。",
   "Install {name} {latest}": "安装 {name} {latest}",
+  "3D models": "3D 模型",
+  "Checking this computer…": "正在检查这台电脑…",
+  "Download again": "重新下载",
+  "Downloading · {done} of {total}": "正在下载 · {done} / {total}",
+  "Downloading · {done} of {total} · {left}": "正在下载 · {done} / {total} · {left}",
+  "Needs a Mac with Apple silicon and {gb} GB of memory. Genex cloud makes 3D models instead.":
+    "需要搭载 Apple 芯片、内存 {gb} GB 以上的 Mac。改由 Genex 云端来做 3D 模型。",
+  "Needs a Mac with Apple silicon and {gb} GB of memory. Genex cloud makes pictures instead.":
+    "需要搭载 Apple 芯片、内存 {gb} GB 以上的 Mac。改由 Genex 云端来做图片。",
+  "Needs a graphics card from {gb} GB. Genex cloud makes 3D models instead.":
+    "需要 {gb} GB 以上的显卡。改由 Genex 云端来做 3D 模型。",
+  "Needs a graphics card from {gb} GB. Genex cloud makes pictures instead.":
+    "需要 {gb} GB 以上的显卡。改由 Genex 云端来做图片。",
+  "Not on this computer yet. Genex cloud makes 3D models instead.": "这台电脑暂时用不了。改由 Genex 云端来做 3D 模型。",
+  "Not on this computer yet. Genex cloud makes pictures instead.": "这台电脑暂时用不了。改由 Genex 云端来做图片。",
+  Pictures: "图片",
+  "Pictures model": "图片模型",
+  "Ready · a model in about 5 to 15 minutes": "已就绪 · 一个模型约 5 到 15 分钟",
+  "Ready · a picture in about a minute": "已就绪 · 一张图片约一分钟",
+  "Remove · frees {size}": "移除 · 腾出 {size}",
+  "TRELLIS.2 by Microsoft, free to use in your games": "Microsoft 的 TRELLIS.2，可在你的游戏中自由使用",
+  "The download stopped: {error}": "下载停止了：{error}",
+  "What it can make": "它能做什么",
+  "Z-Image Turbo by Alibaba, free for any use": "Alibaba 的 Z-Image Turbo，可用于任何用途",
+  "{engine} couldn’t start: {detail}": "{engine} 无法启动：{detail}",
+  "{engine} · {size} · fits this computer": "{engine} · {size} · 适合这台电脑",
+  "{engine} · {size} · needs a graphics card from {gb} GB": "{engine} · {size} · 需要 {gb} GB 以上的显卡",
 } satisfies LocaleCatalog;

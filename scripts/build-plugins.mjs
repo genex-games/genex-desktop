@@ -187,6 +187,20 @@ async function buildBlender(root, resources, sdk) {
   });
 }
 
+/** On this computer: pictures and 3D models from engines Genex downloads; Studio draws its page, so it has no panel. */
+async function buildLocalGen(root, resources) {
+  const source = path.join(root, "src/plugins/local-gen");
+  const target = path.join(resources, "plugins/local-gen");
+  await mkdir(target, { recursive: true });
+  for (const file of ["plugin.json", "icon.svg"]) await cp(path.join(source, file), path.join(target, file));
+  await copyLocales(source, target);
+  await build({
+    ...NODE_BACKEND,
+    entryPoints: [path.join(source, "backend.ts")],
+    outfile: path.join(target, "backend.mjs"),
+  });
+}
+
 async function buildUnreal(root, resources, sdk) {
   const unreal = path.join(resources, "plugins/unreal");
   await mkdir(unreal, { recursive: true });
@@ -456,6 +470,7 @@ export async function buildPlugins(root, resources, { dependencies = true } = {}
   await buildGenexRecommendations(root, resources);
   const sdk = path.join(root, "src/plugin-sdk");
   await buildBlender(root, resources, sdk);
+  await buildLocalGen(root, resources);
   await buildUnreal(root, resources, sdk);
   await buildGodot(root, resources, sdk);
   await buildUnity(root, resources, sdk);

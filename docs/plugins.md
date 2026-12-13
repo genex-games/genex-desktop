@@ -4367,7 +4367,10 @@ live inside its plugin. No private core Blender hook is part of an agent's tool 
 A manifest declares fixed `nativeRuntimes` candidates and version probes. An optional installer
 requires an exact HTTPS URL, bytes, SHA-256, archive shape, executable and license notices, plus a
 matching confirmed user action. `runtime.detect` is read-only; `runtime.installation` hydrates a
-durable installation job; `runtime.cancelInstall` is a user-action service. `runtime.install` runs
+durable installation job; `runtime.cancelInstall` is a user-action service; `runtime.remove`, from a
+confirmed user action only, deletes Genex's own downloaded copy of the runtime (its `files` included)
+and answers `runtime.detect`'s status after, refused while it downloads or a job of it runs, and never
+touching a runtime found elsewhere on the computer. `runtime.install` runs
 from the person's confirmed action, or from an agent's tool of the same name that declares a
 `confirmation`, so the person answers its card first (Local Blender's `install`); a tool's call
 answers `{started: true}` as the download starts and the installation record says how it ended,
@@ -4396,7 +4399,7 @@ checked by digest and placed at `name` in the runtime's folder without unpacking
 counts the archive and its files together; the space check counts only files the active runtime
 lacks, and an update keeps a file the active runtime already has with the same digest (linked, not
 fetched again). The downloaded copy is removed once the runtime is active, so a model is on disk once. `runtime.detect` answers the pin for this computer as `download` (none where the
-manifest pins none), and an install there is refused in words that say to install it yourself. A version
+manifest pins none), its `bytes` the whole download with its files, and an install there is refused in words that say to install it yourself. A version
 probe may take 30 s, and the first one after an install 2 minutes: antivirus scans a program's first
 start (Blender's took 15.8 s on a Windows VM with Defender, then 0.2 s).
 
@@ -4407,6 +4410,9 @@ stages only declared project input files; the child receives no full-project rea
 `timeoutMs` is 1,000–3,600,000 milliseconds (a local 3D model takes many minutes). `maxOutputBytes` retains the last 1–256,000 bytes
 of each process log stream; it does not limit asset files. `maxAssetBytes` limits the combined
 declared generated files to 1–104,857,600 bytes. Delivery additionally enforces `assetLimits`.
+When a job ends, Studio removes its scratch and staged inputs, and, once its declared outputs are
+copied to the record's delivery folder, everything else it wrote beside them (a 3D maker's point
+cloud): a job keeps only its record and its declared files. A failed job keeps its output to inspect.
 Set `gpu: true` for GPU rendering, including Blender EEVEE; it permits GPU services and the
 runtime's own Metal cache, which the job may also hand to Metal's shader compiler as a read-write
 sandbox extension (no other folder): the compiler builds Metal's shader module there, and without

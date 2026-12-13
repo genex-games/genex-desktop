@@ -7312,4 +7312,33 @@ export default {
   "{name} {latest} is out with the newest models. You have {version}.":
     "Вышел {name} {latest} с новейшими моделями. У тебя {version}.",
   "Install {name} {latest}": "Установить {name} {latest}",
+  "3D models": "3D-модели",
+  "Checking this computer…": "Проверяем этот компьютер…",
+  "Download again": "Скачать заново",
+  "Downloading · {done} of {total}": "Загрузка · {done} из {total}",
+  "Downloading · {done} of {total} · {left}": "Загрузка · {done} из {total} · {left}",
+  "Needs a Mac with Apple silicon and {gb} GB of memory. Genex cloud makes 3D models instead.":
+    "Нужен Mac на Apple silicon с {gb} ГБ памяти. 3D-модели будет делать облако Genex.",
+  "Needs a Mac with Apple silicon and {gb} GB of memory. Genex cloud makes pictures instead.":
+    "Нужен Mac на Apple silicon с {gb} ГБ памяти. Картинки будет делать облако Genex.",
+  "Needs a graphics card from {gb} GB. Genex cloud makes 3D models instead.":
+    "Нужна видеокарта от {gb} ГБ. 3D-модели будет делать облако Genex.",
+  "Needs a graphics card from {gb} GB. Genex cloud makes pictures instead.":
+    "Нужна видеокарта от {gb} ГБ. Картинки будет делать облако Genex.",
+  "Not on this computer yet. Genex cloud makes 3D models instead.":
+    "Пока недоступно на этом компьютере. 3D-модели сделает облако Genex.",
+  "Not on this computer yet. Genex cloud makes pictures instead.":
+    "Пока недоступно на этом компьютере. Картинки сделает облако Genex.",
+  Pictures: "Картинки",
+  "Pictures model": "Модель для картинок",
+  "Ready · a model in about 5 to 15 minutes": "Готово · модель примерно за 5–15 минут",
+  "Ready · a picture in about a minute": "Готово · картинка примерно за минуту",
+  "Remove · frees {size}": "Удалить · освободит {size}",
+  "TRELLIS.2 by Microsoft, free to use in your games": "TRELLIS.2 от Microsoft, можно использовать в своих играх",
+  "The download stopped: {error}": "Загрузка остановилась: {error}",
+  "What it can make": "Что он умеет делать",
+  "Z-Image Turbo by Alibaba, free for any use": "Z-Image Turbo от Alibaba, можно использовать как угодно",
+  "{engine} couldn’t start: {detail}": "{engine} не запускается: {detail}",
+  "{engine} · {size} · fits this computer": "{engine} · {size} · подходит этому компьютеру",
+  "{engine} · {size} · needs a graphics card from {gb} GB": "{engine} · {size} · нужна видеокарта от {gb} ГБ",
 } satisfies LocaleCatalog;

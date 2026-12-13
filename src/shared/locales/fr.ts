@@ -7391,4 +7391,34 @@ export default {
   "{name} {latest} is out with the newest models. You have {version}.":
     "{name} {latest} est sorti avec les modèles les plus récents. Tu as la {version}.",
   "Install {name} {latest}": "Installer {name} {latest}",
+  "3D models": "Modèles 3D",
+  "Checking this computer…": "Vérification de cet ordinateur…",
+  "Download again": "Retélécharger",
+  "Downloading · {done} of {total}": "Téléchargement · {done} sur {total}",
+  "Downloading · {done} of {total} · {left}": "Téléchargement · {done} sur {total} · {left}",
+  "Needs a Mac with Apple silicon and {gb} GB of memory. Genex cloud makes 3D models instead.":
+    "Il faut un Mac avec Apple silicon et {gb} Go de mémoire. Le cloud de Genex crée les modèles 3D à la place.",
+  "Needs a Mac with Apple silicon and {gb} GB of memory. Genex cloud makes pictures instead.":
+    "Il faut un Mac avec Apple silicon et {gb} Go de mémoire. Le cloud de Genex crée les images à la place.",
+  "Needs a graphics card from {gb} GB. Genex cloud makes 3D models instead.":
+    "Il faut une carte graphique d’au moins {gb} Go. Le cloud de Genex crée les modèles 3D à la place.",
+  "Needs a graphics card from {gb} GB. Genex cloud makes pictures instead.":
+    "Il faut une carte graphique d’au moins {gb} Go. Le cloud de Genex crée les images à la place.",
+  "Not on this computer yet. Genex cloud makes 3D models instead.":
+    "Pas encore disponible sur cet ordinateur. Le cloud de Genex crée les modèles 3D à la place.",
+  "Not on this computer yet. Genex cloud makes pictures instead.":
+    "Pas encore disponible sur cet ordinateur. Le cloud de Genex crée les images à la place.",
+  Pictures: "Images",
+  "Pictures model": "Modèle d’images",
+  "Ready · a model in about 5 to 15 minutes": "Prêt · un modèle en 5 à 15 minutes environ",
+  "Ready · a picture in about a minute": "Prêt · une image en une minute environ",
+  "Remove · frees {size}": "Retirer · libère {size}",
+  "TRELLIS.2 by Microsoft, free to use in your games": "TRELLIS.2 de Microsoft, libre d’utilisation dans tes jeux",
+  "The download stopped: {error}": "Le téléchargement s’est arrêté : {error}",
+  "What it can make": "Ce qu’il peut créer",
+  "Z-Image Turbo by Alibaba, free for any use": "Z-Image Turbo d’Alibaba, libre pour tout usage",
+  "{engine} couldn’t start: {detail}": "{engine} n’a pas pu démarrer : {detail}",
+  "{engine} · {size} · fits this computer": "{engine} · {size} · convient à cet ordinateur",
+  "{engine} · {size} · needs a graphics card from {gb} GB":
+    "{engine} · {size} · il faut une carte graphique d’au moins {gb} Go",
 } satisfies LocaleCatalog;

@@ -1,0 +1,19 @@
+{
+  "3D models": "3D-модели",
+  "Download TRELLIS.2 (about 11 GB) into Genex's own folder, so 3D models are made on this computer. Genex checks every file's fingerprint.": "Скачать TRELLIS.2 (около 11 ГБ) в собственную папку Genex, чтобы 3D-модели делались на этом компьютере. Genex проверит отпечаток каждого файла.",
+  "Download Z-Image Turbo (about 6 GB) into Genex's own folder, so pictures are made on this computer. Genex checks every file's fingerprint.": "Скачать Z-Image Turbo (около 6 ГБ) в собственную папку Genex, чтобы картинки делались на этом компьютере. Genex проверит отпечаток каждого файла.",
+  "Download the 3D model maker": "Скачать 3D-генератор",
+  "Download the picture model": "Скачать модель для картинок",
+  "Make 3D models on this computer? Free and private. Genex downloads TRELLIS.2 once, about 11 GB.": "Делать 3D-модели на этом компьютере? Бесплатно и приватно. Genex один раз скачает TRELLIS.2, около 11 ГБ.",
+  "Make pictures and 3D models on your own computer. Free and private: nothing leaves this computer and no credits are spent.": "Делай картинки и 3D-модели на своём компьютере. Бесплатно и приватно: ничего не уходит с компьютера, кредиты не тратятся.",
+  "Make pictures on this computer? Free and private. Genex downloads Z-Image Turbo once, about 6 GB.": "Делать картинки на этом компьютере? Бесплатно и приватно. Genex один раз скачает Z-Image Turbo, около 6 ГБ.",
+  "On this computer": "На этом компьютере",
+  "Pictures": "Картинки",
+  "Remove TRELLIS.2 from this computer? This frees about 11 GB. You can download it again any time.": "Удалить TRELLIS.2 с этого компьютера? Освободится около 11 ГБ. Скачать заново можно в любой момент.",
+  "Remove Z-Image Turbo from this computer? This frees about 6 GB. You can download it again any time.": "Удалить Z-Image Turbo с этого компьютера? Освободится около 6 ГБ. Скачать заново можно в любой момент.",
+  "Remove the 3D model maker": "Удалить 3D-генератор",
+  "Remove the picture model": "Удалить модель для картинок",
+  "Stop the 3D download": "Остановить загрузку 3D",
+  "Stop the picture download": "Остановить загрузку картинок",
+  "What this computer can make": "Что умеет этот компьютер"
+}

@@ -138,7 +138,7 @@ export interface PluginNativeStatus {
   path?: string;
   version?: string;
   detail: string;
-  /** The pinned download for this computer, when the runtime has one: its setup action and size. */
+  /** The pinned download for this computer, when the runtime has one: its setup action and whole size, model files included. */
   download?: { action: string; url: string; bytes: number };
 }
 export interface PluginRuntimeInstall {
@@ -1270,6 +1270,11 @@ export const PluginService = {
   RuntimeInstall: "runtime.install",
   RuntimeInstallation: "runtime.installation",
   RuntimeCancelInstall: "runtime.cancelInstall",
+  /**
+   * `native-runtime`: removes Genex's own downloaded copy of a runtime, its model files included,
+   * from the person's confirmed setup action only; a runtime found elsewhere on the computer stays.
+   */
+  RuntimeRemove: "runtime.remove",
   GameEngineLink: "game.engine.link",
   GameEngineRead: "game.engine.read",
   GameEngineSteps: "game.engine.steps",
