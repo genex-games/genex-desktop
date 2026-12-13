@@ -1,5 +1,10 @@
 import { allowedInChat, consentAudience, priorConsentDecline } from "./consent-audience.ts";
-import { PluginCallFailure, STUDIO_CONSENT_NAMES, type StudioConsentSource } from "../../shared/plugins.ts";
+import {
+  PluginCallFailure,
+  STUDIO_CONSENT_NAMES,
+  startedPluginJob,
+  type StudioConsentSource,
+} from "../../shared/plugins.ts";
 /**
  * Plugin and connector tools as agents call them: the consent a confirmed tool waits for, the
  * call itself with its durable record, and the MCP servers a plugin declares. Composed by
@@ -378,7 +383,11 @@ export class PluginToolService {
   ) {
     this.#core = core;
     this.#x = x;
-    this.jobWatches = new PluginJobWatches(coreJobWake(core));
+    // A watched job's end also ends the card of the call that started it (`#keepsMaking`).
+    this.jobWatches = new PluginJobWatches({
+      ...coreJobWake(core),
+      madeEnd: (callId) => this.#assetCallClosed(callId, null, false),
+    });
   }
 
   // ── plugin consent ───────────────────────────────────────────────────────────────────────
@@ -654,9 +663,13 @@ export class PluginToolService {
     // Counted before the bytes are split off downstream: the record that reaches the log never holds them.
     const returned = (result as { images?: unknown } | null)?.images;
     const count = Array.isArray(returned) ? returned.length : 0;
-    await this.pluginToolFinished(started, { result }, count, binding);
-    // A job the chat's own agent started is watched, so the chat hears when it ends (`job-wake.ts`).
-    if (chatsOwnCall(ctx)) this.jobWatches.called(name, args, binding, result);
+    const keepsMaking = this.#keepsMaking(name, started.payload, result, ctx);
+    await this.pluginToolFinished(started, { result }, count, binding, keepsMaking);
+    // A job the chat's own agent started is watched, so the chat hears when it ends (`job-wake.ts`),
+    // and a job making an asset keeps its card until then.
+    const making = keepsMaking ? started.payload.callId : undefined;
+    const held = chatsOwnCall(ctx) && this.jobWatches.called(name, args, binding, result, making);
+    if (keepsMaking && !held) this.#assetCallClosed(started.payload.callId, started.payload.project, true);
     const answered = kindChange ? await afterKindChange(this.#core, kindChange, result) : result;
     const afterBudget = momentBudget(HookEvent.ToolAfter, deadline - this.#x.locks.clock.now());
     const after = await this.#ownToolMoment(HookEvent.ToolAfter, name, args, binding, signal, ctx, afterBudget);
@@ -1362,6 +1375,16 @@ export class PluginToolService {
     return { callId: payload.callId, startedAt: Date.now(), payload };
   }
 
+  /**
+   * Whether a call making an asset started a job that outlives it (`{started: true}` from a tool with
+   * a `jobStatus`, called by the chat's own agent): its card keeps showing the asset as being made
+   * until the job's watch sees it end, not until the call answered.
+   */
+  #keepsMaking(name: string, call: PluginToolStartedPayload, result: unknown, ctx: PluginCallContext): boolean {
+    if (call.making === undefined || !chatsOwnCall(ctx) || !startedPluginJob(result)) return false;
+    return this.#core.plugins.jobStatusOf(name) !== null;
+  }
+
   /** A call making an asset went out: while it runs it is one of its game's waiting jobs. */
   #assetCallOpened(call: OpenedCall): void {
     if (openAssetCall(this.#x.assetCalls, call) && call.project) this.#assetJobsChanged(call.project);
@@ -1400,9 +1423,11 @@ export class PluginToolService {
     outcome: { result: unknown } | { error: unknown },
     images: number,
     binding?: PluginBinding,
+    keepsMaking = false,
   ): Promise<void> {
     if (binding) this.#x.pluginCallAttribution.delete(binding);
-    this.#assetCallClosed(started.payload.callId, started.payload.project, started.payload.making !== undefined);
+    if (!keepsMaking)
+      this.#assetCallClosed(started.payload.callId, started.payload.project, started.payload.making !== undefined);
     const version = this.#core.plugins.list().find((p) => p.manifest.id === started.payload.pluginId)?.manifest.version;
     const cutOff = "error" in outcome && outcome.error instanceof PluginCallCutOff ? outcome.error.reason : null;
     const { payload: call } = started;

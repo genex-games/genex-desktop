@@ -140,6 +140,30 @@ describe("a plugin job the chat's agent started", () => {
     }
   });
 
+  it("holds the card of a call making an asset until its job ends, and lets go of it when replaced or stopped", async () => {
+    const host = fakeHost([running, done]);
+    const ended: string[] = [];
+    const watches = new PluginJobWatches({ ...host.deps, madeEnd: (callId) => ended.push(callId) });
+    assert.equal(watches.called(PACKAGE, {}, BINDING, { started: true }, "call-1"), true, "held");
+    await host.tick();
+    assert.deepEqual(ended, [], "still being made while the job runs");
+    await host.tick();
+    assert.deepEqual(ended, ["call-1"], "the job ended: so does its card");
+    assert.equal(watches.called(PACKAGE, {}, BINDING, { started: true }, "call-2"), true);
+    assert.equal(watches.called(PACKAGE, {}, BINDING, { started: true }, "call-3"), true);
+    assert.deepEqual(ended, ["call-1", "call-2"], "a new start lets go of the replaced card");
+    watches.called(PACKAGE, { stop: true }, BINDING, { stopped: true });
+    assert.deepEqual(ended, ["call-1", "call-2", "call-3"], "a stop ends the card");
+    assert.equal(
+      watches.called(PACKAGE, {}, BINDING, { started: false }, "call-4"),
+      false,
+      "nothing started: not held",
+    );
+    assert.equal(watches.called(PACKAGE, {}, { ...BINDING, threadId: undefined }, { started: true }, "call-5"), false);
+    assert.equal(watches.called(PACKAGE, {}, BINDING, { started: true }), false, "no asset: no card held");
+    watches.dispose();
+  });
+
   it("watches nothing for a call with no chat, or a tool that names no status", async () => {
     const host = fakeHost();
     const watches = new PluginJobWatches(host.deps);

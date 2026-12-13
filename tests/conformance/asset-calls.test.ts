@@ -51,6 +51,18 @@ const MANIFEST = {
       asset: { kind: "image", tool: "Pixel Lab" },
     },
     { name: "ping", description: "Answer.", parameters: { type: "object", properties: {} } },
+    {
+      name: "sculpt",
+      description: "Start sculpting a model in the background.",
+      parameters: { type: "object", properties: { release: { type: "string" } }, required: ["release"] },
+      asset: { kind: "model" },
+      jobStatus: "sculpt-status",
+    },
+    {
+      name: "sculpt-status",
+      description: "Whether the sculpt still runs.",
+      parameters: { type: "object", properties: { release: { type: "string" } } },
+    },
   ],
 };
 const BACKEND = `
@@ -60,6 +72,8 @@ export async function activate() {
   return {
     async tool(name, args) {
       if (name === "ping") return { pong: true };
+      if (name === "sculpt") return { started: true };
+      if (name === "sculpt-status") return { jobRunning: !existsSync(args.release) };
       if (args.prompt === "fail") throw new Error("The forge is cold.");
       for (let tries = 0; tries < 500 && !existsSync(args.release); tries++) await sleep(20);
       return { painted: true };
@@ -158,4 +172,17 @@ it("ends the job when the call fails as when it answers", async () => {
   assert.match(String(failed), /The forge is cold/);
   assert.equal((await startedRecords()).at(-1)?.making !== undefined, true, "the failed call was one making an asset");
   assert.deepEqual(await waiting(), [], "a failed call leaves no job behind");
+});
+
+it("keeps a background job's card being made after its call answered, until the job ends", async () => {
+  const release = path.join(lite.userData, "release-sculpt");
+  assert.deepEqual(await invoke(`${PLUGIN}__sculpt`, { release }), { started: true });
+  const [job] = await waiting();
+  assert.equal(job?.kind, MakingKind.Model, "the model is still being made once the call answered");
+  assert.equal(job?.phase, MakingPhase.Making);
+  await invoke(`${PLUGIN}__sculpt-status`, { release });
+  assert.equal((await waiting()).length, 1, "a read that says it runs keeps the card");
+  await writeFile(release, "");
+  await invoke(`${PLUGIN}__sculpt-status`, { release });
+  assert.deepEqual(await waiting(), [], "the job ended: so did its card");
 });

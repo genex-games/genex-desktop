@@ -62,6 +62,11 @@ export interface JobWakeDeps {
     binding: PluginBinding,
     signal: AbortSignal,
   ): Promise<unknown>;
+  /**
+   * A watch ended that held the call making an asset (`called`'s `making`): its card stops showing
+   * the asset as being made. Left out, nothing holds a card.
+   */
+  madeEnd?(callId: string): void;
   /** Starts the chat's next turn with Genex's words (or joins its running turn). */
   wake(threadId: string, project: string, text: string): Promise<void>;
   schedule: WatchSchedule;
@@ -77,6 +82,8 @@ interface Watch {
   binding: PluginBinding & { threadId: string };
   since: number;
   misses: number;
+  /** The call making an asset whose card shows the job as being made until the watch ends. */
+  making?: string;
   reading: AbortController;
   cancel: () => void;
 }
@@ -106,16 +113,22 @@ export class PluginJobWatches {
   /**
    * A plugin call of a chat's own session answered: a starting tool's call starts (or replaces, or
    * ends) its job's watch, and a status read that says the job ended ends it, as the agent knows.
+   * `making` is the call's id when it makes an asset: the watch holds its card until the job ends.
+   * Answers whether a watch now holds that card.
    */
-  called(name: string, args: Record<string, unknown>, binding: PluginBinding, answer: unknown): void {
+  called(
+    name: string,
+    args: Record<string, unknown>,
+    binding: PluginBinding,
+    answer: unknown,
+    making?: string,
+  ): boolean {
     const threadId = binding.threadId;
-    if (!threadId) return;
+    if (!threadId) return false;
     const job = this.#deps.jobStatusOf(name);
-    if (job) {
-      this.#watch(name, job, args, { ...binding, threadId }, answer);
-      return;
-    }
+    if (job) return this.#watch(name, job, args, { ...binding, threadId }, answer, making);
     if (pluginJobRunning(answer) === false) this.#end(watchKey(threadId, name));
+    return false;
   }
 
   /** Whether a job a chat of `project` started is being watched now. */
@@ -134,10 +147,11 @@ export class PluginJobWatches {
     args: Record<string, unknown>,
     binding: Watch["binding"],
     answer: unknown,
-  ): void {
+    making: string | undefined,
+  ): boolean {
     const key = watchKey(binding.threadId, job.status);
     this.#end(key);
-    if (!startedPluginJob(answer)) return;
+    if (!startedPluginJob(answer)) return false;
     const watch: Watch = {
       start,
       status: job.status,
@@ -145,11 +159,13 @@ export class PluginJobWatches {
       binding,
       since: this.#deps.now(),
       misses: 0,
+      ...(making ? { making } : {}),
       reading: new AbortController(),
       cancel: () => {},
     };
     this.#watches.set(key, watch);
     this.#next(key, watch);
+    return Boolean(making);
   }
 
   #next(key: string, watch: Watch): void {
@@ -162,6 +178,7 @@ export class PluginJobWatches {
     this.#watches.delete(key);
     watch.cancel();
     watch.reading.abort();
+    if (watch.making) this.#deps.madeEnd?.(watch.making);
   }
 
   /** One read of the status tool: on again while the job runs, the chat woken once it has ended. */
