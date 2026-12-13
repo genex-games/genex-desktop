@@ -28,7 +28,6 @@
 import { execFile, execFileSync } from "node:child_process";
 import path from "node:path";
 import { promisify } from "node:util";
-import { gzipSync } from "node:zlib";
 import { MINUTE_MS, SECOND_MS } from "../shared/duration.ts";
 import { errorMessage } from "../shared/errors.ts";
 import { windowsPowerShellEnv } from "./child-env.ts";
@@ -185,12 +184,15 @@ export const OWN_TIMEOUT_MS = 10 * MINUTE_MS;
 /** The variable that hands a batch to the script: base64 of its UTF-8 JSON, so no console code page touches a path. */
 const EDITS_ENV = "GENEX_FOLDER_ACES";
 /**
- * The variable that hands over the script itself, as base64 of its UTF-8 text. The script is too
- * long for -EncodedCommand: its UTF-16 base64 passes Windows' 32,767-character command line.
+ * The variables that hand over the script itself, as base64 of its UTF-8 text split into parts
+ * `GENEX_FOLDER_ACE_SCRIPT_1`, `_2`, and so on. The script is too long for -EncodedCommand (its UTF-16
+ * base64 passes Windows' 32,767-character command line) and for one variable, which has the same
+ * limit. It is never compressed: a loader that gunzips a script in memory and runs it is the shape
+ * of a PowerShell malware stager, and Kaspersky deleted genex.exe for it (#953).
  */
-const SCRIPT_ENV = "GENEX_FOLDER_ACE_SCRIPT";
-/** The command line's whole script: run the one {@link SCRIPT_ENV} carries. */
-const SCRIPT_LOADER = `$ErrorActionPreference = 'Stop'; $z = New-Object IO.Compression.GZipStream((New-Object IO.MemoryStream(,[Convert]::FromBase64String($env:${SCRIPT_ENV}))), ([IO.Compression.CompressionMode]::Decompress)); Invoke-Expression (New-Object IO.StreamReader($z, [Text.Encoding]::UTF8)).ReadToEnd()`;
+const SCRIPT_ENV_PREFIX = "GENEX_FOLDER_ACE_SCRIPT_";
+/** The longest part one script variable carries, well inside Windows' 32,767 characters a variable. */
+const SCRIPT_PART_CHARS = 16_000;
 
 /**
  * Edits each folder's DACL through GetFileSecurityW and SetFileSecurityW, which touch that folder
@@ -620,6 +622,23 @@ foreach ($edit in @($request)) {
 }
 `;
 
+/** The script's base64, cut into the parts its variables carry, in order. */
+const SCRIPT_PARTS = splitInto(Buffer.from(FOLDER_ACE_SCRIPT, "utf8").toString("base64"), SCRIPT_PART_CHARS);
+/** The command line's whole script: join the parts, decode them and run the script they carry. */
+const SCRIPT_LOADER = `$ErrorActionPreference = 'Stop'; Invoke-Expression ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String(${SCRIPT_PARTS.map((_, index) => `$env:${scriptVariable(index)}`).join(" + ")})))`;
+
+/** The variable that carries the script's part at `index`, counted from 0. */
+function scriptVariable(index: number): string {
+  return `${SCRIPT_ENV_PREFIX}${index + 1}`;
+}
+
+/** `text` in pieces of at most `size` characters, in order. */
+function splitInto(text: string, size: number): string[] {
+  const pieces: string[] = [];
+  for (let start = 0; start < text.length; start += size) pieces.push(text.slice(start, start + size));
+  return pieces;
+}
+
 /** Windows PowerShell by its full path: a folder on PATH must not stand in for it. */
 export function windowsPowerShell(env: NodeJS.ProcessEnv = process.env): string {
   const systemRoot = env.SystemRoot || env.SYSTEMROOT || "C:\\Windows";
@@ -632,10 +651,9 @@ export function folderAceCommand(
   env: NodeJS.ProcessEnv = process.env,
 ) {
   const loader = Buffer.from(SCRIPT_LOADER, "utf16le").toString("base64");
-  // Gzipped: the script as it is would leave a variable no room inside Windows' 32,767 characters.
-  const script = gzipSync(Buffer.from(FOLDER_ACE_SCRIPT, "utf8")).toString("base64");
   const payload = Buffer.from(JSON.stringify(edits), "utf8").toString("base64");
-  const variables: NodeJS.ProcessEnv = { ...windowsPowerShellEnv(env), [SCRIPT_ENV]: script, [EDITS_ENV]: payload };
+  const script = Object.fromEntries(SCRIPT_PARTS.map((part, index) => [scriptVariable(index), part]));
+  const variables: NodeJS.ProcessEnv = { ...windowsPowerShellEnv(env), ...script, [EDITS_ENV]: payload };
   return {
     file: windowsPowerShell(env),
     args: ["-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", loader],
