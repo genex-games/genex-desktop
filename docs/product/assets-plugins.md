@@ -21,7 +21,7 @@ Enabled, connected, signed in and permitted differ.
 The Plugins page (Plugins/Skills, search, details) lists installed plugins, your servers,
 Community plugins and the plugin guide ([icons](../plugins.md#icons)). Install from GitHub pins a link's latest release
 (else newest commit). Games build, preview and export without plugins. The host draws Genex's
-page (balance, routed tools, candidates), Local Blender's and On this computer's. Connect,
+page (balance, routed tools, candidates), Local Blender's and Local AI's. Connect,
 unapproved, turns Genex on and reuses a saved account or opens browser sign-in; setup survives restart and reinstall.
 Spend: usage panel; prices: Credits. Genex's advice (`genex-recommendations`) runs hidden, on with Genex.
 Generations wait for unaccepted terms (Review: sidebar, chat).

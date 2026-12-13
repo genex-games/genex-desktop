@@ -1,5 +1,5 @@
 /**
- * On this computer, the bundled plugin that makes pictures and 3D models with engines Genex
+ * Local AI, the bundled plugin that makes pictures and 3D models with engines Genex
  * downloads (`plugins/local-gen`): its id, the actions its card on the Plugins page calls, and what
  * its `status` action answers. The plugin keeps its own copy of these names, as every plugin does.
  */

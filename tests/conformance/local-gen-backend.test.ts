@@ -1,5 +1,5 @@
 /**
- * On this computer (`plugins/local-gen`) through its plugin interface, with a recording host: how a
+ * Local AI (`plugins/local-gen`) through its plugin interface, with a recording host: how a
  * picture or a 3D model call becomes a native job, what it refuses before anything runs, how a
  * background model is reported and delivered once, what the agent is told about each engine (the
  * download offered once), and the card's status and setup actions. Its manifest is checked as
@@ -300,7 +300,7 @@ describe("What the agent is told about each engine", () => {
   });
 });
 
-describe("On this computer's card and setup actions", () => {
+describe("Local AI's card and setup actions", () => {
   it("answers both rows with whether this computer fits them", async () => {
     const machines: Array<[Hardware, boolean, number, string]> = [
       [M2_MAX, true, 16, LocalGenFit.Fits],

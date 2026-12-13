@@ -1,5 +1,5 @@
 /**
- * What each row of On this computer's card shows (`renderer/panels/plugins/local-gen-view.ts`):
+ * What each row of Local AI's card shows (`renderer/panels/plugins/local-gen-view.ts`):
  * every state of an engine on this computer becomes one step, and a download's time left comes
  * from its speed, smoothed, and only once it has moved.
  */
@@ -39,7 +39,7 @@ function row(parts: {
   };
 }
 
-describe("A row of On this computer's card", () => {
+describe("A row of Local AI's card", () => {
   it("shows each state of its engine as one step", () => {
     const rows: Array<[string, Parameters<typeof row>[0], string]> = [
       ["not downloaded, fits", {}, LocalGenStep.Download],

@@ -147,7 +147,9 @@ test("a file chip in a reply shows the file's own name on one line, with where i
     files: { lookup, names: [] },
   });
   const chips = [
-    ...html.matchAll(/<button [^>]*class="prose-file"[^>]*title="([^"]*)"[^>]*><svg[\s\S]*?<\/svg><span>([^<]*)<\/span>/g),
+    ...html.matchAll(
+      /<button [^>]*class="prose-file"[^>]*title="([^"]*)"[^>]*><svg[\s\S]*?<\/svg><span>([^<]*)<\/span>/g,
+    ),
   ];
   assert.deepEqual(
     chips.map((chip) => chip[2]),

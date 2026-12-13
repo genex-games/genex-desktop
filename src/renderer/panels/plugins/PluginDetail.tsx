@@ -29,7 +29,7 @@ export type { SettingValues } from "./detail-parts.tsx";
 
 /** Local Blender's page leads with Studio's own setup card instead of the plugin's frame. */
 const isLocalBlender = (p: PluginInfo): boolean => p.manifest.id === LOCAL_BLENDER_PLUGIN_ID;
-/** On this computer's page leads with Studio's own card of what this computer can make. */
+/** Local AI's page leads with Studio's own card of what this computer can make. */
 const isLocalGen = (p: PluginInfo): boolean => p.manifest.id === LOCAL_GEN_PLUGIN_ID;
 
 /** An installed plugin's own actions: its panels (unless Studio draws that setup itself) and its settings. */

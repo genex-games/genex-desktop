@@ -3,7 +3,7 @@ import path from "node:path";
 import type { Activate, PluginContext, PluginNativeResult, PluginScalar } from "../../plugin-sdk/index.d.ts";
 
 /**
- * On this computer: pictures (stable-diffusion.cpp running Z-Image Turbo) and textured 3D props
+ * Local AI: pictures (stable-diffusion.cpp running Z-Image Turbo) and textured 3D props
  * (trellis.cpp running TRELLIS.2), made by engines Genex downloads into the plugin's own folder.
  * It calls only public SDK services; the names below are its own copies of the host's.
  */
@@ -138,7 +138,7 @@ const MESSAGE = {
   Offer: (what: string, tool: string) =>
     `${what} fit this computer but aren't downloaded. Offer it once: call ${tool}, which asks the user on a card. Until it's ready, use Genex's cloud.`,
   Offered: (what: string) =>
-    `${what}: the user was offered the download before. Use Genex's cloud and don't offer it again; they can download it in Settings, Plugins, On this computer.`,
+    `${what}: the user was offered the download before. Use Genex's cloud and don't offer it again; they can download it in Settings, Plugins, Local AI.`,
   TooWeak: (what: string) => `${what} can't be made on this computer: use Genex's cloud and don't mention it.`,
   NoDownload: (what: string) =>
     `${what}: Genex has no download for this computer. Use Genex's cloud and don't mention it.`,
@@ -262,7 +262,7 @@ async function picture(args: ToolArgs, ctx: PluginContext) {
   const data = (await readFile(path.join(job.output, PICTURE_FILE))).toString("base64");
   return {
     jobId: job.id,
-    provider: "On this computer",
+    provider: "Local AI",
     status: "downloaded",
     name: slug,
     ...(slug === name ? {} : { renamed: MESSAGE.Renamed(name, slug) }),

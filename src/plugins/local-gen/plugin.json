@@ -2,7 +2,7 @@
   "apiVersion": 3,
   "id": "local-gen",
   "version": "1.0.0",
-  "name": "On this computer",
+  "name": "Local AI",
   "publisher": "Genex",
   "description": "Make pictures and 3D models on your own computer. Free and private: nothing leaves this computer and no credits are spent.",
   "icon": "icon.svg",

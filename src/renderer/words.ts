@@ -4957,7 +4957,7 @@ export const PLUGINS_WORDS = {
       text: t("Reshape or clean up a GLB already in your game. The original stays."),
     },
   },
-  /** On this computer's card: pictures and 3D models made here, each row where its engine stands. */
+  /** Local AI's card: pictures and 3D models made here, each row where its engine stands. */
   localGen: {
     section: t("What it can make"),
     checking: t("Checking this computer…"),

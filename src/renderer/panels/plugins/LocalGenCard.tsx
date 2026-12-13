@@ -1,5 +1,5 @@
 /**
- * On this computer's page parts, drawn by Studio in the app's own type and buttons: what it can
+ * Local AI's page parts, drawn by Studio in the app's own type and buttons: what it can
  * make (a row for pictures and one for 3D models, each where its engine stands and the one button
  * for its next step) and the models it runs, for the page's Information.
  */
@@ -217,7 +217,7 @@ function KindRow(props: {
   );
 }
 
-/** On this computer's first section: what this computer can make, and the next step for each. */
+/** Local AI's first section: what this computer can make, and the next step for each. */
 export function LocalGenCard({ plugin }: { plugin: PluginInfo }): JSX.Element {
   const { status, error, act, speeds } = useLocalGenStatus(plugin);
   return (
@@ -246,7 +246,7 @@ export function LocalGenCard({ plugin }: { plugin: PluginInfo }): JSX.Element {
   );
 }
 
-/** The models On this computer runs, and where they are kept, as rows of its page's Information. */
+/** The models Local AI runs, and where they are kept, as rows of its page's Information. */
 export function localGenInformation(plugin: PluginInfo): Array<[string, string]> {
   if (plugin.manifest.id !== LOCAL_GEN_PLUGIN_ID) return [];
   return [

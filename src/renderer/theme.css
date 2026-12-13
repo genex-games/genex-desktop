@@ -3963,7 +3963,7 @@ button.chat-header-title:hover {
   margin-block-start: 16px;
   accent-color: var(--ink);
 }
-/* On this computer's rows: a mark, the kind and where it stands, and its one button or ⋯ (LocalGenCard.tsx). */
+/* Local AI's rows: a mark, the kind and where it stands, and its one button or ⋯ (LocalGenCard.tsx). */
 .local-gen-rows {
   display: flex;
   flex-direction: column;

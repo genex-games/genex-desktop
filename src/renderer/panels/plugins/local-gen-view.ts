@@ -1,5 +1,5 @@
 /**
- * What one row of On this computer's card shows (`LocalGenCard.tsx`): where its engine stands, as a
+ * What one row of Local AI's card shows (`LocalGenCard.tsx`): where its engine stands, as a
  * step with the numbers its words need. Pure, so every state can be checked without a window.
  */
 import { InstallPhase } from "../../../shared/model-install.ts";
