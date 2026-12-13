@@ -233,7 +233,7 @@ revokes further calls immediately. See [connections and context](../connections-
 Add more models in the model list opens Settings → Model Providers without navigation or a new chat. Local Models contains downloads. Download
 progress hydrates from the host job; Ready requires native startup. The composer's Context panel shows
 the selected session's measured usage, with unknown telemetry kept unknown, and each plan's limits; compaction policy stays host-owned. Chat activity uses `shared/chat-activity.ts`.
-Local Blender and Local AI use the public API 3 native services; no Genex account.
+Local Blender and Local AI game dev tools: public API 3 native services, no Genex account.
 
 Context/model popovers in chat preserve Live when they do not overlap its native slot.
 A modal dialog or overlapping floating panel yields native bounds until clear. See

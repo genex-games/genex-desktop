@@ -138,7 +138,7 @@ const MESSAGE = {
   Offer: (what: string, tool: string) =>
     `${what} fit this computer but aren't downloaded. Offer it once: call ${tool}, which asks the user on a card. Until it's ready, use Genex's cloud.`,
   Offered: (what: string) =>
-    `${what}: the user was offered the download before. Use Genex's cloud and don't offer it again; they can download it in Settings, Plugins, Local AI.`,
+    `${what}: the user was offered the download before. Use Genex's cloud and don't offer it again; they can download it in Settings, Plugins, Local AI game dev tools.`,
   TooWeak: (what: string) => `${what} can't be made on this computer: use Genex's cloud and don't mention it.`,
   NoDownload: (what: string) =>
     `${what}: Genex has no download for this computer. Use Genex's cloud and don't mention it.`,
