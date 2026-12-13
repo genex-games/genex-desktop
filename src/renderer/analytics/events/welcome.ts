@@ -238,6 +238,12 @@ export type WelcomeEventProperties = {
     http_status: number | null;
     /** A failed download's network error, only as Chromium's name ("ERR_NAME_NOT_RESOLVED"); else null. */
     net_error: string | null;
+    /** A failed installer's exit code; null when it was stopped for time, or did not run. */
+    exit_code: number | null;
+    /** The lines a failed installer printed in all (never their words); null when it did not run. */
+    output_lines: number | null;
+    /** When a failed installer last printed, from its start; null when it printed nothing. */
+    last_output_ms: number | null;
   };
   /** Refused before it started, by the refusal's code; null when the call itself failed. */
   [WelcomeEvent.CliInstallRefused]: {

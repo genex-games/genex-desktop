@@ -10,7 +10,8 @@
  *
  * Where the Secondary Logon service is disabled, Set up first turns it back on, behind a prompt of
  * its own (`windows-logon-service.ts`): srt-win elevates itself, so the two cannot share one.
- * An account Windows refuses to create is a typed failure with advice (`windowsSetupError`).
+ * An account Windows refuses to create is a typed failure with advice (`windowsSetupError`), and a
+ * provisioning failure srt-win does not explain carries what the account is after it, for the log.
  * A PC an earlier Genex set up for another srt-win release runs the same install again, which
  * upgrades it in place. Where Windows will not sign the sandbox user in, Set up gives it that right
  * (`windows-logon-right.ts`), behind a prompt of its own too.
@@ -18,7 +19,12 @@
 import path from "node:path";
 import { type SandboxProblem, WindowsSetupNeed } from "../shared/boot.ts";
 import { MINUTE_MS } from "../shared/duration.ts";
-import { windowsSetupError } from "./sandbox-unavailable.ts";
+import {
+  isProvisioningFailure,
+  type SandboxUserAfter,
+  sandboxUserAfter,
+  windowsSetupError,
+} from "./sandbox-unavailable.ts";
 import { allowSandboxLogon } from "./windows-logon-right.ts";
 import { enableLogonService, logonServiceStartType, ServiceStartType } from "./windows-logon-service.ts";
 
@@ -58,18 +64,35 @@ export function srtInstallOptions(status: SetupVersions): { skipProfileGrant: tr
   return { skipProfileGrant: true, force: otherRelease };
 }
 
+/**
+ * Run srt-win's `install`; `cancelled` when its prompt was dismissed. A failure it explains is typed
+ * (`windowsSetupError`); a failed provisioning also carries what `status` says the sandbox user is
+ * after it, since srt-win's words can be empty.
+ */
+export async function runSrtInstall(
+  install: () => Promise<{ cancelled?: boolean }>,
+  status: () => Promise<SandboxUserAfter>,
+): Promise<{ cancelled: boolean }> {
+  try {
+    const result = await install();
+    return { cancelled: result.cancelled === true };
+  } catch (error) {
+    if (!isProvisioningFailure(error)) throw error;
+    const after = await status().then(sandboxUserAfter, () => null);
+    throw windowsSetupError(error, after) ?? error;
+  }
+}
+
 /** srt-win's install: the sandbox user and its network filters; `cancelled` when the prompt was dismissed. */
 async function installSrtSandbox(): Promise<{ cancelled: boolean }> {
   const srt = await import("@anthropic-ai/sandbox-runtime");
   const srtWin = srt.resolveSrtWin({ path: await srtWinPath() });
   const status: SetupVersions = await srt.getWindowsSandboxUserStatusAsync({ srtWin }).catch(() => ({}));
   const options = srtInstallOptions(status);
-  const result = await srt
-    .installWindowsSandboxAsync({ srtWin, timeoutMs: INSTALL_TIMEOUT_MS, ...options })
-    .catch((error: unknown) => {
-      throw windowsSetupError(error) ?? error;
-    });
-  return { cancelled: result.cancelled === true };
+  return runSrtInstall(
+    () => srt.installWindowsSandboxAsync({ srtWin, timeoutMs: INSTALL_TIMEOUT_MS, ...options }),
+    () => srt.getWindowsSandboxUserStatusAsync({ srtWin }),
+  );
 }
 
 /** What Set up runs; each default is the real step. */

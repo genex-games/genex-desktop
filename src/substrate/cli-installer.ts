@@ -15,7 +15,7 @@ import { spawn } from "node:child_process";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { CliInstallProblem, installsInApp } from "../shared/cli-install.ts";
+import { CliInstallProblem, type InstallerTrace, installsInApp } from "../shared/cli-install.ts";
 import type { CodingProvider, InstallableCodingProvider } from "../shared/coding-cli.ts";
 import { MINUTE_MS, SECOND_MS } from "../shared/duration.ts";
 import { netErrorOf } from "../shared/errors.ts";
@@ -158,6 +158,10 @@ export interface InstallerExit {
   code: number | null;
   output: string;
   timedOut: boolean;
+  /** The lines it printed in all, not only the tail kept in `output`. */
+  lines?: number;
+  /** When it last printed, from its start; null when it printed nothing. */
+  lastOutputMs?: number | null;
 }
 /** Runs one installer to its end; injectable for tests. */
 export type InstallerRun = (
@@ -186,7 +190,7 @@ export interface DownloadAnswer {
 /** An install's end: done, or the problem and what the log should keep of it. */
 export type InstallOutcome =
   | { ok: true }
-  | ({ ok: false; problem: CliInstallProblem; detail: string } & DownloadAnswer);
+  | ({ ok: false; problem: CliInstallProblem; detail: string } & DownloadAnswer & InstallerTrace);
 
 /** Fetch `provider`'s official installer and run it; whether the CLI then works is the caller's check. */
 export async function installCodingCli(
@@ -215,8 +219,7 @@ export async function installCodingCli(
       timeoutMs: options.timeoutMs ?? INSTALL_TIMEOUT_MS,
       platform,
     });
-    if (exit.timedOut) return { ok: false, problem: CliInstallProblem.TimedOut, detail: MESSAGE.timedOut(exit.output) };
-    if (exit.code === 0) return { ok: true };
+    if (exit.code === 0 && !exit.timedOut) return { ok: true };
     return await installerFailed(installer, exit, options.fetch ?? fetch);
   } finally {
     await rm(folder, { recursive: true, force: true });
@@ -249,17 +252,31 @@ async function download(
   return { ok: true, text: new TextDecoder().decode(bytes) };
 }
 
-/** A failed installer, with its last words and what its CLI's download host answers. */
+/**
+ * A failed or timed-out installer: its last words for the log, how far it got (`installerTrace`),
+ * and what its CLI's download host answers.
+ */
 async function installerFailed(
   installer: Installer,
   exit: InstallerExit,
   fetchFn: FetchInstaller,
 ): Promise<InstallOutcome> {
-  const detail = MESSAGE.exited(exit.code, exit.output);
-  if (!installer.releases) return { ok: false, problem: CliInstallProblem.Installer, detail };
+  const problem = exit.timedOut ? CliInstallProblem.TimedOut : CliInstallProblem.Installer;
+  const detail = exit.timedOut ? MESSAGE.timedOut(exit.output) : MESSAGE.exited(exit.code, exit.output);
+  const trace = installerTrace(exit);
+  if (!installer.releases) return { ok: false, problem, detail, ...trace };
   const answer = await releasesAnswer(installer.releases, fetchFn);
   const heard = answer.httpStatus || answer.netError ? MESSAGE.releases(installer.releases, answer) : "";
-  return { ok: false, problem: CliInstallProblem.Installer, detail: detail + heard, ...answer };
+  return { ok: false, problem, detail: detail + heard, ...trace, ...answer };
+}
+
+/** How far an installer got, without its words: its exit code, the lines it printed and when it last did. */
+export function installerTrace(exit: InstallerExit): InstallerTrace {
+  return {
+    ...(exit.code === null || exit.timedOut ? {} : { exitCode: exit.code }),
+    ...(exit.lines === undefined ? {} : { outputLines: exit.lines }),
+    ...(exit.lastOutputMs === undefined || exit.lastOutputMs === null ? {} : { lastOutputMs: exit.lastOutputMs }),
+  };
 }
 
 /** What a failed installer's download host answers: its refusal or network error, or nothing when it serves. */
@@ -289,7 +306,12 @@ const runInstaller: InstallerRun = (command, { env, timeoutMs, platform }) =>
       detached: !isWindows(platform),
       windowsHide: true,
     });
+    const started = performance.now();
     let output = "";
+    let lines = 0;
+    /** The streams whose last line has no newline yet. */
+    const unended = new Set<unknown>();
+    let lastOutputMs: number | null = null;
     let timedOut = false;
     let exitCode: number | null = null;
     let settled = false;
@@ -303,11 +325,17 @@ const runInstaller: InstallerRun = (command, { env, timeoutMs, platform }) =>
       settled = true;
       clearTimeout(timer);
       clearTimeout(grace);
-      resolve({ code: exitCode, output: output.trim(), timedOut });
+      // A stream's last line with no newline after it is a line too.
+      resolve({ code: exitCode, output: output.trim(), timedOut, lines: lines + unended.size, lastOutputMs });
     };
     for (const stream of [child.stdout, child.stderr])
       stream?.on("data", (chunk: Buffer) => {
-        output = (output + chunk.toString("utf8")).slice(-OUTPUT_TAIL_CHARS);
+        const text = chunk.toString("utf8");
+        lines += newlines(text);
+        if (text.endsWith("\n")) unended.delete(stream);
+        else if (text) unended.add(stream);
+        lastOutputMs = Math.round(performance.now() - started);
+        output = (output + text).slice(-OUTPUT_TAIL_CHARS);
       });
     child.on("error", (err) => {
       if (settled) return;
@@ -322,3 +350,10 @@ const runInstaller: InstallerRun = (command, { env, timeoutMs, platform }) =>
     });
     child.on("close", finish);
   });
+
+/** The newlines in `text`. */
+function newlines(text: string): number {
+  let count = 0;
+  for (const char of text) if (char === "\n") count++;
+  return count;
+}

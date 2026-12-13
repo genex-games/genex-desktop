@@ -10,6 +10,7 @@ import {
   CliInstallProblem,
   CliInstallRefusal,
   type CliInstallJob,
+  type InstallerTrace,
 } from "../shared/cli-install.ts";
 import type { CodingProvider } from "../shared/coding-cli.ts";
 import { CodedError } from "../shared/errors.ts";
@@ -74,7 +75,7 @@ export function createCliInstalls(deps: CliInstallsDeps) {
   const attempt = async (
     provider: CodingProvider,
     operation?: CliInstallOperation,
-  ): Promise<({ problem: CliInstallProblem } & DownloadAnswer) | undefined> => {
+  ): Promise<({ problem: CliInstallProblem } & DownloadAnswer & InstallerTrace) | undefined> => {
     let outcome: InstallOutcome;
     try {
       if (operation === CliInstallOperation.Update) {

@@ -74,7 +74,20 @@ export type CliInstallRefusal = (typeof CliInstallRefusal)[keyof typeof CliInsta
 export const CliInstallOperation = { Install: "install", Update: "update" } as const;
 export type CliInstallOperation = (typeof CliInstallOperation)[keyof typeof CliInstallOperation];
 
-export interface CliInstallJob {
+/**
+ * How far a failed installer got, never its words: its exit code, how many lines it printed and
+ * when it last printed. Sent to the renderer and to analytics: never rename a field.
+ */
+export interface InstallerTrace {
+  /** The installer's exit code; absent when it was stopped for time or never exited. */
+  exitCode?: number;
+  /** The lines the installer printed in all. */
+  outputLines?: number;
+  /** When the installer last printed, from its start; absent when it printed nothing. */
+  lastOutputMs?: number;
+}
+
+export interface CliInstallJob extends InstallerTrace {
   operation?: CliInstallOperation;
   provider: CodingProvider;
   phase: CliInstallPhase;

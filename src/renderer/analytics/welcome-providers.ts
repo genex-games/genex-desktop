@@ -43,7 +43,7 @@ import type {
   WelcomeEventProperties,
 } from "./events/welcome.ts";
 import { httpStatus, netErrorCode } from "./events/launch.ts";
-import { elapsedMs, oneOf } from "./properties.ts";
+import { elapsedMs, oneOf, wholeNumber } from "./properties.ts";
 import {
   DownloadOutcome,
   DownloadSource,
@@ -492,6 +492,9 @@ export function cliInstallSeen(
       duration_ms: jobDuration(job),
       http_status: httpStatus(job.httpStatus),
       net_error: netErrorCode(job.netError),
+      exit_code: wholeNumber(job.exitCode),
+      output_lines: wholeNumber(job.outputLines),
+      last_output_ms: wholeNumber(job.lastOutputMs),
     },
   };
 }
