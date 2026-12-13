@@ -36,12 +36,24 @@ export const NativePlatform = {
   MacArm64: "darwin-arm64",
   WindowsX64: "win32-x64",
   WindowsArm64: "win32-arm64",
+  LinuxX64: "linux-x64",
 } as const;
 export type NativePlatform = (typeof NativePlatform)[keyof typeof NativePlatform];
 
 /** The archive a pinned runtime comes in. Published in plugin manifests: never rename a value. */
 export const RuntimeArchive = { Dmg: "dmg", TarGz: "tar.gz", Zip: "zip" } as const;
 export type RuntimeArchive = (typeof RuntimeArchive)[keyof typeof RuntimeArchive];
+
+/**
+ * A file a pinned runtime needs beside its archive, such as a model's weights: downloaded as it is,
+ * checked by its digest and placed at `name` inside the runtime's folder, never unpacked.
+ */
+export interface PluginRuntimeFile {
+  name: string;
+  url: string;
+  sha256: string;
+  bytes: number;
+}
 
 /** One pinned runtime download behind a confirmed setup action, for one kind of computer. */
 export interface PluginRuntimePin {
@@ -56,6 +68,8 @@ export interface PluginRuntimePin {
   notices: string[];
   /** The computer this download runs on; left out, a Mac with Apple silicon. */
   platform?: NativePlatform;
+  /** Files the runtime needs beside its archive (model weights), placed in its folder. */
+  files?: PluginRuntimeFile[];
 }
 
 /** A runtime's candidate paths for one supported operating system and processor. */
@@ -94,7 +108,11 @@ export function runtimePinFor(
   const pins = [...(runtime.install ? [runtime.install] : []), ...(runtime.installs ?? [])];
   return pins.find((pin) => (pin.platform ?? NativePlatform.MacArm64) === platform);
 }
-export type PluginNativeArg = string | { source: "package" | "input" | "output" | "value"; name: string };
+/**
+ * Where a job argument comes from: a literal, a file of the plugin's package, a staged input, an
+ * output path, a checked value, or a file of the runtime's own folder (a pinned `files` entry).
+ */
+export type PluginNativeArg = string | { source: "package" | "input" | "output" | "value" | "runtime"; name: string };
 export interface PluginNativeJob {
   id: string;
   runtime: string;

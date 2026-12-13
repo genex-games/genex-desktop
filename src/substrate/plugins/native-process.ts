@@ -10,6 +10,7 @@ import { isGenexSlug } from "../genex-game-settings.ts";
 import { killProcessTree } from "../process-tree.ts";
 import { type ProcessSandbox, shellQuote } from "../spawn.ts";
 import { mixedPath } from "../windows-sandbox.ts";
+import { bubblewrapArgs, gpuDevices, linuxBubblewrap } from "./linux-native.ts";
 const quote = (s: string) => JSON.stringify(s);
 const exec = promisify(execFile);
 /**
@@ -555,6 +556,27 @@ export async function runNativeProcess(p: NativeProcessRequest): Promise<NativeP
     const child = spawn("/usr/bin/sandbox-exec", ["-f", profile, p.binary, ...p.args], {
       cwd: p.cwd,
       env: { HOME: home, TMPDIR: p.scratch, TMP: p.scratch, TEMP: p.scratch, PATH: JOB_PATH, LANG: "en_US.UTF-8" },
+      detached: true,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    superviseJob(child, p, resolve, reject);
+  });
+}
+
+/**
+ * A native job on Linux, in bubblewrap with the graphics devices a GPU job needs (linux-native.ts),
+ * its own process group, stopped by a cancel or its deadline with its whole tree.
+ */
+export async function runLinuxNativeProcess(p: NativeProcessRequest): Promise<NativeProcessResult> {
+  p.signal.throwIfAborted();
+  await mkdir(p.scratch, { recursive: true });
+  const binaryRoot = p.binaryRoot ?? runtimeRoot(p.binary);
+  const job = { ...p, reads: [...new Set([binaryRoot, ...p.reads])] };
+  const args = bubblewrapArgs(job, p.gpu ? gpuDevices() : []);
+  return new Promise<NativeProcessResult>((resolve, reject) => {
+    const child = spawn(linuxBubblewrap(), args, {
+      cwd: p.cwd,
+      env: {},
       detached: true,
       stdio: ["ignore", "pipe", "pipe"],
     });

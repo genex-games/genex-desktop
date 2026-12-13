@@ -8,6 +8,18 @@ import { PluginNativeServices } from "../../src/substrate/plugins/native.ts";
 import { validateManifest } from "../../src/substrate/plugins/manifest.ts";
 import type { PluginManifest, PluginNativeResult } from "../../src/shared/plugins.ts";
 
+/** Jobs run confined: in Seatbelt on a Mac, in bubblewrap on Linux (where it is installed). */
+const confinedJobs = (() => {
+  if (process.platform === "darwin") return true;
+  if (process.platform !== "linux") return false;
+  try {
+    execFileSync("bwrap", ["--version"], { stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
+  }
+})();
+
 async function setup() {
   const root = await mkdtemp(path.join(os.tmpdir(), "native-plugin-")),
     game = path.join(root, "game"),
@@ -140,7 +152,7 @@ test("runtime discovery supports spaced symlinks and accurately reports missing 
 });
 
 test("actual managed job stages only its input and delivers only declared outputs; restart never replays", {
-  skip: process.platform !== "darwin",
+  skip: !confinedJobs && "jobs run confined only on a Mac or a Linux with bubblewrap",
 }, async () => {
   const f = await setup();
   try {
@@ -181,7 +193,7 @@ test("actual managed job stages only its input and delivers only declared output
 });
 
 test("native jobs enforce output limits and cancel active local processes", {
-  skip: process.platform !== "darwin",
+  skip: !confinedJobs && "jobs run confined only on a Mac or a Linux with bubblewrap",
 }, async () => {
   const f = await setup();
   try {

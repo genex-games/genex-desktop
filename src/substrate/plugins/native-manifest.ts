@@ -6,6 +6,7 @@ import {
   type PluginNativeJob,
   type PluginNativeArg,
   type PluginRuntimePin,
+  type PluginRuntimeFile,
   type PluginRuntimeCandidates,
 } from "../../shared/plugins.ts";
 import { assertRelativePath } from "../paths.ts";
@@ -31,7 +32,7 @@ const WILDCARD = "*";
 const WINDOWS_SEPARATORS = /[\\:]/;
 const ARCHIVE_FORMATS: string[] = Object.values(RuntimeArchive);
 const PLATFORMS: string[] = Object.values(NativePlatform);
-const ARG_SOURCES = ["package", "input", "output", "value"];
+const ARG_SOURCES = ["package", "input", "output", "value", "runtime"];
 /** The largest each native declaration may be. */
 const NATIVE_MANIFEST_LIMITS = {
   runtimes: 4,
@@ -44,6 +45,9 @@ const NATIVE_MANIFEST_LIMITS = {
   versionPatternChars: 200,
   urlChars: 2048,
   notices: 16,
+  /** Files beside a pin's archive (model weights), and the largest one: a 30B model's weights. */
+  files: 16,
+  fileBytes: 64 * 1024 ** 3,
   args: 64,
   argChars: 2048,
   inputs: 16,
@@ -52,7 +56,8 @@ const NATIVE_MANIFEST_LIMITS = {
   valuePatternChars: 160,
   valueMaxLength: 1024,
   minTimeoutMs: 1000,
-  maxTimeoutMs: 300000,
+  /** A local 3D model takes up to half an hour on a smaller Mac; a job that long runs detached. */
+  maxTimeoutMs: 3_600_000,
   maxOutputBytes: 256000,
   maxAssetBytes: 100 * 1024 ** 2,
 } as const;
@@ -66,10 +71,12 @@ const MESSAGE = {
   CandidateSetting: "A setting: runtime candidate must name a string setting the plugin declares",
   DuplicatePlatform: "Each pinned native installation needs a platform of its own",
   InvalidInstall: "Invalid pinned native installation or missing trusted install action",
+  InvalidFiles:
+    "A pinned native installation's files need an https url, a sha256, a size of at most 64 GiB and a relative name of their own",
   InvalidRuntime: "Invalid native runtime",
   InvalidCandidates: "Invalid platform-specific native runtime candidates",
   InvalidVersionPattern: "Invalid runtime version pattern",
-  TimeoutRange: (label: string) => `${label}: timeoutMs must be an integer from 1000 to 300000 milliseconds`,
+  TimeoutRange: (label: string) => `${label}: timeoutMs must be an integer from 1000 to 3600000 milliseconds`,
   OutputLimit: (label: string) =>
     `${label}: maxOutputBytes is the retained process log limit and must be 1 to 256000 bytes; use maxAssetBytes for generated files`,
   AssetLimit: (label: string) => `${label}: maxAssetBytes must be 1 to 104857600 bytes across generated files`,
@@ -166,17 +173,30 @@ function validatePlatforms(r: PluginNativeRuntime, m: PluginManifest): PluginRun
   });
 }
 
+/** An https download with a digest and a size. */
+const isPinnedDownload = (d: { url: string; sha256: string; bytes: number }) =>
+  /^https:\/\//.test(d.url) && text(d.url, L.urlChars) && SHA256_HEX.test(d.sha256) && isPositiveSafeInteger(d.bytes);
+
 /** A pinned download behind a confirmed setup action: https, a digest, sizes, a known format and computer. */
 function isValidInstall(i: PluginRuntimePin, m: PluginManifest): boolean {
   if (!i || !m.actions.some((a) => a.name === i.action && a.confirmation)) return false;
-  if (!/^https:\/\//.test(i.url) || !text(i.url, L.urlChars) || !SHA256_HEX.test(i.sha256)) return false;
+  if (!isPinnedDownload(i)) return false;
   if (i.platform !== undefined && !PLATFORMS.includes(i.platform)) return false;
-  return (
-    isPositiveSafeInteger(i.bytes) &&
-    isPositiveSafeInteger(i.unpackedBytes) &&
-    ARCHIVE_FORMATS.includes(i.format) &&
-    paths(i.notices, L.notices)
-  );
+  return isPositiveSafeInteger(i.unpackedBytes) && ARCHIVE_FORMATS.includes(i.format) && paths(i.notices, L.notices);
+}
+
+/** A pin's files beside its archive: each an https download with a digest, a size and a name of its own. */
+function validateFiles(files: PluginRuntimeFile[] | undefined): PluginRuntimeFile[] | undefined {
+  if (files === undefined) return undefined;
+  if (!Array.isArray(files) || !files.length || files.length > L.files) throw new Error(MESSAGE.InvalidFiles);
+  const names = new Set<string>();
+  return files.map((f) => {
+    const valid = Boolean(f) && text(f.name, L.urlChars) && isPinnedDownload(f) && f.bytes <= L.fileBytes;
+    if (!valid || WINDOWS_SEPARATORS.test(f.name) || names.has(f.name)) throw new Error(MESSAGE.InvalidFiles);
+    assertRelativePath(f.name);
+    names.add(f.name);
+    return { name: f.name, url: f.url, sha256: f.sha256, bytes: f.bytes };
+  });
 }
 
 function validateInstall(i: PluginRuntimePin, m: PluginManifest): PluginRuntimePin {
@@ -185,7 +205,8 @@ function validateInstall(i: PluginRuntimePin, m: PluginManifest): PluginRuntimeP
     if (WINDOWS_SEPARATORS.test(file)) throw new Error(MESSAGE.InvalidInstall);
     assertRelativePath(file);
   }
-  return { ...i, notices: [...i.notices] };
+  const files = validateFiles(i.files);
+  return { ...i, notices: [...i.notices], ...(files ? { files } : {}) };
 }
 
 /** The runtime's `install` and `installs`, each valid and each for a computer of its own. */
@@ -264,6 +285,10 @@ function validateJobArg(j: PluginNativeJob, arg: PluginNativeArg): void {
   }
   if (!arg || !text(arg.name) || !ARG_SOURCES.includes(arg.source)) throw new Error(MESSAGE.InvalidBinding);
   if (arg.source === "package") assertRelativePath(arg.name);
+  if (arg.source === "runtime") {
+    if (WINDOWS_SEPARATORS.test(arg.name)) throw new Error(MESSAGE.InvalidBinding);
+    assertRelativePath(arg.name);
+  }
   if (!isDeclaredBinding(j, arg)) throw new Error(MESSAGE.UndeclaredBinding);
 }
 

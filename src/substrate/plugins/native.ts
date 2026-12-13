@@ -3,6 +3,7 @@ import {
   access as accessFile,
   copyFile,
   cp,
+  link,
   lstat,
   mkdir,
   open,
@@ -33,6 +34,7 @@ import {
   type PluginNativeRuntime,
   type PluginNativeStatus,
   type PluginNativeResult,
+  type PluginRuntimeFile,
   type PluginRuntimeInstall,
   type PluginRuntimePin,
 } from "../../shared/plugins.ts";
@@ -40,13 +42,14 @@ import { StudioPlatform } from "../../shared/boot.ts";
 import { InstallPhase } from "../../shared/model-install.ts";
 import { MINUTE_MS, SECOND_MS } from "../../shared/duration.ts";
 import { assertRelativePath, containedReal, isInside } from "../paths.ts";
-import { download, DownloadStatus } from "../bonsai/download.ts";
+import { download, DownloadStatus, matches, type DownloadProgress } from "../bonsai/download.ts";
 import { atomicWriteJson, openNoFollow } from "../fsx.ts";
 import {
   NativeEndReason,
   type NativeJobSandbox,
   type NativeProcessRequest,
   type NativeProcessResult,
+  runLinuxNativeProcess,
   runNativeProcess,
   runSandboxedNativeProcess,
   runtimeRoot,
@@ -75,8 +78,11 @@ const TAR_LIST_MAX_BUFFER = 4 * 1024 ** 2;
 const TAR_EXTRACT_TIMEOUT_MS = 10 * MINUTE_MS;
 /** A Studio native job id: a UUID, so it names a folder and never a path. */
 const idPattern = /^[a-f0-9-]{36}$/;
-/** A runtime's version as its probe reads it: x.y.z, or x.y (read as x.y.0: Godot names a first release 4.3). */
-const SEMVER = /^\d+\.\d+(\.\d+)?$/;
+/**
+ * A runtime's version as its probe reads it: x.y.z, x.y (read as x.y.0: Godot names a first release
+ * 4.3), or a bare build number (read as n.0.0: stable-diffusion.cpp names its builds master-995-…).
+ */
+const SEMVER = /^\d+(\.\d+){0,2}$/;
 /** The environment a runtime's version probe runs with: nothing of Studio's. */
 const PROBE_ENV = { PATH: "/usr/bin:/bin", LANG: "en_US.UTF-8" };
 /** On Windows, only where Windows is: a program cannot start its DLLs without `SystemRoot`. */
@@ -139,6 +145,7 @@ const MESSAGE = {
   NotGrantedYet: (folder: string) =>
     `Genex is still giving its sandbox access to ${folder}. Try again once the agents' current work has finished, or restart Genex.`,
   NoSpace: "Not enough space for the pinned runtime and staging copy",
+  NoRuntimeFiles: "This job reads files of its runtime's pinned download. Download the runtime from plugin setup.",
   UnsafeArchive: "Unsafe runtime archive",
 } as const;
 
@@ -284,6 +291,8 @@ interface JobDirs {
   inputDir: string;
   /** Windows: where the plugin's own files the job reads are copied, since its package is not granted. */
   packageDir?: string;
+  /** The runtime's own pinned folder, when the recipe reads a file of it (a model's weights). */
+  runtimeDir?: string;
 }
 
 /** Only declared inputs and values, as objects. */
@@ -364,18 +373,29 @@ async function packageFile(directory: string, name: string, packageDir: string |
   return copy;
 }
 
-/** The runtime's argv: literal arguments, package files, staged inputs, output paths and checked values. */
+/** Whether a recipe reads a file of its runtime's own folder (`{source: "runtime"}`). */
+const readsRuntimeFiles = (recipe: PluginNativeJob) =>
+  recipe.args.some((arg) => typeof arg !== "string" && arg.source === "runtime");
+
+/** A file of the runtime's pinned folder, which must be there, inside it. */
+async function runtimeFile(runtimeDir: string | undefined, name: string): Promise<string> {
+  if (!runtimeDir) throw new Error(MESSAGE.NoRuntimeFiles);
+  return containedReal(runtimeDir, name);
+}
+
+/** The runtime's argv: literal arguments, package and runtime files, staged inputs, output paths and checked values. */
 async function jobArgv(
   recipe: PluginNativeJob,
   directory: string,
   inputs: Record<string, string>,
-  dirs: Pick<JobDirs, "output" | "packageDir">,
+  dirs: Pick<JobDirs, "output" | "packageDir" | "runtimeDir">,
   values: Record<string, string>,
 ): Promise<string[]> {
   const argv: string[] = [];
   for (const arg of recipe.args) {
     if (typeof arg === "string") argv.push(arg);
     else if (arg.source === "package") argv.push(await packageFile(directory, arg.name, dirs.packageDir));
+    else if (arg.source === "runtime") argv.push(await runtimeFile(dirs.runtimeDir, arg.name));
     else if (arg.source === "input") argv.push(inputs[arg.name]);
     else if (arg.source === "output") argv.push(path.join(dirs.output, arg.name));
     else argv.push(values[arg.name]);
@@ -521,6 +541,118 @@ async function extractArchive(archive: string, stage: string, signal: AbortSigna
     timeout: TAR_EXTRACT_TIMEOUT_MS,
     windowsHide: true,
   });
+}
+
+/** Where a pinned file waits in the downloads folder: named by its digest, so two pins never share a name. */
+const pinnedFileDownload = (file: PluginRuntimeFile) => ({
+  name: `${file.sha256.slice(0, 16)}-${path.basename(file.name)}`,
+  url: file.url,
+  bytes: file.bytes,
+  sha256: file.sha256,
+});
+
+/** Link `source` to `target` (one copy on disk), or copy it where the folders are on different disks. */
+async function linkOrCopy(source: string, target: string): Promise<void> {
+  await mkdir(path.dirname(target), { recursive: true });
+  await link(source, target).catch(() => copyFile(source, target));
+}
+
+/** A pinned file and where it comes from: the active runtime's verified copy, or a download. */
+interface FileSource {
+  file: PluginRuntimeFile;
+  from: string;
+  downloaded: boolean;
+}
+
+/**
+ * Each of a pin's files beside its archive: the active runtime's copy when it is still the pinned
+ * file (an engine update keeps the model it already has), else downloaded and checked by digest.
+ * `fetched` reports how many bytes of every file are in so far.
+ */
+async function fetchPinnedFiles(
+  files: readonly PluginRuntimeFile[],
+  active: string,
+  downloads: string,
+  signal: AbortSignal,
+  fetched: (p: DownloadProgress, before: number) => void,
+): Promise<FileSource[]> {
+  const sources: FileSource[] = [];
+  let before = 0;
+  for (const file of files) {
+    signal.throwIfAborted();
+    const current = path.join(active, file.name);
+    if (await matches(current, file)) sources.push({ file, from: current, downloaded: false });
+    else {
+      const from = await download(pinnedFileDownload(file), downloads, signal, (p) => fetched(p, before));
+      sources.push({ file, from, downloaded: true });
+    }
+    before += file.bytes;
+  }
+  return sources;
+}
+
+/** The bytes of a pin's files that are not already in the active runtime. */
+async function missingFileBytes(files: readonly PluginRuntimeFile[], active: string): Promise<number> {
+  let missing = 0;
+  for (const file of files) {
+    const size = (await stat(path.join(active, file.name)).catch(() => null))?.size;
+    if (size !== file.bytes) missing += file.bytes;
+  }
+  return missing;
+}
+
+/** Put each fetched file in the staged runtime at its name, inside it. */
+async function placePinnedFiles(sources: readonly FileSource[], stage: string): Promise<void> {
+  for (const { file, from } of sources) {
+    assertRelativePath(file.name);
+    await linkOrCopy(from, path.join(stage, file.name));
+    await containedReal(stage, file.name);
+  }
+}
+
+/** Every byte a pin downloads: its archive and its files. */
+const pinBytes = (install: RuntimeInstall) =>
+  install.bytes + (install.files ?? []).reduce((sum, file) => sum + file.bytes, 0);
+
+/** A staged install's leftovers, whatever happened: a still-mounted image and the staging folder. */
+async function clearStaging(swap: RuntimeSwap): Promise<void> {
+  if (swap.mount) {
+    await exec("/usr/bin/hdiutil", ["detach", "-quiet", swap.mount], { timeout: HDIUTIL_TIMEOUT_MS }).catch(() => {});
+    await rm(swap.mount, { recursive: true, force: true });
+  }
+  await rm(swap.stage, { recursive: true, force: true });
+}
+
+/**
+ * A pin's archive and files, fetched after checking there is room for what the active runtime lacks;
+ * progress counts every byte of the archive and its files together.
+ */
+async function fetchPinned(
+  install: RuntimeInstall,
+  root: string,
+  downloads: string,
+  active: string,
+  signal: AbortSignal,
+  progress: (phase: PluginRuntimeInstall["phase"], extra: Partial<PluginRuntimeInstall>) => void,
+): Promise<{ archive: string; sources: FileSource[] }> {
+  const files = install.files ?? [];
+  const total = pinBytes(install);
+  const disk = await statfs(root);
+  const needed = install.bytes + install.unpackedBytes + (await missingFileBytes(files, active));
+  if (disk.bavail * disk.bsize < needed + DISK_RESERVE_BYTES) throw new Error(MESSAGE.NoSpace);
+  signal.throwIfAborted();
+  const report = (p: DownloadProgress, before: number) =>
+    progress(p.status === DownloadStatus.Downloading ? InstallPhase.Downloading : InstallPhase.Verifying, {
+      completed: before + p.completed,
+      total,
+    });
+  const name = path.basename(new URL(install.url).pathname);
+  const spec = { name, url: install.url, bytes: install.bytes, sha256: install.sha256 };
+  const archive = await download(spec, downloads, signal, (p) => report(p, 0));
+  const sources = await fetchPinnedFiles(files, active, downloads, signal, (p, before) =>
+    report(p, install.bytes + before),
+  );
+  return { archive, sources };
 }
 
 /**
@@ -744,6 +876,7 @@ export class PluginNativeServices {
     if (status.state !== NativeRuntimeState.Ready || !status.path) throw new Error(status.detail);
     invocation.signal.throwIfAborted();
     const dirs = await this.#jobDirs(jobs, randomUUID());
+    if (readsRuntimeFiles(recipe)) dirs.runtimeDir = path.join(this.#runtimesFolder(root, manifest.id), runtime.id);
     const { id, jobDir } = dirs;
     // A script gets only the explicitly declared input files. Reading the entire project would
     // also grant Python access to nested .env/private keys and race newly created secret files.
@@ -833,7 +966,7 @@ export class PluginNativeServices {
       args: argv,
       cwd: dirs.inputDir,
       scratch: dirs.scratch,
-      reads: [binaryRoot, directory, dirs.inputDir],
+      reads: [binaryRoot, directory, dirs.inputDir, ...(dirs.runtimeDir ? [dirs.runtimeDir] : [])],
       writes: [dirs.output],
       denyRead: [
         ...this.protectedPaths,
@@ -846,9 +979,7 @@ export class PluginNativeServices {
       timeoutMs: recipe.timeoutMs,
       maxOutputBytes: recipe.maxOutputBytes,
     };
-    const result = this.#options.windows
-      ? await this.#runOnWindows(this.#options.windows, request)
-      : await runNativeProcess(request);
+    const result = await this.#runConfined(request);
     record.stdout = result.stdout;
     record.stderr = result.stderr;
     record.exitCode = result.code;
@@ -858,6 +989,12 @@ export class PluginNativeServices {
     if (record.state !== NativeJobState.Completed) return;
     if (!record.files.length) throw new Error(MESSAGE.NoOutput);
     await deliverOutputs(dirs.jobDir, dirs.output, record);
+  }
+  /** The job in this computer's confinement: Windows's process sandbox, bubblewrap on Linux, Seatbelt on a Mac. */
+  #runConfined(request: NativeProcessRequest): Promise<NativeProcessResult> {
+    if (this.#options.windows) return this.#runOnWindows(this.#options.windows, request);
+    if (process.platform === StudioPlatform.Linux) return runLinuxNativeProcess(request);
+    return runNativeProcess(request);
   }
   /**
    * A job in Windows's process sandbox. Its work folder is granted to the sandbox when it starts;
@@ -888,7 +1025,7 @@ export class PluginNativeServices {
     const downloads = path.join(root, "runtime-downloads");
     const recorder = installRecorder(
       runtime,
-      install.bytes,
+      pinBytes(install),
       path.join(root, `runtime-install-${runtime.id}.json`),
       emit,
     );
@@ -905,36 +1042,18 @@ export class PluginNativeServices {
       recorder.progress(InstallPhase.Preflight);
       await recorder.flush();
       await mkdir(downloads, { recursive: true });
-      const disk = await statfs(root);
-      if (disk.bavail * disk.bsize < install.bytes + install.unpackedBytes + DISK_RESERVE_BYTES)
-        throw new Error(MESSAGE.NoSpace);
-      signal.throwIfAborted();
-      const archive = await download(
-        {
-          name: path.basename(new URL(install.url).pathname),
-          url: install.url,
-          bytes: install.bytes,
-          sha256: install.sha256,
-        },
-        downloads,
-        signal,
-        (p) =>
-          recorder.progress(
-            p.status === DownloadStatus.Downloading ? InstallPhase.Downloading : InstallPhase.Verifying,
-            {
-              completed: p.completed,
-              total: p.total,
-            },
-          ),
-      );
+      const { archive, sources } = await fetchPinned(install, root, downloads, destination, signal, recorder.progress);
       await recorder.flush();
       await mkdir(swap.stage, { recursive: true });
       recorder.progress(InstallPhase.Extracting);
       if (install.format === RuntimeArchive.Dmg) await extractDmg(install, archive, downloads, swap, signal);
       else await extractArchive(archive, swap.stage, signal);
+      await placePinnedFiles(sources, swap.stage);
       signal.throwIfAborted();
       await this.#verifyStaged(runtime, install, swap.stage);
       await activateRuntime(swap);
+      // The runtime holds the only copy it needs now: a model's weights are never kept twice.
+      for (const source of sources) if (source.downloaded) await rm(source.from, { force: true });
       recorder.progress(InstallPhase.Ready);
       await recorder.flush();
       return this.#detectAndGrant(runtime, root, owner);
@@ -949,13 +1068,7 @@ export class PluginNativeServices {
       await recorder.settle();
       throw e;
     } finally {
-      if (swap.mount) {
-        await exec("/usr/bin/hdiutil", ["detach", "-quiet", swap.mount], { timeout: HDIUTIL_TIMEOUT_MS }).catch(
-          () => {},
-        );
-        await rm(swap.mount, { recursive: true, force: true });
-      }
-      await rm(swap.stage, { recursive: true, force: true });
+      await clearStaging(swap);
     }
   }
   /** The staged copy has its executable and notices, and its binary reports a supported version. */

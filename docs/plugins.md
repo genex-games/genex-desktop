@@ -4389,16 +4389,22 @@ the registry's open command); a path inside this user's Microsoft Store package 
 chose in one of the plugin's declared string settings. One segment may hold one `*` (`Blender *`),
 every match tried newest name first. A runtime pins one download (`install`, read as macOS Apple
 Silicon) or one per platform (`installs`, each with its `platform`: `darwin-arm64`, `win32-x64`,
-`win32-arm64`; at most four, one per platform) as a `dmg`, `tar.gz` or `zip`; Windows unpacks with
-its own `tar.exe`. `runtime.detect` answers the pin for this computer as `download` (none where the
+`win32-arm64`, `linux-x64`; at most four, one per platform) as a `dmg`, `tar.gz` or `zip`; Windows
+unpacks with its own `tar.exe`. A pin may list `files` beside its archive (at most 16, each an https
+`url`, `sha256`, `bytes` up to 64 GiB and a relative `name`): a model's weights, downloaded resumably,
+checked by digest and placed at `name` in the runtime's folder without unpacking. Install progress
+counts the archive and its files together; the space check counts only files the active runtime
+lacks, and an update keeps a file the active runtime already has with the same digest (linked, not
+fetched again). The downloaded copy is removed once the runtime is active, so a model is on disk once. `runtime.detect` answers the pin for this computer as `download` (none where the
 manifest pins none), and an install there is refused in words that say to install it yourself. A version
 probe may take 30 s, and the first one after an install 2 minutes: antivirus scans a program's first
 start (Blender's took 15.8 s on a Windows VM with Defender, then 0.2 s).
 
-`nativeJobs` declares fixed argument arrays with package/input/output/value bindings, validated
+`nativeJobs` declares fixed argument arrays with package/input/output/value/runtime bindings (`runtime`
+names a file of the runtime's pinned folder, such as one of its `files`, which the job may read), validated
 value patterns, input/output names, deadline, byte limits and optional GPU access. `native.run`
 stages only declared project input files; the child receives no full-project read grant.
-`timeoutMs` is 1,000–300,000 milliseconds. `maxOutputBytes` retains the last 1–256,000 bytes
+`timeoutMs` is 1,000–3,600,000 milliseconds (a local 3D model takes many minutes). `maxOutputBytes` retains the last 1–256,000 bytes
 of each process log stream; it does not limit asset files. `maxAssetBytes` limits the combined
 declared generated files to 1–104,857,600 bytes. Delivery additionally enforces `assetLimits`.
 Set `gpu: true` for GPU rendering, including Blender EEVEE; it permits GPU services and the
@@ -4407,7 +4413,10 @@ sandbox extension (no other folder): the compiler builds Metal's shader module t
 it a cold cache (a new Mac, a macOS or runtime update) fails every shader and crashes the first
 render. It grants no network or full-project access. Runtime detection runs
 the declared version probe, but never starts a generation recipe or installs software.
-Managed jobs use the macOS sandbox, deny network and protected host state, and retain a durable
+On Linux a job runs in bubblewrap (`linux-native.ts`): the system's folders read-only, its runtime and
+reads bound read-only one by one, only its outputs and scratch writable, no home folder, no network,
+and for a `gpu` job the graphics devices (`/dev/dri`, NVIDIA's `nvidia*` nodes, AMD's `kfd`). On a Mac,
+managed jobs use the macOS sandbox, deny network and protected host state, and retain a durable
 job ID before process launch. The profile (`nativeSandboxProfile`) names what a job may do: start
 programs only from its runtime's folder (the `.app` bundle, or the executable's directory), the
 interpreter a script runtime's `#!` line names (for `#!/usr/bin/env <program>`, that program as
@@ -4433,7 +4442,7 @@ folder, writable from the sandbox's start; pinned runtimes unpack into `native-r
 from the start, so an install never waits for a regrant. A runtime found elsewhere in the person's
 profile is granted for reading when detected; one under Program Files or a Store package is readable
 as it is. Output goes to log files whose tails are kept, and `gpu` grants nothing more.
-A runtime's version is `x.y.z` or `x.y` (read as `x.y.0`). An enabled plugin's runtime also starts a
+A runtime's version is `x.y.z`, `x.y` (read as `x.y.0`) or a bare build number (read as `n.0.0`: stable-diffusion.cpp names builds `master-995-…`). An enabled plugin's runtime also starts a
 bridge game whose `studio.json` play names it as its `engine` (docs/play-protocol.md): the studio
 detects it as above and runs it long-lived in the same profile with the GPU, its stdio open.
 

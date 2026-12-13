@@ -127,7 +127,7 @@ describe("A native runtime's pinned downloads", () => {
       { install: PIN, installs: [{ ...PIN, platform: "darwin-arm64" }] },
       /platform of its own/,
     ],
-    ["a computer Genex doesn't know", { installs: [{ ...PIN, platform: "linux-x64" as never }] }, /Invalid pinned/],
+    ["a computer Genex doesn't know", { installs: [{ ...PIN, platform: "linux-arm64" as never }] }, /Invalid pinned/],
     [
       "an archive Genex doesn't unpack",
       { installs: [{ ...PIN, format: "7z" as never, platform: "win32-x64" }] },

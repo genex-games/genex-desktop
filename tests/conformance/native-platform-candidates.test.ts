@@ -81,7 +81,7 @@ describe("platform-specific native runtime candidates", () => {
     {},
     "win32",
     [null],
-    [{ platform: "linux-x64", candidates: ["storage:python"] }],
+    [{ platform: "linux-riscv64", candidates: ["storage:python"] }],
     [{ platform: "darwin-x64", candidates: ["storage:python"] }],
     [{ platform: "win32-other", candidates: ["storage:python"] }],
     [{ platform: "win32-x64", candidates: [] }],

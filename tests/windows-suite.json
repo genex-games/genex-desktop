@@ -197,6 +197,7 @@
   "tests/conformance/native-pins.test.ts",
   "tests/conformance/native-platform-candidates.test.ts",
   "tests/conformance/native-policy.test.ts",
+  "tests/conformance/native-runtime-files.test.ts",
   "tests/conformance/native-sandbox.test.ts",
   "tests/conformance/native-updates.test.ts",
   "tests/conformance/native-zip.test.ts",
