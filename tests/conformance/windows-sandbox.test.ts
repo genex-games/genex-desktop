@@ -497,9 +497,9 @@ describe("an entry on one folder alone", () => {
     const parts = scriptParts(command.env);
     assert.ok(parts.length > 1, "the script needs more than one variable");
     for (const part of parts) assert.match(part, /^[A-Za-z0-9+/=]+$/);
-    for (const name of Object.keys(command.env).filter((key) => key.startsWith(SCRIPT_PART))) {
-      assert.ok(loader.includes(`$env:${name}`), `the loader joins ${name}`);
-    }
+    const joined = [...loader.matchAll(/\$env:(GENEX_FOLDER_ACE_SCRIPT_\d+)/g)].map((match) => match[1]);
+    const carried = parts.map((_, index) => `${SCRIPT_PART}${index + 1}`);
+    assert.deepEqual(joined, carried, "the loader joins every part, in order");
   });
 
   it("hands PowerShell no module path of its own: one from PowerShell 7 loses ConvertFrom-Json", () => {
