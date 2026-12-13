@@ -43,6 +43,11 @@ export function fileNameOfPath(name: string): string | null {
   }
 }
 
+/** What a file chip says: the file's own name, its folders left to the hover text; a bare name as it is. */
+export function chipName(name: string): string {
+  return fileNameOfPath(name) ?? name.split(/[\\/]/).filter(Boolean).pop() ?? name;
+}
+
 /** Whether a press on a file link opens the Design tab: the name is a page of the game's board, and nothing opens it beside the chat. */
 const opensInDesign = (link: ChatFileLink, ref: ChatFileRef | undefined): boolean =>
   ref !== undefined && link.open !== ChatFileOpen.Beside && namedDesignPage(ref.name, ref.base) !== null;
@@ -113,7 +118,8 @@ function linkText(piece: string, lookup: ChatFileLookup, names: ChatFileRef[], s
     names.push({ name: mention.name });
     const link = lookup(mention.name);
     if (!link) continue;
-    const words = text.slice(mention.start, mention.end);
+    const written = text.slice(mention.start, mention.end);
+    const words = style === FileLinkStyle.Chip ? chipName(written) : written;
     out +=
       escapeHtml(text.slice(at, mention.start)) +
       fileLinkHtml({ name: mention.name }, link, escapeHtml(words), words, style);

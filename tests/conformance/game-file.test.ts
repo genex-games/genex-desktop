@@ -25,8 +25,10 @@ test("file names in replies become file buttons once main knows them; code names
   );
   assert.match(
     html,
-    /<button type="button" class="prose-file" data-file-path="docs\/RESEARCH.md" data-file-open="beside" data-file-target="docs\/RESEARCH.md" title="Opens beside the chat">/,
+    /<button type="button" class="prose-file" data-file-path="docs\/RESEARCH.md" data-file-open="beside" data-file-target="docs\/RESEARCH.md" title="Opens beside the chat\ndocs\/RESEARCH.md">/,
+    "the chip says only the file's name, so its folder is on hover",
   );
+  assert.match(html, /<span>RESEARCH.md<\/span>/);
   assert.match(
     html,
     /data-file-path="docs\/BRIEF.md" data-file-open="beside"[^>]*title="Opens beside the chat\ndocs\/BRIEF.md"/,

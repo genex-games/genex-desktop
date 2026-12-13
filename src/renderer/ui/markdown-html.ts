@@ -3,7 +3,7 @@ import { highlightCommand } from "./command-highlight.ts";
 import { highlightCode } from "./syntax-highlight.ts";
 import { type ChatFileLookup, type ChatFileRef, wholeFileName } from "../../shared/chat-files.ts";
 import { fencedCommand } from "../../shared/terminal.ts";
-import { escapeAttribute, escapeHtml, fileLinkHtml, FileLinkStyle, linkifyHtml } from "./file-links.ts";
+import { chipName, escapeAttribute, escapeHtml, fileLinkHtml, FileLinkStyle, linkifyHtml } from "./file-links.ts";
 import { answersOf } from "../chat-files.ts";
 
 /**
@@ -79,7 +79,8 @@ const parser = new Marked({
       if (!files || !name) return false;
       files.names.push({ name });
       const link = files.lookup(name);
-      return link ? fileLinkHtml({ name }, link, escapeHtml(text.trim()), text.trim(), FileLinkStyle.Chip) : false;
+      const words = chipName(text.trim());
+      return link ? fileLinkHtml({ name }, link, escapeHtml(words), words, FileLinkStyle.Chip) : false;
     },
     link(token: Tokens.Link) {
       const { href, tokens } = token;

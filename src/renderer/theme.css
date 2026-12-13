@@ -715,6 +715,13 @@
     flex-shrink: 0;
     color: var(--ink-3);
   }
+  /* One line: a long name ends in an ellipsis rather than breaking the chip into two rows. */
+  .prose .prose-file span {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
   /* A document opened beside the chat reads at chat size, with headings that can be scanned. */
   .prose.file-doc {
     font-size: 15px;

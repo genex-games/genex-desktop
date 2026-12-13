@@ -139,6 +139,25 @@ test("inline code is a file chip only when the whole of it is one name", () => {
     assert.equal(wholeFileName(code), null, code);
 });
 
+test("a file chip in a reply shows the file's own name on one line, with where it is on hover", () => {
+  const name = "assets/local-gen/dc4b36be-2da3-4797-b910-b5a1d4bb5ae0/picture.png";
+  const link: ChatFileLink = { open: "app", path: `~/AI Games/rift/${name}` };
+  const lookup: ChatFileLookup = (asked) => (asked === name || asked === "src/game.js" ? link : undefined);
+  const html = markdownHtml(`The picture is at \`${name}\`. Edited src/game.js too.`, {
+    files: { lookup, names: [] },
+  });
+  const chips = [
+    ...html.matchAll(/<button [^>]*class="prose-file"[^>]*title="([^"]*)"[^>]*><svg[\s\S]*?<\/svg><span>([^<]*)<\/span>/g),
+  ];
+  assert.deepEqual(
+    chips.map((chip) => chip[2]),
+    ["picture.png", "game.js"],
+    "the chip says the file's name, not its folders",
+  );
+  assert.match(chips[0]?.[1] ?? "", /~\/AI Games\/rift\/assets\/local-gen\/dc4b36be/, "its whole path is on hover");
+  assert.match(html, /<\/button>\. Edited/, "the sentence goes on after the chip");
+});
+
 test("the hover text says what a click does and where the file is, in the platform's words", () => {
   assert.equal(
     fileLinkTitle({ open: "beside", path: "docs/DESIGN.md" }, "docs/DESIGN.md", "darwin"),
