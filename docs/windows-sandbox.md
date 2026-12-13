@@ -172,7 +172,7 @@ the setup screen opens on `git-missing`. What differs from macOS:
   sandbox among them, stamps and cleans up the user's entries, and its cleanup took Genex's on
   `AppData`. The entry is set on that folder alone
   ([`windows-folder-ace.ts`](../src/substrate/windows-folder-ace.ts): `SetFileSecurityW` from one
-  Windows PowerShell run per batch (its script gzipped into an environment variable, far inside Windows' 32,767 characters), given two minutes, since on a very slow PC PowerShell alone
+  Windows PowerShell run per batch (its script as base64 split over a few environment variables, each inside Windows' 32,767 characters; never compressed, since a loader that unzips a script in memory and runs it looks like malware to antivirus programs such as Kaspersky), given two minutes, since on a very slow PC PowerShell alone
   took longer than 15 s to start, #862); `icacls`, the fallback only where PowerShell is locked
   down, rewrites everything under the folder as well, and its failure says when its 15 s deadline
   stopped it. A batch that runs out of time is slow, not locked down: it keeps what it finished,

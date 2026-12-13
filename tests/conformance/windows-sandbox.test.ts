@@ -16,7 +16,6 @@ import path from "node:path";
 import { PassThrough } from "node:stream";
 import { describe, it } from "node:test";
 import { setImmediate as turn, setTimeout as delay } from "node:timers/promises";
-import { gunzipSync } from "node:zlib";
 import type { SandboxRuntimeConfig } from "@anthropic-ai/sandbox-runtime";
 import { SandboxFolderKind, SandboxProblemCode, WindowsSetupNeed } from "../../src/shared/boot.ts";
 import { launchGameBridge } from "../../src/main/core/game-bridge-target.ts";
@@ -116,6 +115,16 @@ const FAKE_PLAY_GAME = path.resolve(import.meta.dirname, "../fixtures/fake-play-
 const PROFILE = "C:\\Users\\Ann";
 /** The longest command line, and environment variable, Windows passes to a process. */
 const WINDOWS_COMMAND_LINE_CHARS = 32_767;
+/** The variables that carry the folder-ace script, in the order the loader joins them. */
+const SCRIPT_PART = "GENEX_FOLDER_ACE_SCRIPT_";
+
+/** The folder-ace script's base64 parts, in order. */
+function scriptParts(env: NodeJS.ProcessEnv): string[] {
+  const parts: string[] = [];
+  for (let index = 1; env[`${SCRIPT_PART}${index}`] !== undefined; index++)
+    parts.push(env[`${SCRIPT_PART}${index}`] ?? "");
+  return parts;
+}
 const at = (...parts: string[]) => [PROFILE, ...parts].join("\\");
 
 describe("grant union", () => {
@@ -473,11 +482,24 @@ describe("an entry on one folder alone", () => {
   it("runs Windows PowerShell by its full path and hands it the batch out of reach of any code page", () => {
     const command = folderAceCommand(edits, { SystemRoot: "D:\\Win" });
     assert.equal(command.file, "D:\\Win\\System32\\WindowsPowerShell\\v1.0\\powershell.exe");
-    const script = command.env.GENEX_FOLDER_ACE_SCRIPT ?? "";
-    assert.equal(gunzipSync(Buffer.from(script, "base64")).toString("utf8"), FOLDER_ACE_SCRIPT);
+    assert.equal(Buffer.from(scriptParts(command.env).join(""), "base64").toString("utf8"), FOLDER_ACE_SCRIPT);
     const payload = command.env.GENEX_FOLDER_ACES ?? "";
     assert.match(payload, /^[A-Za-z0-9+/=]+$/, "only base64 crosses the process boundary");
     assert.deepEqual(JSON.parse(Buffer.from(payload, "base64").toString("utf8")), edits);
+  });
+
+  it("hands the script over as plain text the loader only decodes: no compressed stage for antivirus to flag", () => {
+    // Kaspersky's System Watcher deleted genex.exe (#953) once the loader gunzipped the script in
+    // memory and ran it through Invoke-Expression, the shape of a PowerShell malware stager.
+    const command = folderAceCommand(edits, { SystemRoot: "C:\\Windows" });
+    const loader = Buffer.from(command.args.at(-1) ?? "", "base64").toString("utf16le");
+    assert.doesNotMatch(loader, /Compression|GZip|Deflate/i);
+    const parts = scriptParts(command.env);
+    assert.ok(parts.length > 1, "the script needs more than one variable");
+    for (const part of parts) assert.match(part, /^[A-Za-z0-9+/=]+$/);
+    for (const name of Object.keys(command.env).filter((key) => key.startsWith(SCRIPT_PART))) {
+      assert.ok(loader.includes(`$env:${name}`), `the loader joins ${name}`);
+    }
   });
 
   it("hands PowerShell no module path of its own: one from PowerShell 7 loses ConvertFrom-Json", () => {
