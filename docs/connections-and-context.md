@@ -812,8 +812,10 @@ Resetting policy also refreshes the displayed threshold to its effective inherit
   policy does not run alongside a second silent history-window truncation. Before the model is
   asked, the tool loop checks that the instructions and tools fit 70% of the window
   (`promptThatFits`, `loop/tool-loop.ts`). It checks only a window the engine measured: a model
-  Ollama has not loaded reports none (`contextEstimated` on the engine's model), so the turn goes
-  to Ollama, which answers with its real context. A measured window too small for the instructions
+  Ollama has not loaded reports none (`contextEstimated` on the engine's model), so the turn first
+  asks `engine.measureContext`, which loads the model (`/api/generate` with no prompt, as the
+  turn's request would) and reads the context Ollama runs it with. Only when even that says
+  nothing does the turn go to Ollama unchecked. A measured window too small for the instructions
   and tools alone (Ollama's 4,096-token default) fails at once with a `context_too_small`
   failure. It compacts nothing, and its message names a context length that fits and where Ollama
   sets it. Under it the chat offers Raise context to 32K (`chat/RaiseContextLine.tsx`): Ollama

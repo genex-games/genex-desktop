@@ -255,6 +255,38 @@ describe("raising an Ollama model's context", () => {
     assert.equal(copy?.supportsTools, true, "the copy keeps the original's tools");
   });
 
+  it("measures a model Ollama has not loaded by loading it, and reads a loaded or configured one as it is", async () => {
+    const server = await fake({
+      models: [QWEN, { ...QWEN, name: "qwen3:8b-32k", numCtx: 32768 }, { ...QWEN, name: "qwen3:4b" }],
+      loaded: [{ name: "qwen3:4b", context_length: 8192 }],
+      loadsWith: 4096,
+    });
+    const engine = new OllamaEngine({ host: server.host });
+    assert.equal(await engine.measureContext("qwen3:8b"), 4096);
+    assert.equal(await engine.measureContext("qwen3:8b-32k"), 32768);
+    assert.equal(await engine.measureContext("qwen3:4b"), 8192);
+    const loads = server.requests.filter((request) => request.path === "/api/generate").map((r) => r.body);
+    assert.deepEqual(loads, [{ model: "qwen3:8b", stream: false }], "only the model Ollama could not say is loaded");
+  });
+
+  it("says it cannot measure a model Ollama still reports nothing for after loading it", async () => {
+    const server = await fake({ models: [QWEN] });
+    assert.equal(await new OllamaEngine({ host: server.host }).measureContext("qwen3:8b"), null);
+  });
+
+  it("asks Ollama to load nothing but a model it lists", async () => {
+    const server = await fake({ models: [QWEN], loadsWith: 4096 });
+    const engine = new OllamaEngine({ host: server.host });
+    for (const name of ["", "missing:1b", "../qwen3:8b", "QWEN3:8B", "qwen3", "qwen3:8b\n", " qwen3:8b"]) {
+      await assert.rejects(engine.measureContext(name), /not installed in Ollama/, JSON.stringify(name));
+    }
+    assert.deepEqual(
+      server.requests.filter((request) => request.path === "/api/generate"),
+      [],
+      "a name Ollama does not list never reaches its load",
+    );
+  });
+
   it("asks Ollama to copy nothing but a model it lists", async () => {
     const server = await fake({ models: [QWEN] });
     const engine = new OllamaEngine({ host: server.host });

@@ -107,8 +107,8 @@ function describedModel(described: readonly EngineDescriptor[], engine: string, 
 
 /**
  * Is the picked model's window only its engine's guess (an Ollama model not loaded yet)? The turn
- * then asks the engine without refusing first: Ollama loads the model with whatever context it is
- * set to, and the next turn reads the real one.
+ * then has the engine measure it (`engine.measureContext`: Ollama loads the model with whatever
+ * context it is set to), and asks without refusing when even that cannot say.
  */
 export function contextEstimated(
   described: readonly EngineDescriptor[],

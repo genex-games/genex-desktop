@@ -86,6 +86,11 @@ export interface FakeOllamaOptions {
   /** `numCtx`: the context the model's Modelfile sets (`PARAMETER num_ctx`), as `/api/show` lists it. */
   models?: Array<{ name: string; size: number; capabilities?: string[]; contextLength?: number; numCtx?: number }>;
   loaded?: Array<{ name: string; context_length?: number; size_vram?: number; expires_at?: string }>;
+  /**
+   * The context Ollama is set to: a model `/api/generate` loads is listed by `/api/ps` with it from
+   * then on. Unset, a load lists nothing, as before Ollama reported a context.
+   */
+  loadsWith?: number;
   /** The lines `/api/pull` streams, in place of a download that succeeds. */
   pullLines?: Array<Record<string, unknown>>;
   /** Queue of scripted replies; each completion request consumes one. */
@@ -130,6 +135,7 @@ export async function startFakeOllama(options: FakeOllamaOptions = {}): Promise<
   ];
   const replies = [...(options.replies ?? [])];
   const requests: FakeOllama["requests"] = [];
+  const loaded = [...(options.loaded ?? [])];
 
   const server: Server = createServer((req, res) => {
     const chunks: Buffer[] = [];
@@ -154,7 +160,14 @@ export async function startFakeOllama(options: FakeOllamaOptions = {}): Promise<
       if (url === "/api/tags") {
         return json({ models: models.map((m) => ({ name: m.name, size: m.size, digest: "sha256:fake" })) });
       }
-      if (url === "/api/ps") return json({ models: options.loaded ?? [] });
+      if (url === "/api/ps") return json({ models: loaded });
+      if (url === "/api/generate") {
+        const name = (body as { model?: string } | null)?.model ?? "";
+        if (!models.some((m) => m.name === name)) return json({ error: `model '${name}' not found` }, 404);
+        const listed = loaded.some((m) => m.name === name);
+        if (options.loadsWith && !listed) loaded.push({ name, context_length: options.loadsWith });
+        return json({ model: name, response: "", done: true, done_reason: "load" });
+      }
       if (url === "/api/show") {
         const name = (body as { model?: string } | null)?.model ?? "";
         const model = models.find((m) => m.name === name);
