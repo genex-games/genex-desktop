@@ -41,6 +41,7 @@ export const HostMethod = {
   ObserversCapture: "observers.capture",
   RunExec: "run.exec",
   EngineDescribe: "engine.describe",
+  EngineMeasureContext: "engine.measureContext",
   StudioContext: "studio.context",
   StudioLanguage: "studio.language",
   ContextPolicy: "context.policy",

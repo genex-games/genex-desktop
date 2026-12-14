@@ -25,6 +25,7 @@ const API_KEYS = [
   "engine.describe",
   "engine.hardware",
   "engine.interrupt",
+  "engine.measureContext",
   "engine.steer",
   "events.append",
   "events.head",

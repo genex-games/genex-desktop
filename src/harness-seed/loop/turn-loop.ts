@@ -83,7 +83,17 @@ export async function runTurn(ctx: HarnessCtx, options: TurnOptions): Promise<Tu
   const descriptor = described.find((e) => e.id === engine);
   if (supportsSessions(descriptor))
     return runDelegatedTurn(ctx, { ...options, engine, engineLabel: descriptor?.label ?? engine });
-  // A window the engine only guesses is not one to refuse a turn over (`contextEstimated`).
-  const estimated = contextEstimated(described, engine, options.model);
-  return runToolLoop(ctx, { ...options, engine, contextWindow: estimated ? null : contextWindowOf(options.model) });
+  // A window the engine only guesses is not one to refuse a turn over (`contextEstimated`): the
+  // engine measures it first (Ollama loads the model with the context it is set to), so a context
+  // too small for the turn is refused on the first message instead of failing it in the engine.
+  const contextWindow = contextEstimated(described, engine, options.model)
+    ? await measuredContext(ctx, engine, options.model)
+    : contextWindowOf(options.model);
+  return runToolLoop(ctx, { ...options, engine, contextWindow });
+}
+
+/** The context the engine measured for the model, or null when it could not say: the turn asks without refusing. */
+async function measuredContext(ctx: HarnessCtx, engine: string, model: string | undefined): Promise<number | null> {
+  const measured = await ctx.call(HostMethod.EngineMeasureContext, { engine, model: model ?? null }).catch(() => null);
+  return measured?.contextWindow ?? null;
 }
