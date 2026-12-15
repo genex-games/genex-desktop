@@ -731,9 +731,13 @@ a refused call once more before `FabSignIn` opens the browser. Three steps stay 
 agent never does them, with the desktop tool either: signing in, accepting a licence agreement
 (Unreal's Fab window, on the first install under it) and buying or adding a listing to the library
 (on fab.com, a limited-time-free one included). An install only hands the download to the editor:
-no call reports its end, so the agent looks for the asset in the project and doesn't install twice.
-Files land under `/Game/Fab/` (Megascans in `/Game/Fab/Megascans/<type>/<name>_<id>/<tier>`), an
-asset pack in its own folder under `/Game`, a code plugin in the project's `Plugins/Marketplace`.
+no call reports its end, so the agent looks for the asset's folder in the project and doesn't
+install twice (a second install imports over the first). Unreal leaves what Fab brought in unsaved,
+so here the skill tells the agent to save that folder unasked, the one exception to saving only when
+asked. Files land under `/Game/Fab/` (Megascans in `/Game/Fab/Megascans/<type>/<name>_<id>/<tier>/`,
+beside the materials all Megascans share, which a project's first install copies in about a
+minute), an asset pack in its own folder under `/Game`, a code plugin in the project's
+`Plugins/Marketplace`.
 
 **Motion Matching** (plugin 0.11.0). Epic's Game Animation Sample can't ship with Genex (Fab content
 for Unreal projects, not Genex's to hand on): the person gets it once, and `motion-status` finds it
