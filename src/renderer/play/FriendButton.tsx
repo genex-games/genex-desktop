@@ -3,6 +3,7 @@
  * (pressing it takes the request back), Accept request, or Friends, whose menu removes them. Busy
  * while Genex answers; a refusal is said in a toast and the button stays as it was.
  */
+import { ToastFailure } from "../../shared/error-codes.ts";
 import type { JSX } from "react";
 import { FriendAction, FriendStatus, type PlayPerson } from "../../shared/play-people.ts";
 import { usePeople } from "../state/hooks.ts";
@@ -24,7 +25,7 @@ export async function actOn(action: FriendAction, person: PlayPerson): Promise<v
   try {
     await studio().people.act(action, person);
   } catch {
-    studio().notify(WORDS.actionFailed, ToastTone.Error);
+    studio().notify(WORDS.actionFailed, ToastTone.Error, ToastFailure.FriendAction);
   }
 }
 

@@ -5,6 +5,7 @@
  * remix's row and a toast says it is ready. A failure is told as a toast, and Play comes back for
  * a person still with the remix.
  */
+import { ToastFailure } from "../../shared/error-codes.ts";
 import { useEffect, useLayoutEffect } from "react";
 import { remixTitle } from "../../shared/play.ts";
 import { noteNav } from "../analytics/workspace-trackers.ts";
@@ -70,7 +71,11 @@ export function usePlayRemixes(
     const app = studio();
     const back = stillWithRemix(app.play.getState().making, workspaceCovered);
     app.play.setState(remixFailureTold, true);
-    app.notify(remixRefusal ? PLAY_WORDS.remixRefused[remixRefusal] : PLAY_WORDS.remixFailed, ToastTone.Error);
+    app.notify(
+      remixRefusal ? PLAY_WORDS.remixRefused[remixRefusal] : PLAY_WORDS.remixFailed,
+      ToastTone.Error,
+      ToastFailure.Remix,
+    );
     if (back) setPlayOpen(true);
   }, [remixFailed, remixRefusal, setPlayOpen, workspaceCovered]);
 }

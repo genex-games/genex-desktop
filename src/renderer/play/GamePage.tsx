@@ -12,6 +12,7 @@
  * itself. Every action is main's; the page only reads what main says (`UiEvent.PlayInstalls`,
  * `UiEvent.PlaySessions`).
  */
+import { ToastFailure } from "../../shared/error-codes.ts";
 import type { JSX } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { sizeWords } from "../../shared/byte-size.ts";
@@ -399,7 +400,7 @@ function ShareButton({ game }: { game: PlayGameDetail }): JSX.Element {
         setEverCopied(true);
         timer.current = window.setTimeout(() => setCopied(false), COPIED_MS);
       },
-      () => studio().notify(PLAY_CARD_MENU_WORDS.copyFailed, ToastTone.Error),
+      () => studio().notify(PLAY_CARD_MENU_WORDS.copyFailed, ToastTone.Error, ToastFailure.LinkCopy),
     );
   return (
     <button
@@ -433,7 +434,7 @@ function Pills({ game }: { game: PlayGameDetail }): JSX.Element {
       setLike(await studio().api.playLike(game.slug, !before.liked));
     } catch {
       setLike(before);
-      studio().notify(PLAY_WORDS.bar.notes[PlayNote.LikeFailed], ToastTone.Error);
+      studio().notify(PLAY_WORDS.bar.notes[PlayNote.LikeFailed], ToastTone.Error, ToastFailure.GameLike);
     }
   };
   return (
