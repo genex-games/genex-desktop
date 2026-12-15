@@ -3,6 +3,7 @@
  * with its picture, when it was last played, the space it takes and Remove, under their count and
  * total. Removing keeps a game's saves. Not a kind "Free up" deletes: a game is removed one at a time.
  */
+import { ToastFailure } from "../../shared/error-codes.ts";
 import type { JSX } from "react";
 import { useEffect, useState } from "react";
 import { sizeWords } from "../../shared/byte-size.ts";
@@ -24,7 +25,7 @@ function InstalledRow({ game, now }: { game: InstalledGame; now: number }): JSX.
       await studio().play.uninstall(game.slug);
       studio().notify(nativeHereWords(game.platform).removed(game.title), ToastTone.Ok);
     } catch {
-      studio().notify(NATIVE_WORDS.removeFailed, ToastTone.Error);
+      studio().notify(NATIVE_WORDS.removeFailed, ToastTone.Error, ToastFailure.NativeGameRemove);
       setRemoving(false);
     }
   };
