@@ -147,7 +147,105 @@
         "args": ["--version"],
         "pattern": "version master-(\\d+)",
         "minimum": "1.0.0"
-      }
+      },
+      "installs": [
+        {
+          "platform": "darwin-arm64",
+          "action": "download-pictures",
+          "url": "https://github.com/genex-games/genex-plugins/releases/download/engines-5/sd-darwin-arm64.tar.gz",
+          "sha256": "e2064b67e6ce914ef258b013dc557b285722fe4ceb7ba5076ef174b1a9b3750f",
+          "bytes": 20153956,
+          "unpackedBytes": 60977430,
+          "format": "tar.gz",
+          "entry": "bin",
+          "executable": "bin/sd-cli",
+          "notices": ["bin/LICENSE", "bin/THIRD-PARTY-NOTICES.txt"],
+          "files": [
+            {
+              "name": "models/z_image_turbo-Q4_K.gguf",
+              "url": "https://huggingface.co/leejet/Z-Image-Turbo-GGUF/resolve/c61c0e422dc8b541b7548cf33a4ef8302b0f8085/z_image_turbo-Q4_K.gguf",
+              "sha256": "14b375ab4f226bc5378f68f37e899ef3c2242b8541e61e2bc1aff40976086fbd",
+              "bytes": 3864250304
+            },
+            {
+              "name": "models/Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
+              "url": "https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/a06e946bb6b655725eafa393f4a9745d460374c9/Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
+              "sha256": "3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597",
+              "bytes": 2497281120
+            },
+            {
+              "name": "models/ae.safetensors",
+              "url": "https://huggingface.co/Comfy-Org/z_image_turbo/resolve/6fc90a3b1b653e935a0d175e260736de25b84df5/split_files/vae/ae.safetensors",
+              "sha256": "afc8e28272cd15db3919bacdb6918ce9c1ed22e96cb12c4d5ed0fba823529e38",
+              "bytes": 335304388
+            }
+          ]
+        },
+        {
+          "platform": "win32-x64",
+          "action": "download-pictures",
+          "url": "https://github.com/genex-games/genex-plugins/releases/download/engines-5/sd-win32-x64.zip",
+          "sha256": "0f1d152627e8168e828f1fe1d948d78ed3f229603d6db399c9513f3909ad0086",
+          "bytes": 27612152,
+          "unpackedBytes": 82306766,
+          "format": "zip",
+          "entry": "bin",
+          "executable": "bin/sd-cli.exe",
+          "notices": ["bin/LICENSE", "bin/THIRD-PARTY-NOTICES.txt"],
+          "files": [
+            {
+              "name": "models/z_image_turbo-Q4_K.gguf",
+              "url": "https://huggingface.co/leejet/Z-Image-Turbo-GGUF/resolve/c61c0e422dc8b541b7548cf33a4ef8302b0f8085/z_image_turbo-Q4_K.gguf",
+              "sha256": "14b375ab4f226bc5378f68f37e899ef3c2242b8541e61e2bc1aff40976086fbd",
+              "bytes": 3864250304
+            },
+            {
+              "name": "models/Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
+              "url": "https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/a06e946bb6b655725eafa393f4a9745d460374c9/Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
+              "sha256": "3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597",
+              "bytes": 2497281120
+            },
+            {
+              "name": "models/ae.safetensors",
+              "url": "https://huggingface.co/Comfy-Org/z_image_turbo/resolve/6fc90a3b1b653e935a0d175e260736de25b84df5/split_files/vae/ae.safetensors",
+              "sha256": "afc8e28272cd15db3919bacdb6918ce9c1ed22e96cb12c4d5ed0fba823529e38",
+              "bytes": 335304388
+            }
+          ]
+        },
+        {
+          "platform": "linux-x64",
+          "action": "download-pictures",
+          "url": "https://github.com/genex-games/genex-plugins/releases/download/engines-5/sd-linux-x64.tar.gz",
+          "sha256": "f2cb8818eae9e72185c588a1f19e160ca8f34f0396133aff4aadfe8b07f48b97",
+          "bytes": 33819190,
+          "unpackedBytes": 97239654,
+          "format": "tar.gz",
+          "entry": "bin",
+          "executable": "bin/sd-cli",
+          "notices": ["bin/LICENSE", "bin/THIRD-PARTY-NOTICES.txt"],
+          "files": [
+            {
+              "name": "models/z_image_turbo-Q4_K.gguf",
+              "url": "https://huggingface.co/leejet/Z-Image-Turbo-GGUF/resolve/c61c0e422dc8b541b7548cf33a4ef8302b0f8085/z_image_turbo-Q4_K.gguf",
+              "sha256": "14b375ab4f226bc5378f68f37e899ef3c2242b8541e61e2bc1aff40976086fbd",
+              "bytes": 3864250304
+            },
+            {
+              "name": "models/Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
+              "url": "https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/a06e946bb6b655725eafa393f4a9745d460374c9/Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
+              "sha256": "3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597",
+              "bytes": 2497281120
+            },
+            {
+              "name": "models/ae.safetensors",
+              "url": "https://huggingface.co/Comfy-Org/z_image_turbo/resolve/6fc90a3b1b653e935a0d175e260736de25b84df5/split_files/vae/ae.safetensors",
+              "sha256": "afc8e28272cd15db3919bacdb6918ce9c1ed22e96cb12c4d5ed0fba823529e38",
+              "bytes": 335304388
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "models",
@@ -157,7 +255,195 @@
         "args": ["--version"],
         "pattern": "trellis\\.cpp (\\d+\\.\\d+\\.\\d+)",
         "minimum": "0.8.0"
-      }
+      },
+      "installs": [
+        {
+          "platform": "darwin-arm64",
+          "action": "download-models",
+          "url": "https://github.com/genex-games/genex-plugins/releases/download/engines-5/trellis-darwin-arm64.tar.gz",
+          "sha256": "60ee8d2b02c97100499b8f4a390827cf5f57a09edd86141fc7805f7b23a40ea0",
+          "bytes": 1651337,
+          "unpackedBytes": 4974470,
+          "format": "tar.gz",
+          "entry": "bin",
+          "executable": "bin/trellis-cli",
+          "notices": ["bin/LICENSE", "bin/THIRD-PARTY-NOTICES.txt"],
+          "files": [
+            {
+              "name": "models/trellis2/birefnet.gguf",
+              "url": "https://huggingface.co/ilintar/trellis2-gguf/resolve/a57397bd3d351599d9729fc144b3f87c3f87d65b/birefnet.gguf",
+              "sha256": "10c5dd4dcac904cf81c9a16180eb66f167dd52ab55867f54a44567b0b2babbc1",
+              "bytes": 882749024
+            },
+            {
+              "name": "models/trellis2/dinov3.gguf",
+              "url": "https://huggingface.co/ilintar/trellis2-gguf/resolve/a57397bd3d351599d9729fc144b3f87c3f87d65b/dinov3.gguf",
+              "sha256": "b2e84087aebeb06440da4f5970413153f7f27f71ede7bab993e82accd839d936",
+              "bytes": 606773440
+            },
+            {
+              "name": "models/trellis2/ss_flow.gguf",
+              "url": "https://huggingface.co/ilintar/trellis2-gguf/resolve/a57397bd3d351599d9729fc144b3f87c3f87d65b/ss_flow.gguf",
+              "sha256": "1dfbef1b80ddea422a6189ff9ac29a244c4482cfbaa01870a0c0ea76d3fb9ae6",
+              "bytes": 2586488480
+            },
+            {
+              "name": "models/trellis2/ss_dec.gguf",
+              "url": "https://huggingface.co/ilintar/trellis2-gguf/resolve/a57397bd3d351599d9729fc144b3f87c3f87d65b/ss_dec.gguf",
+              "sha256": "2790b5eecb261cc877d9bf175ce2bd6dd48cd65be8c042c5f5bc023dfca01cf7",
+              "bytes": 147379392
+            },
+            {
+              "name": "models/trellis2/shape_flow_512.gguf",
+              "url": "https://huggingface.co/ilintar/trellis2-gguf/resolve/a57397bd3d351599d9729fc144b3f87c3f87d65b/shape_flow_512.gguf",
+              "sha256": "fef397f3600e2fab327a98b3edd3cc8377e9741eef870f3ea3f40235875828fb",
+              "bytes": 2586636032
+            },
+            {
+              "name": "models/trellis2/shape_dec.gguf",
+              "url": "https://huggingface.co/ilintar/trellis2-gguf/resolve/a57397bd3d351599d9729fc144b3f87c3f87d65b/shape_dec.gguf",
+              "sha256": "d3230b649031b55728da2d8818f092eab9ad6f1e72fd01f6cbff6bfada5d7d47",
+              "bytes": 948745344
+            },
+            {
+              "name": "models/trellis2/tex_flow_512.gguf",
+              "url": "https://huggingface.co/ilintar/trellis2-gguf/resolve/a57397bd3d351599d9729fc144b3f87c3f87d65b/tex_flow_512.gguf",
+              "sha256": "0e81b8213191369dc023eb270650f0ccded29f39bf0bbb7a1fe5d4bcefc15b79",
+              "bytes": 2586734336
+            },
+            {
+              "name": "models/trellis2/tex_dec.gguf",
+              "url": "https://huggingface.co/ilintar/trellis2-gguf/resolve/a57397bd3d351599d9729fc144b3f87c3f87d65b/tex_dec.gguf",
+              "sha256": "858d1e0079254e1d1f0596d7fa3a747d21bfe80f83d810e735a1e0b9db550322",
+              "bytes": 948713888
+            }
+          ]
+        },
+        {
+          "platform": "win32-x64",
+          "action": "download-models",
+          "url": "https://github.com/genex-games/genex-plugins/releases/download/engines-5/trellis-win32-x64.zip",
+          "sha256": "7fdb79288a826453d0a06f341a2c2af243d6239952a8c625eed8bf363896629c",
+          "bytes": 13399900,
+          "unpackedBytes": 44183278,
+          "format": "zip",
+          "entry": "bin",
+          "executable": "bin/trellis-cli.exe",
+          "notices": ["bin/LICENSE", "bin/THIRD-PARTY-NOTICES.txt"],
+          "files": [
+            {
+              "name": "models/trellis2/birefnet.gguf",
+              "url": "https://huggingface.co/ilintar/trellis2-gguf/resolve/a57397bd3d351599d9729fc144b3f87c3f87d65b/birefnet.gguf",
+              "sha256": "10c5dd4dcac904cf81c9a16180eb66f167dd52ab55867f54a44567b0b2babbc1",
+              "bytes": 882749024
+            },
+            {
+              "name": "models/trellis2/dinov3.gguf",
+              "url": "https://huggingface.co/ilintar/trellis2-gguf/resolve/a57397bd3d351599d9729fc144b3f87c3f87d65b/dinov3.gguf",
+              "sha256": "b2e84087aebeb06440da4f5970413153f7f27f71ede7bab993e82accd839d936",
+              "bytes": 606773440
+            },
+            {
+              "name": "models/trellis2/ss_flow.gguf",
+              "url": "https://huggingface.co/ilintar/trellis2-gguf/resolve/a57397bd3d351599d9729fc144b3f87c3f87d65b/ss_flow.gguf",
+              "sha256": "1dfbef1b80ddea422a6189ff9ac29a244c4482cfbaa01870a0c0ea76d3fb9ae6",
+              "bytes": 2586488480
+            },
+            {
+              "name": "models/trellis2/ss_dec.gguf",
+              "url": "https://huggingface.co/ilintar/trellis2-gguf/resolve/a57397bd3d351599d9729fc144b3f87c3f87d65b/ss_dec.gguf",
+              "sha256": "2790b5eecb261cc877d9bf175ce2bd6dd48cd65be8c042c5f5bc023dfca01cf7",
+              "bytes": 147379392
+            },
+            {
+              "name": "models/trellis2/shape_flow_512.gguf",
+              "url": "https://huggingface.co/ilintar/trellis2-gguf/resolve/a57397bd3d351599d9729fc144b3f87c3f87d65b/shape_flow_512.gguf",
+              "sha256": "fef397f3600e2fab327a98b3edd3cc8377e9741eef870f3ea3f40235875828fb",
+              "bytes": 2586636032
+            },
+            {
+              "name": "models/trellis2/shape_dec.gguf",
+              "url": "https://huggingface.co/ilintar/trellis2-gguf/resolve/a57397bd3d351599d9729fc144b3f87c3f87d65b/shape_dec.gguf",
+              "sha256": "d3230b649031b55728da2d8818f092eab9ad6f1e72fd01f6cbff6bfada5d7d47",
+              "bytes": 948745344
+            },
+            {
+              "name": "models/trellis2/tex_flow_512.gguf",
+              "url": "https://huggingface.co/ilintar/trellis2-gguf/resolve/a57397bd3d351599d9729fc144b3f87c3f87d65b/tex_flow_512.gguf",
+              "sha256": "0e81b8213191369dc023eb270650f0ccded29f39bf0bbb7a1fe5d4bcefc15b79",
+              "bytes": 2586734336
+            },
+            {
+              "name": "models/trellis2/tex_dec.gguf",
+              "url": "https://huggingface.co/ilintar/trellis2-gguf/resolve/a57397bd3d351599d9729fc144b3f87c3f87d65b/tex_dec.gguf",
+              "sha256": "858d1e0079254e1d1f0596d7fa3a747d21bfe80f83d810e735a1e0b9db550322",
+              "bytes": 948713888
+            }
+          ]
+        },
+        {
+          "platform": "linux-x64",
+          "action": "download-models",
+          "url": "https://github.com/genex-games/genex-plugins/releases/download/engines-5/trellis-linux-x64.tar.gz",
+          "sha256": "c2b152c9e2e1081c4b8c9de1d3865c12f040117736cc4090fa4ab8dd76a1ce11",
+          "bytes": 15162247,
+          "unpackedBytes": 46944062,
+          "format": "tar.gz",
+          "entry": "bin",
+          "executable": "bin/trellis-cli",
+          "notices": ["bin/LICENSE", "bin/THIRD-PARTY-NOTICES.txt"],
+          "files": [
+            {
+              "name": "models/trellis2/birefnet.gguf",
+              "url": "https://huggingface.co/ilintar/trellis2-gguf/resolve/a57397bd3d351599d9729fc144b3f87c3f87d65b/birefnet.gguf",
+              "sha256": "10c5dd4dcac904cf81c9a16180eb66f167dd52ab55867f54a44567b0b2babbc1",
+              "bytes": 882749024
+            },
+            {
+              "name": "models/trellis2/dinov3.gguf",
+              "url": "https://huggingface.co/ilintar/trellis2-gguf/resolve/a57397bd3d351599d9729fc144b3f87c3f87d65b/dinov3.gguf",
+              "sha256": "b2e84087aebeb06440da4f5970413153f7f27f71ede7bab993e82accd839d936",
+              "bytes": 606773440
+            },
+            {
+              "name": "models/trellis2/ss_flow.gguf",
+              "url": "https://huggingface.co/ilintar/trellis2-gguf/resolve/a57397bd3d351599d9729fc144b3f87c3f87d65b/ss_flow.gguf",
+              "sha256": "1dfbef1b80ddea422a6189ff9ac29a244c4482cfbaa01870a0c0ea76d3fb9ae6",
+              "bytes": 2586488480
+            },
+            {
+              "name": "models/trellis2/ss_dec.gguf",
+              "url": "https://huggingface.co/ilintar/trellis2-gguf/resolve/a57397bd3d351599d9729fc144b3f87c3f87d65b/ss_dec.gguf",
+              "sha256": "2790b5eecb261cc877d9bf175ce2bd6dd48cd65be8c042c5f5bc023dfca01cf7",
+              "bytes": 147379392
+            },
+            {
+              "name": "models/trellis2/shape_flow_512.gguf",
+              "url": "https://huggingface.co/ilintar/trellis2-gguf/resolve/a57397bd3d351599d9729fc144b3f87c3f87d65b/shape_flow_512.gguf",
+              "sha256": "fef397f3600e2fab327a98b3edd3cc8377e9741eef870f3ea3f40235875828fb",
+              "bytes": 2586636032
+            },
+            {
+              "name": "models/trellis2/shape_dec.gguf",
+              "url": "https://huggingface.co/ilintar/trellis2-gguf/resolve/a57397bd3d351599d9729fc144b3f87c3f87d65b/shape_dec.gguf",
+              "sha256": "d3230b649031b55728da2d8818f092eab9ad6f1e72fd01f6cbff6bfada5d7d47",
+              "bytes": 948745344
+            },
+            {
+              "name": "models/trellis2/tex_flow_512.gguf",
+              "url": "https://huggingface.co/ilintar/trellis2-gguf/resolve/a57397bd3d351599d9729fc144b3f87c3f87d65b/tex_flow_512.gguf",
+              "sha256": "0e81b8213191369dc023eb270650f0ccded29f39bf0bbb7a1fe5d4bcefc15b79",
+              "bytes": 2586734336
+            },
+            {
+              "name": "models/trellis2/tex_dec.gguf",
+              "url": "https://huggingface.co/ilintar/trellis2-gguf/resolve/a57397bd3d351599d9729fc144b3f87c3f87d65b/tex_dec.gguf",
+              "sha256": "858d1e0079254e1d1f0596d7fa3a747d21bfe80f83d810e735a1e0b9db550322",
+              "bytes": 948713888
+            }
+          ]
+        }
+      ]
     }
   ],
   "nativeJobs": [
