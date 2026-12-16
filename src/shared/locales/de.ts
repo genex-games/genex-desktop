@@ -7456,6 +7456,7 @@ export default {
   "Remove · frees {size}": "Entfernen · gibt {size} frei",
   "TRELLIS.2 by Microsoft, free to use in your games": "TRELLIS.2 von Microsoft, frei nutzbar in deinen Spielen",
   "The download stopped: {error}": "Der Download wurde gestoppt: {error}",
+  "The download was cut off": "Der Download wurde unterbrochen",
   "What it can make": "Was er machen kann",
   "Z-Image Turbo by Alibaba, free for any use": "Z-Image Turbo von Alibaba, für alles frei nutzbar",
   "{engine} couldn’t start: {detail}": "{engine} ließ sich nicht starten: {detail}",

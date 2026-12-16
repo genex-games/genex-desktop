@@ -14,7 +14,7 @@ export const LocalGenStep = {
   Downloading: "downloading",
   /** Fits (or may fit) and isn't downloaded: Download. */
   Download: "download",
-  /** The last download stopped on an error: Try again. */
+  /** The last download stopped on an error, or was cut off: Try again, or Continue. */
   Retry: "retry",
   /** Downloaded, but the engine doesn't start here: Download again, when there is a download. */
   Broken: "broken",
@@ -36,14 +36,16 @@ export interface LocalGenRowView {
   installing?: boolean;
   /** Retry: why the last download stopped; Broken: why the engine doesn't start. */
   error?: string;
+  /** Retry: Genex closed mid-download, so the row says so and its button continues where it stopped. */
+  interrupted?: boolean;
   /** Download: Genex couldn't read this PC's graphics card, so the row says what it needs. */
   unsure?: boolean;
 }
 
 /** The install phases after the bytes are in: unpacking, checking, placing the model files. */
 const INSTALLING: ReadonlySet<string> = new Set([InstallPhase.Verifying, InstallPhase.Extracting]);
-/** The ends of a download that leave an error to show. */
-const STOPPED_ON_ERROR: ReadonlySet<string> = new Set([InstallPhase.Failed, InstallPhase.Interrupted]);
+/** The end of a download that leaves an error to show. */
+const STOPPED_ON_ERROR: ReadonlySet<string> = new Set([InstallPhase.Failed]);
 /** The engine was found but doesn't run: too old, or it fails to start. */
 const NOT_RUNNING: ReadonlySet<string> = new Set([NativeRuntimeState.Incompatible, NativeRuntimeState.Failed]);
 
@@ -63,6 +65,8 @@ export function localGenRowView(row: LocalGenRow): LocalGenRowView {
   if (row.fit === LocalGenFit.TooWeak) return { step: LocalGenStep.TooWeak, bytes };
   if (NOT_RUNNING.has(row.runtime.state)) return { step: LocalGenStep.Broken, bytes, error: row.runtime.detail };
   if (!bytes) return { step: LocalGenStep.Unavailable, bytes };
+  // Cut off when Genex closed: the installer's own note is for developers, and the bytes it kept resume.
+  if (job?.phase === InstallPhase.Interrupted) return { step: LocalGenStep.Retry, bytes, interrupted: true };
   if (job && STOPPED_ON_ERROR.has(job.phase)) return { step: LocalGenStep.Retry, bytes, error: job.error ?? "" };
   return { step: LocalGenStep.Download, bytes, unsure: row.fit === LocalGenFit.Unknown };
 }

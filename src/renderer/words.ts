@@ -4973,6 +4973,7 @@ export const PLUGINS_WORDS = {
       t("Downloading · {done} of {total} · {left}", { done, total, left }),
     installing: t("Installing…"),
     stopped: (error: string) => t("The download stopped: {error}", { error }),
+    cutOff: t("The download was cut off"),
     broken: (engine: string, detail: string) => t("{engine} couldn’t start: {detail}", { engine, detail }),
     tooWeakPcPictures: (gb: number) =>
       t("Needs a graphics card from {gb} GB. Genex cloud makes pictures instead.", { gb }),
@@ -4987,6 +4988,7 @@ export const PLUGINS_WORDS = {
     download: t("Download"),
     downloadAgain: t("Download again"),
     retry: t("Try again"),
+    continue: t("Continue"),
     stop: t("Stop"),
     more: (name: string) => t("More for {name}", { name }),
     remove: (size: string) => t("Remove · frees {size}", { size }),

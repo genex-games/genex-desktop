@@ -6888,6 +6888,7 @@ export default {
   "Remove · frees {size}": "移除 · 腾出 {size}",
   "TRELLIS.2 by Microsoft, free to use in your games": "Microsoft 的 TRELLIS.2，可在你的游戏中自由使用",
   "The download stopped: {error}": "下载停止了：{error}",
+  "The download was cut off": "下载中断了",
   "What it can make": "它能做什么",
   "Z-Image Turbo by Alibaba, free for any use": "Alibaba 的 Z-Image Turbo，可用于任何用途",
   "{engine} couldn’t start: {detail}": "{engine} 无法启动：{detail}",

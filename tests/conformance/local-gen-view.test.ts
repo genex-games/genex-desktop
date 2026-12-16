@@ -71,6 +71,18 @@ describe("A row of Local AI's card", () => {
     assert.equal(localGenRowView(row({ fit: LocalGenFit.Unknown })).unsure, true, "says what graphics card it needs");
     assert.equal(localGenRowView(row({})).unsure, false);
   });
+
+  it("says a download cut off by Genex closing was cut off, never the installer's own words", () => {
+    const cutOff = localGenRowView(
+      row({
+        job: { phase: "interrupted", error: "Installation was interrupted. Retry to reuse verified download bytes." },
+      }),
+    );
+    assert.equal(cutOff.step, LocalGenStep.Retry);
+    assert.equal(cutOff.interrupted, true, "its button continues the download");
+    assert.equal(cutOff.error, undefined, "no installer text reaches the row");
+    assert.equal(localGenRowView(row({ job: { phase: "failed", error: "No space left" } })).interrupted, undefined);
+  });
 });
 
 describe("A download's time left", () => {

@@ -7290,6 +7290,7 @@ export default {
   "Remove · frees {size}": "削除 · {size} 空きます",
   "TRELLIS.2 by Microsoft, free to use in your games": "TRELLIS.2（Microsoft）、自分のゲームで自由に使えます",
   "The download stopped: {error}": "ダウンロードが止まりました：{error}",
+  "The download was cut off": "ダウンロードが中断されました",
   "What it can make": "作れるもの",
   "Z-Image Turbo by Alibaba, free for any use": "Z-Image Turbo（Alibaba）、どんな用途にも無料",
   "{engine} couldn’t start: {detail}": "{engine} を起動できませんでした：{detail}",

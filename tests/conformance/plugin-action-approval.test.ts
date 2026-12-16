@@ -11,12 +11,18 @@ import { beforeEach, describe, it } from "node:test";
 
 /** Every native message box main was asked to show; the Electron stand-in below records each one. */
 const shown: Array<Record<string, unknown>> = [];
-Object.assign(globalThis, { pluginApprovalDialogs: shown });
+/** The window each of those boxes was attached to, null for one with no window. */
+const parents: unknown[] = [];
+Object.assign(globalThis, { pluginApprovalDialogs: shown, pluginApprovalParents: parents });
 /** Main's plugin registrar imports electron; this stand-in records message boxes and answers the confirm button. */
 const ELECTRON_STUB = `data:text/javascript,${encodeURIComponent(
   [
     "export const dialog = {",
-    "  showMessageBox: async (options) => { globalThis.pluginApprovalDialogs.push(options); return { response: 1 }; },",
+    "  showMessageBox: async (...args) => {",
+    "    globalThis.pluginApprovalParents.push(args.length > 1 ? args[0] : null);",
+    "    globalThis.pluginApprovalDialogs.push(args[args.length - 1]);",
+    "    return { response: 1 };",
+    "  },",
     "  showOpenDialog: async () => ({ canceled: true, filePaths: [] }),",
     "};",
     "export const shell = { openExternal: async () => {} };",
@@ -40,7 +46,7 @@ type Answer = { ok: true; value: unknown } | { ok: false; error: string };
  * Main's review and action channels over one plugin whose `review` answers `review`, its manifest
  * in the app's language `inLanguage` (the English one unless given).
  */
-function channels(review: unknown, inLanguage?: Record<string, unknown>) {
+function channels(review: unknown, inLanguage?: Record<string, unknown>, studioWindow: unknown = null) {
   const reached: string[] = [];
   const manifest = { id: "unreal", name: "Unreal", actions: [SETUP], capabilities: [] };
   const core = {
@@ -68,7 +74,7 @@ function channels(review: unknown, inLanguage?: Record<string, unknown>) {
     marketplace: () => null,
     confirmInstall: async () => false,
     fixtureNativePolicy: false,
-    window: () => null,
+    window: () => studioWindow as never,
   });
   const call = (channel: string, payload: unknown) => {
     const listener = listeners.get(channel);
@@ -88,6 +94,23 @@ function channels(review: unknown, inLanguage?: Record<string, unknown>) {
 describe("A confirmed plugin action's native dialog", () => {
   beforeEach(() => {
     shown.length = 0;
+    parents.length = 0;
+  });
+
+  it("opens over the studio window, so a download already running keeps going while it asks", async () => {
+    // A box with no window is app-modal on macOS: it holds the main process, and with it every
+    // download, until it is answered. Attached to the window it is a sheet and nothing waits.
+    const studioWindow = { id: "studio-window" };
+    const { reviewAndRun } = channels({ message: "Download TRELLIS.2?" }, undefined, studioWindow);
+    assert.equal((await reviewAndRun()).ok, true);
+    assert.deepEqual(parents, [studioWindow]);
+  });
+
+  it("still asks with no window open, as an app-wide box", async () => {
+    const { reviewAndRun } = channels({ message: "Download TRELLIS.2?" });
+    assert.equal((await reviewAndRun()).ok, true);
+    assert.deepEqual(parents, [null]);
+    assert.equal(shown[0]?.message, "Download TRELLIS.2?");
   });
 
   it("asks the plugin's own question with its own words, under the action's name, and no JSON", async () => {

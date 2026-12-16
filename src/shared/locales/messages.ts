@@ -4028,6 +4028,7 @@ export const MESSAGES = [
   "The download pointed away from Roblox's own site, so Genex stopped. Nothing was installed.",
   "The download stopped before it finished. Download again to continue.",
   "The download stopped: {error}",
+  "The download was cut off",
   "The download was much larger than Roblox's installer, so Genex stopped. Nothing was installed.",
   "The edit is tested.",
   "The embedded terminal is unavailable.",

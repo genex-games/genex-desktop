@@ -249,7 +249,10 @@ async function runPluginAction(ctx: PluginsContext, p: ActionRequest) {
     // The dialog speaks the app's language; whether it asks at all is the manifest's own.
     const shown = await core.plugins.displayManifest(p.id);
     const words = { plugin: shown?.name ?? plugin.manifest.name, action: shownAction(shown, action) };
-    const approved = await confirmAction(actionApprovalDialog({ ...words, review: approval, args: p.args }));
+    const approved = await confirmAction(
+      ctx.window(),
+      actionApprovalDialog({ ...words, review: approval, args: p.args }),
+    );
     if (!approved) throw new UserCancelledError();
   }
   // A setup step's own code crosses as the app's, for the card's analytics and toast.
@@ -268,9 +271,14 @@ function shownAction(shown: PluginManifest | undefined, action: PluginManifest["
   return shown?.actions.find((a) => a.name === action.name) ?? action;
 }
 
-/** The native dialog in front of a reviewed action, Cancel first and the default; true when confirmed. */
-async function confirmAction(box: ActionApprovalDialog): Promise<boolean> {
-  const choice = await dialog.showMessageBox({ type: "question", ...box, defaultId: 0, cancelId: 0 });
+/**
+ * The native dialog in front of a reviewed action, Cancel first and the default; true when confirmed.
+ * It opens over the studio window: on macOS a box with no window is app-modal and holds the main
+ * process (every running download with it) until answered, while a window's sheet holds nothing.
+ */
+async function confirmAction(win: BrowserWindow | null, box: ActionApprovalDialog): Promise<boolean> {
+  const options = { type: "question", ...box, defaultId: 0, cancelId: 0 } as const;
+  const choice = win ? await dialog.showMessageBox(win, options) : await dialog.showMessageBox(options);
   return choice.response === 1;
 }
 

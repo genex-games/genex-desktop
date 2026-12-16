@@ -132,7 +132,7 @@ function rowLine(kind: LocalGenKind, view: LocalGenRowView, status: LocalGenStat
       return leftMs === null ? WORDS.downloading(done, total) : WORDS.downloadingLeft(done, total, leftWords(leftMs));
     }
     case LocalGenStep.Retry:
-      return WORDS.stopped(view.error ?? "");
+      return view.interrupted ? WORDS.cutOff : WORDS.stopped(view.error ?? "");
     case LocalGenStep.Broken:
       return WORDS.broken(words.engine, view.error ?? "");
     case LocalGenStep.TooWeak:
@@ -153,7 +153,8 @@ function RowEnd({ kind, view, act }: { kind: LocalGenKind; view: LocalGenRowView
     </Button>
   );
   if (view.step === LocalGenStep.Download) return press(actions.download, WORDS.download, true);
-  if (view.step === LocalGenStep.Retry) return press(actions.download, WORDS.retry, true);
+  if (view.step === LocalGenStep.Retry)
+    return press(actions.download, view.interrupted ? WORDS.continue : WORDS.retry, true);
   if (view.step === LocalGenStep.Downloading) return press(actions.stop, WORDS.stop);
   if (view.step === LocalGenStep.Broken && view.bytes) return press(actions.download, WORDS.downloadAgain);
   if (view.step !== LocalGenStep.Ready) return null;
