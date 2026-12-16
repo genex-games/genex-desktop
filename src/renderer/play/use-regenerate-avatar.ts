@@ -5,6 +5,7 @@
  * client draws the same face. Presses may follow each other as fast as the person likes; the people
  * store saves them in order.
  */
+import { ToastFailure } from "../../shared/error-codes.ts";
 import { nextAvatarVariant } from "../../shared/avatar-recipe.ts";
 import type { PlayMe } from "../../shared/play-people.ts";
 import { studio } from "../state/studio.ts";
@@ -28,7 +29,9 @@ export const regenerateAvatar = (me: PlayMe, random: () => number = Math.random)
 export function useRegenerateAvatar(me: PlayMe | null, random: () => number = Math.random): RegenerateAvatar {
   const regenerate = (): void => {
     if (!me?.avatarVariantKept) return;
-    regenerateAvatar(me, random).catch(() => studio().notify(WORDS.regenerateFailed, ToastTone.Error));
+    regenerateAvatar(me, random).catch(() =>
+      studio().notify(WORDS.regenerateFailed, ToastTone.Error, ToastFailure.AvatarRegenerate),
+    );
   };
   return { available: me?.avatarVariantKept === true, regenerate };
 }

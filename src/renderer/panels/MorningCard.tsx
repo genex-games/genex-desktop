@@ -16,7 +16,7 @@ import type { RunSummary } from "../../shared/run-summary.ts";
 import { useRunSummary } from "../use-run-summary.ts";
 import { RunOutcome } from "./RunOutcome.tsx";
 import { MorningAction, morningWords } from "../morning-words.ts";
-import { type Notify, ToastTone, notifyProblem } from "../state/toasts.ts";
+import { type Notify, notifyProblem } from "../state/toasts.ts";
 import { ResultButton as Button } from "../ui/ResultButton.tsx";
 import { Markdown } from "../ui/Markdown.tsx";
 import { FileText } from "../ui/FileText.tsx";
@@ -292,7 +292,7 @@ export function MorningCard({
                       webBuildShown(project);
                       onShowLive?.();
                     },
-                    failed: (error) => onNotice?.(String(error), ToastTone.Error),
+                    failed: noticeFailure,
                   },
                 );
             }}

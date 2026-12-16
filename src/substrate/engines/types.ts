@@ -534,6 +534,11 @@ export interface Engine {
   removeModel?(id: string): Promise<void>;
   /** A copy of a local model that runs with a larger context, and the copy's id (Ollama). */
   raiseContext?(id: string): Promise<string>;
+  /**
+   * The context a local model runs with, read after loading it when the server has not reported
+   * one (Ollama); null when it still says none. Null `id` is the engine's default model.
+   */
+  measureContext?(id: string | null): Promise<number | null>;
   /** One-shot completion. Direct engines use this for the whole tool loop; Claude Code uses it only as the isolated critic (no tools, no game folder). */
   complete?(request: CompleteRequest): Promise<CompleteResponse>;
   /** Build a game. Delegated engines (Claude Code) take a brief and work in a workspace. */

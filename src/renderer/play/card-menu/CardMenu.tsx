@@ -5,6 +5,7 @@
  * card is hovered or focused; a right-click on the card opens the same menu. Items that need more
  * than a press open their dialog.
  */
+import { ToastFailure } from "../../../shared/error-codes.ts";
 import type { JSX, ReactNode } from "react";
 import { useRef, useState } from "react";
 import { PlayCardAction, type PlayCardMenu, PlayChangeKind, PlayChangeOutcome } from "../../../shared/play-manage.ts";
@@ -124,7 +125,7 @@ async function toggleRemixing(game: PlayGame): Promise<void> {
     }
     studio().notify(allowed ? WORDS.remixing.on(game.title) : WORDS.remixing.off(game.title), ToastTone.Ok);
   } catch {
-    studio().notify(WORDS.remixing.failed, ToastTone.Error);
+    studio().notify(WORDS.remixing.failed, ToastTone.Error, ToastFailure.Remix);
   }
 }
 
@@ -138,7 +139,7 @@ async function removeInstalled(game: PlayGame, installed: InstalledGame): Promis
     await studio().play.uninstall(game.slug);
     studio().notify(nativeHereWords(installed.platform).removed(game.title), ToastTone.Ok);
   } catch {
-    studio().notify(NATIVE_WORDS.removeFailed, ToastTone.Error);
+    studio().notify(NATIVE_WORDS.removeFailed, ToastTone.Error, ToastFailure.NativeGameRemove);
   }
 }
 
@@ -213,7 +214,7 @@ export function CardMenu({
     if (action === PlayCardAction.CopyLink) {
       void navigator.clipboard.writeText(playPageUrl(web, game.slug)).then(
         () => studio().notify(WORDS.linkCopied, ToastTone.Ok),
-        () => studio().notify(WORDS.copyFailed, ToastTone.Error),
+        () => studio().notify(WORDS.copyFailed, ToastTone.Error, ToastFailure.LinkCopy),
       );
       return;
     }

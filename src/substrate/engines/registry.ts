@@ -123,6 +123,16 @@ export class EngineRegistry {
     this.#described = listener;
   }
 
+  /**
+   * The context `engineId` runs `model` with, measured by an engine that can (Ollama loads the
+   * model first); null for any other engine, a name it does not have, or a measure that failed.
+   */
+  async measureContext(engineId: string, model: string | null): Promise<number | null> {
+    const engine = this.#engines.get(engineId);
+    if (!engine?.measureContext) return null;
+    return engine.measureContext(model).catch(() => null);
+  }
+
   /** Full picture for the UI: what exists, whether it is usable, and what it can run. */
   async describe(): Promise<EngineDescriptor[]> {
     const list = await this.#describeAll();

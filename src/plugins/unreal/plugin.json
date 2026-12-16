@@ -1,7 +1,7 @@
 {
   "apiVersion": 3,
   "id": "unreal",
-  "version": "0.56.24",
+  "version": "0.56.25",
   "icon": "icon.svg",
   "name": "Unreal Engine",
   "publisher": "Genex",
@@ -721,7 +721,7 @@
         "package-game",
         "package-status"
       ],
-      "summary": "How to build this Unreal game in the person's open editor: the unreal-editor toolsets, linking the project with use-project, Blueprints (guides and node lookups first), C++, play-testing with the computer tool, saving and checkpoints.",
+      "summary": "How to build this Unreal game in the person's open editor: the unreal-editor toolsets, linking the project with use-project, Blueprints (guides and node lookups first), C++, finding and installing Fab assets (Megascans too), play-testing with the computer tool, saving and checkpoints.",
       "file": "skills/unreal-editor.md"
     },
     {

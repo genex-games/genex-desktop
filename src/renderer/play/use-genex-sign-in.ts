@@ -3,6 +3,7 @@
  * card in Play's sidebar, Settings, Publish, a game's guest card): sign in in the browser, cancel a
  * sign-in that waits there, and sign out. A press that fails says so in a toast and changes nothing.
  */
+import { ToastFailure } from "../../shared/error-codes.ts";
 import { useCallback, useEffect, useState } from "react";
 import { usePlay } from "../state/hooks.ts";
 import { installAnswered } from "../state/play.ts";
@@ -17,7 +18,7 @@ export async function signInToGenex(): Promise<void> {
   try {
     await studio().people.signIn();
   } catch {
-    studio().notify(WORDS.signInFailed, ToastTone.Error);
+    studio().notify(WORDS.signInFailed, ToastTone.Error, ToastFailure.GenexSignIn);
   }
 }
 
@@ -26,7 +27,7 @@ export async function cancelGenexSignIn(): Promise<void> {
   try {
     await studio().people.cancelSignIn();
   } catch {
-    studio().notify(WORDS.cancelFailed, ToastTone.Error);
+    studio().notify(WORDS.cancelFailed, ToastTone.Error, ToastFailure.GenexSignInCancel);
   }
 }
 

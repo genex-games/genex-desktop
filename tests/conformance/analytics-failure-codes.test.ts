@@ -36,7 +36,7 @@ import {
 } from "../../src/shared/engine-requests.ts";
 import { isHostMethod } from "../../src/shared/harness-api.ts";
 import { turnFailureOf } from "../../src/harness-seed/loop/turn-record.ts";
-import { studioErrorVocabularies } from "../../src/shared/error-codes.ts";
+import { studioErrorVocabularies, ToastFailure } from "../../src/shared/error-codes.ts";
 import { CodedError, errorCode, errorCodeIn } from "../../src/shared/errors.ts";
 import { type EventData, type EventEnvelope, EventKind } from "../../src/shared/event-log.ts";
 import {
@@ -184,6 +184,19 @@ describe("phase 2 analytics: a failure's code crosses IPC", () => {
     );
     const shown = errorToastsShown({ lastId: 8 }, forged, "/home");
     assert.deepEqual(shown, [{ code: null, channel: null, screen: "/home" }]);
+  });
+
+  // Usage, 30 days to 12-15: 62 of 115 error toasts said neither a code nor a call, so nothing told
+  // which one a person met. A toast the window raises on its own now names itself.
+  it("an error toast the window raises on its own says which one it was", () => {
+    const toasts = createToastsStore(() => undefined);
+    const before = toasts.getState();
+    toasts.notify("Couldn't add a friend", ToastTone.Error, ToastFailure.FriendAction);
+    toasts.notify("Couldn't copy the link", ToastTone.Error, ToastFailure.LinkCopy);
+    assert.deepEqual(errorToastsShown(before, toasts.getState(), "/play/shelf"), [
+      { code: ToastFailure.FriendAction, channel: null, screen: "/play/shelf" },
+      { code: ToastFailure.LinkCopy, channel: null, screen: "/play/shelf" },
+    ]);
   });
 
   it("a failed call keeps its code and channel through the context bridge into the page", async () => {

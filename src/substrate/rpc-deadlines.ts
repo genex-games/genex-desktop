@@ -72,6 +72,8 @@ export const RPC_CLASSES = {
   "observers.capture": RpcClass.Work,
   "run.exec": RpcClass.Work,
   "engine.describe": RpcClass.Work,
+  // Bounded by its own load deadline (`MODEL_LOAD_TIMEOUT_MS`): loading a large local model takes a while.
+  "engine.measureContext": RpcClass.Work,
   "studio.context": RpcClass.Record,
   "studio.language": RpcClass.Record,
   "context.policy": RpcClass.Record,

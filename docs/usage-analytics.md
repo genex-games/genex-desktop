@@ -67,7 +67,8 @@ stops recording, opts out and resets the id.
   the page (`preload/main-world.ts`) throws it again as an `Error` with its `code` and `channel`.
   Only values of the vocabularies in `shared/error-codes.ts` cross, each unique across them, so
   `error_toast_shown` (from `notify`'s code, and `channel` for the call that failed) says which
-  failure it was; a Node `ENOENT`, words or a path read as none. A direct engine's chat turn that
+  failure it was; a Node `ENOENT`, words or a path read as none. An error toast the window raises on
+  its own (a Play or account action that failed) names itself with a `ToastFailure`. A direct engine's chat turn that
   threw (Ollama, a local server) ends with `turn.end`'s `failure`: a `TurnFailureCode`, the host
   call that failed and the error's type (`loop/turn-record.ts`). Main re-checks it into the turn's
   `harnessFailure`, and `chat_turn_ended` says it as `failure_code`, `failure_method` and

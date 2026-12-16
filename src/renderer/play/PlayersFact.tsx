@@ -4,6 +4,7 @@
  * Multiplayer, shown at the press and saved at once, back as it was with a toast if genex.games
  * refused. Everyone else, and every game with a web build (whose build says), reads plain words.
  */
+import { ToastFailure } from "../../shared/error-codes.ts";
 import type { JSX } from "react";
 import { useState } from "react";
 import { ownsPlayGame, PlayChangeKind } from "../../shared/play-manage.ts";
@@ -48,7 +49,7 @@ export function PlayersValue({ game }: { game: PlayGameDetail }): JSX.Element {
     setPicked(next);
     studio()
       .play.manage(game, { kind: PlayChangeKind.Players, multiplayer: next })
-      .catch(() => studio().notify(PLAY_CARD_MENU_WORDS.players.failed, ToastTone.Error))
+      .catch(() => studio().notify(PLAY_CARD_MENU_WORDS.players.failed, ToastTone.Error, ToastFailure.GamePlayers))
       .finally(() => setPicked(null));
   };
   return (

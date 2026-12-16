@@ -1,3 +1,4 @@
+import { ToastFailure } from "../../../shared/error-codes.ts";
 import { sameSnapshot } from "../../state/snapshot-equality.ts";
 /**
  * A game that builds itself can fail to build, and until now that reached the game's console
@@ -90,7 +91,7 @@ export function useBuildProblem(
           });
           if (!result.ok) {
             setInstallLines(result.lines);
-            onNotice(TOAST_WORDS.packagesFailed, ToastTone.Error);
+            onNotice(TOAST_WORDS.packagesFailed, ToastTone.Error, ToastFailure.PackagesInstall);
             return;
           }
           setInstallLines(null);
