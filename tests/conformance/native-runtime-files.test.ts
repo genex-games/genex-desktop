@@ -6,6 +6,7 @@ import { createServer, type Server } from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
+import { setTimeout } from "node:timers/promises";
 import {
   type PluginManifest,
   type PluginNativeResult,
@@ -215,7 +216,13 @@ describe("Installing a runtime with its model files", () => {
         { method: source, name, signal: new AbortController().signal },
         (event) => events.push(event as PluginRuntimeInstall),
       );
-    return { root, storage, call, events, close: () => rm(root, { recursive: true, force: true }) };
+    /** A detached job's state, polled until it no longer runs (it clears its own folders as it ends). */
+    const ended = async (id: string) => {
+      const read = async () => (await call("native.result", { id }, "tool", "status")) as PluginNativeResult;
+      for (let i = 0; i < 50 && (await read()).state === "running"; i++) await setTimeout(100);
+      return (await read()).state;
+    };
+    return { root, storage, call, ended, events, close: () => rm(root, { recursive: true, force: true }) };
   }
 
   it("places the model in the runtime's folder, counts it in the progress, and keeps one copy on disk", {
@@ -314,6 +321,7 @@ describe("Installing a runtime with its model files", () => {
       )) as PluginNativeResult;
       await assert.rejects(f.call("runtime.remove", { runtime: "engine" }, "action", "remove"), /still making/);
       await f.call("native.cancel", { id: job.id }, "tool", "stop");
+      assert.equal(await f.ended(job.id), "cancelled");
     } finally {
       await f.close();
     }
@@ -341,8 +349,7 @@ describe("Installing a runtime with its model files", () => {
         "refused",
       );
       assert.equal(await f.call("native.cancel", { id: job.id }, "tool", "stop"), true);
-      for (let i = 0; i < 50 && (await read()).state === "running"; i++) await new Promise((r) => setTimeout(r, 100));
-      assert.equal((await read()).state, "cancelled");
+      assert.equal(await f.ended(job.id), "cancelled");
       assert.equal(await f.call("native.cancel", { id: job.id }, "tool", "stop"), false, "no longer runs");
     } finally {
       await f.close();

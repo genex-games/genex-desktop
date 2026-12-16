@@ -27,6 +27,7 @@ import {
   PluginService,
   RuntimeArchive,
   runtimePinFor,
+  runtimePins,
   runtimeCandidatesFor,
   type PluginManifest,
   type PluginBinding,
@@ -277,8 +278,8 @@ function confirmedPin(
   invocation: Pick<NativeInvocation, "method" | "name">,
   platform: string,
 ): RuntimeInstall {
-  const pins = [...(runtime.install ? [runtime.install] : []), ...(runtime.installs ?? [])];
-  if (!pins.some((pin) => installConfirmed(manifest, pin, invocation))) throw new Error(MESSAGE.InstallNeedsAction);
+  if (!runtimePins(runtime).some((pin) => installConfirmed(manifest, pin, invocation)))
+    throw new Error(MESSAGE.InstallNeedsAction);
   const install = runtimePinFor(runtime, platform);
   if (!install) throw new Error(MESSAGE.NoPinHere(runtime.label));
   if (!installConfirmed(manifest, install, invocation)) throw new Error(MESSAGE.InstallNeedsAction);
@@ -834,11 +835,12 @@ export class PluginNativeServices {
     if (method === PluginService.RuntimeRemove) return this.#remove(manifest, root, runtime, owner, invocation);
     if (method !== PluginService.RuntimeInstall) throw new Error(MESSAGE.UnknownRuntimeOperation);
     const install = confirmedPin(manifest, runtime, invocation, this.#platform);
-    const byAgent = invocation.method === Invocation.Tool;
+    // An agent's call, or an action that asks to detach, answers once the download starts, so its
+    // own deadline never cuts a download of gigabytes short; Stop (`runtime.cancelInstall`) ends it.
+    const detached = invocation.method === Invocation.Tool || args?.detach === true;
     if (!this.#installing.has(key)) {
       const controller = new AbortController();
-      // An agent's call answers once the download starts, so its deadline never cuts the download short.
-      const signal = byAgent ? controller.signal : AbortSignal.any([invocation.signal, controller.signal]);
+      const signal = detached ? controller.signal : AbortSignal.any([invocation.signal, controller.signal]);
       this.#installControllers.set(key, controller);
       this.#installing.set(
         key,
@@ -849,7 +851,7 @@ export class PluginNativeServices {
       );
     }
     const installing = this.#installing.get(key);
-    if (!byAgent) return installing;
+    if (!detached) return installing;
     // The install record says how it ended (`runtime.installation`), so nobody waits on it here.
     installing?.catch(() => {});
     return { started: true };

@@ -100,13 +100,22 @@ export function runtimeCandidatesFor(
   return runtime.platforms?.find((entry) => entry.platform === platform)?.candidates ?? runtime.candidates;
 }
 
+/** Every pinned download of `runtime`: its one `install` and its per-computer `installs`. */
+export function runtimePins(runtime: Pick<PluginNativeRuntime, "install" | "installs">): PluginRuntimePin[] {
+  return [...(runtime.install ? [runtime.install] : []), ...(runtime.installs ?? [])];
+}
+
 /** The pinned download of `runtime` for `platform` (this computer's by default), if it has one. */
 export function runtimePinFor(
   runtime: Pick<PluginNativeRuntime, "install" | "installs">,
   platform: string,
 ): PluginRuntimePin | undefined {
-  const pins = [...(runtime.install ? [runtime.install] : []), ...(runtime.installs ?? [])];
-  return pins.find((pin) => (pin.platform ?? NativePlatform.MacArm64) === platform);
+  return runtimePins(runtime).find((pin) => (pin.platform ?? NativePlatform.MacArm64) === platform);
+}
+
+/** Whether the plugin's setup action `action` downloads one of its runtimes (a pin names it). */
+export function installsRuntime(manifest: Pick<PluginManifest, "nativeRuntimes">, action: string): boolean {
+  return (manifest.nativeRuntimes ?? []).some((runtime) => runtimePins(runtime).some((pin) => pin.action === action));
 }
 /**
  * Where a job argument comes from: a literal, a file of the plugin's package, a staged input, an
@@ -1267,6 +1276,10 @@ export const PluginService = {
   /** `native-runtime`: this computer's system, memory and graphics cards, to judge what a runtime fits. */
   NativeHardware: "native.hardware",
   RuntimeDetect: "runtime.detect",
+  /**
+   * `native-runtime`: downloads the runtime's pinned copy, from its confirmed action or tool. A tool's
+   * call, or an action's with `detach: true`, answers `{started: true}` and the download runs on.
+   */
   RuntimeInstall: "runtime.install",
   RuntimeInstallation: "runtime.installation",
   RuntimeCancelInstall: "runtime.cancelInstall",

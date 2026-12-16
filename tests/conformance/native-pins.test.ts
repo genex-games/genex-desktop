@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { setTimeout } from "node:timers/promises";
 import { readFile, rm, mkdtemp } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -7,6 +8,7 @@ import {
   type PluginManifest,
   type PluginNativeRuntime,
   type PluginRuntimePin,
+  installsRuntime,
   runtimePinFor,
 } from "../../src/shared/plugins.ts";
 import { validateManifest } from "../../src/substrate/plugins/manifest.ts";
@@ -111,6 +113,15 @@ describe("A native runtime's pinned downloads", () => {
     assert.equal(runtimePinFor(runtime, "linux-x64"), undefined);
   });
 
+  it("knows the action that downloads a runtime, whether it pins one download or one per computer", () => {
+    // Such an action gets the install's long deadline, not a plain action's three minutes.
+    const linux = { ...PIN, action: "download", platform: "linux-x64" as const };
+    assert.equal(installsRuntime(manifest({ installs: [linux] }), "download"), true);
+    assert.equal(installsRuntime(manifest({ install: PIN }), "install"), true);
+    assert.equal(installsRuntime(manifest({ installs: [linux] }), "install"), false);
+    assert.equal(installsRuntime(manifest(), "install"), false);
+  });
+
   const REFUSED: Array<[string, Partial<PluginNativeRuntime>, RegExp]> = [
     [
       "two pins for one computer",
@@ -168,9 +179,9 @@ describe("A native runtime's pinned downloads", () => {
 });
 
 describe("Installing a native runtime on this computer", () => {
-  async function service(platform: string) {
+  async function service(platform: string, pin: Partial<typeof PIN> = {}) {
     const root = await mkdtemp(path.join(os.tmpdir(), "native-pins-"));
-    const m = manifest({ installs: [{ ...PIN, platform: "win32-x64" }] });
+    const m = manifest({ installs: [{ ...PIN, ...pin, platform: "win32-x64" }] });
     m.tools.push({
       name: "install",
       description: "Download the runtime",
@@ -179,18 +190,18 @@ describe("Installing a native runtime on this computer", () => {
     });
     const native = new PluginNativeServices(root, [], { platform, settings: async () => ({}) });
     const binding = { project: "game", directory: root };
-    const call = (method: string, source = "tool") =>
+    const call = (method: string, source = "tool", extra: Record<string, unknown> = {}, signal?: AbortSignal) =>
       native.call(
         m,
         root,
         root,
         method,
-        { runtime: "tool" },
+        { runtime: "tool", ...extra },
         binding,
         {
           method: source,
           name: "install",
-          signal: new AbortController().signal,
+          signal: signal ?? new AbortController().signal,
         },
         () => {},
       );
@@ -235,4 +246,44 @@ describe("Installing a native runtime on this computer", () => {
       await pc.close();
     }
   });
+
+  it("lets the person's action detach from a download it starts, so its own deadline never cuts it short", async () => {
+    // A small pin from a host that refuses at once: the download ends failed, never cancelled.
+    const unreachable = { url: "https://127.0.0.1:9/tool.zip", bytes: 1024, unpackedBytes: 1024 };
+    const pc = await service("win32-x64", unreachable);
+    try {
+      const deadline = new AbortController();
+      deadline.abort();
+      assert.deepEqual(await pc.call("runtime.install", "action", { detach: true }, deadline.signal), {
+        started: true,
+      });
+      const ended = await waitForEnd(pc.call);
+      assert.equal(ended.phase, "failed", "the action's spent deadline did not cancel it");
+    } finally {
+      await pc.close();
+    }
+  });
+
+  it("still ties a download to the action that waits on it, when the action doesn't detach", async () => {
+    const unreachable = { url: "https://127.0.0.1:9/tool.zip", bytes: 1024, unpackedBytes: 1024 };
+    const pc = await service("win32-x64", unreachable);
+    try {
+      const deadline = new AbortController();
+      deadline.abort();
+      await assert.rejects(pc.call("runtime.install", "action", {}, deadline.signal));
+      assert.equal((await waitForEnd(pc.call)).phase, "cancelled");
+    } finally {
+      await pc.close();
+    }
+  });
 });
+
+/** The install record once its download has ended. */
+async function waitForEnd(call: (method: string) => Promise<unknown>) {
+  for (let tries = 0; tries < 200; tries++) {
+    const job = (await call("runtime.installation")) as { active: boolean; phase: string } | null;
+    if (job && !job.active) return job;
+    await setTimeout(25);
+  }
+  throw new Error("the download never ended");
+}

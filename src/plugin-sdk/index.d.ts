@@ -590,7 +590,15 @@ export interface PluginEngineLink {
  */
 export interface PluginHostCall {
   (method: "runtime.detect", args: { runtime: string }): Promise<PluginNativeStatus>;
-  (method: "runtime.install", args: { runtime: string }): Promise<PluginNativeStatus>;
+  /**
+   * A confirmed action or tool of the runtime's pin. An action waits for the download unless it
+   * passes `detach: true`; then, as a tool's call always does, it answers `{ started: true }` once
+   * the download starts and `runtime.installation` says how it ends.
+   */
+  (
+    method: "runtime.install",
+    args: { runtime: string; detach?: boolean },
+  ): Promise<PluginNativeStatus | { started: true }>;
   (method: "runtime.installation", args: { runtime: string }): Promise<PluginRuntimeInstall | null>;
   /** User setup actions only. Downloaded partial bytes remain available for retry. */
   (method: "runtime.cancelInstall", args: { runtime: string }): Promise<true>;

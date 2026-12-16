@@ -54,6 +54,7 @@ import {
   type PluginAppliedSet,
   type PluginFileSkill,
   type PluginHostTool,
+  installsRuntime,
   pluginIconUrl,
   type PluginManifest,
   type PluginManifestTool,
@@ -2510,7 +2511,6 @@ export class PluginRegistry {
     const opensCredentials = name === account.unlock || name === account.connect;
     // A refusal left by an earlier attempt, such as the restore at startup, is not this action's.
     if (opensCredentials) this.#accounts.get(id)?.takeRefusal();
-    const installsRuntime = p.manifest.nativeRuntimes?.some((r) => r.install?.action === name);
     try {
       const answer = await this.#process(id).call(
         "action",
@@ -2518,7 +2518,7 @@ export class PluginRegistry {
         args,
         binding,
         undefined,
-        installsRuntime ? RUNTIME_INSTALL_TIMEOUT_MS : PLUGIN_CALL_TIMEOUT_MS,
+        installsRuntime(p.manifest, name) ? RUNTIME_INSTALL_TIMEOUT_MS : PLUGIN_CALL_TIMEOUT_MS,
       );
       await this.#afterAccountAction(id, p, name, account, answer, binding);
       const statusAnswer = name === account.status && answer && typeof answer === "object";

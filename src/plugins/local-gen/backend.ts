@@ -359,11 +359,19 @@ async function download(ctx: PluginContext, runtime: Runtime) {
   return { status: "downloading", next: MESSAGE.DownloadStarted };
 }
 
+/**
+ * The card's Download: the download runs on detached from the action, whose own deadline is
+ * minutes while gigabytes take longer; the card follows it through `runtime.installation`.
+ */
+function startDownload(ctx: PluginContext, runtime: Runtime) {
+  return ctx.host(HostService.RuntimeInstall, { runtime, detach: true });
+}
+
 /** The runtime each setup action works on, and what it does. */
 const ACTIONS: Readonly<Record<string, (ctx: PluginContext) => Promise<unknown>>> = {
   [Action.Status]: cardStatus,
-  [Action.DownloadPictures]: (ctx) => ctx.host(HostService.RuntimeInstall, { runtime: Runtime.Pictures }),
-  [Action.DownloadModels]: (ctx) => ctx.host(HostService.RuntimeInstall, { runtime: Runtime.Models }),
+  [Action.DownloadPictures]: (ctx) => startDownload(ctx, Runtime.Pictures),
+  [Action.DownloadModels]: (ctx) => startDownload(ctx, Runtime.Models),
   [Action.StopPictures]: (ctx) => ctx.host(HostService.RuntimeCancelInstall, { runtime: Runtime.Pictures }),
   [Action.StopModels]: (ctx) => ctx.host(HostService.RuntimeCancelInstall, { runtime: Runtime.Models }),
   [Action.RemovePictures]: (ctx) => ctx.host(HostService.RuntimeRemove, { runtime: Runtime.Pictures }),

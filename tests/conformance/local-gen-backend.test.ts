@@ -325,18 +325,19 @@ describe("Local AI's card and setup actions", () => {
   });
 
   it("downloads, stops and removes each engine through the host's own runtime services", async () => {
-    const pressed: Array<[string, string, string]> = [
-      [LocalGenAction.DownloadPictures, "runtime.install", "pictures"],
-      [LocalGenAction.DownloadModels, "runtime.install", "models"],
-      [LocalGenAction.StopPictures, "runtime.cancelInstall", "pictures"],
-      [LocalGenAction.StopModels, "runtime.cancelInstall", "models"],
-      [LocalGenAction.RemovePictures, "runtime.remove", "pictures"],
-      [LocalGenAction.RemoveModels, "runtime.remove", "models"],
+    // A download the person starts runs on past the action's own deadline: gigabytes take longer.
+    const pressed: Array<[string, string, Record<string, unknown>]> = [
+      [LocalGenAction.DownloadPictures, "runtime.install", { runtime: "pictures", detach: true }],
+      [LocalGenAction.DownloadModels, "runtime.install", { runtime: "models", detach: true }],
+      [LocalGenAction.StopPictures, "runtime.cancelInstall", { runtime: "pictures" }],
+      [LocalGenAction.StopModels, "runtime.cancelInstall", { runtime: "models" }],
+      [LocalGenAction.RemovePictures, "runtime.remove", { runtime: "pictures" }],
+      [LocalGenAction.RemoveModels, "runtime.remove", { runtime: "models" }],
     ];
-    for (const [action, method, runtime] of pressed) {
+    for (const [action, method, args] of pressed) {
       const p = await plugin();
       await p.action(action);
-      assert.deepEqual(p.calls, [{ method, args: { runtime } }], action);
+      assert.deepEqual(p.calls, [{ method, args }], action);
     }
     await assert.rejects((await plugin()).action("constructor"), /Unknown action/);
     await assert.rejects((await plugin()).tool("toString"), /Unknown tool/);

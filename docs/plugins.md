@@ -4391,7 +4391,9 @@ touching a runtime found elsewhere on the computer. `runtime.install` runs
 from the person's confirmed action, or from an agent's tool of the same name that declares a
 `confirmation`, so the person answers its card first (Local Blender's `install`); a tool's call
 answers `{started: true}` as the download starts and the installation record says how it ended,
-since a call's deadline must not cut the download short. An agent cannot choose a binary, download
+since a call's deadline must not cut the download short. An action waits for the download, up to
+30 minutes, unless it passes `detach: true` and answers the same way (Local AI game dev tools'
+Download, whose gigabytes take longer); its panel follows `runtime.installation`. An agent cannot choose a binary, download
 URL or installation action: either way the manifest's pinned one is installed.
 
 A runtime may declare `platforms: [{platform: "win32-x64", candidates: [...]}]`, using the same
