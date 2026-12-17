@@ -19,3 +19,8 @@ Updates
   This folder does not update itself. Genex tells you when a new version is
   out; download it and replace the folder. On Ubuntu, Debian and Fedora the
   .deb and .rpm from the same page update with your system instead.
+
+Tiling desktops (Omarchy's Hyprland, sway, i3)
+  Give Genex a workspace of its own. Its window needs 1080 x 680, and a
+  narrower tile cuts its right side off. Beside other windows, make it a
+  floating window instead.

@@ -43,6 +43,10 @@ unzip Genex-linux-x64.zip -d ~/.local/opt
 `install.sh --remove` takes the launcher entry away. The folder does not update itself: Genex
 tells you when a new version is out, and you replace the folder with the new download.
 
+On a tiling desktop (Omarchy's Hyprland, sway, i3) give Genex a workspace of its own: its window
+needs 1080 × 680, and a narrower tile cuts its right side off. Beside other windows, make it a
+floating window instead.
+
 ### What it does
 
 → Build in Unreal Engine, Unity, Godot, Roblox Studio or Three.js\
