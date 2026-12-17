@@ -885,6 +885,12 @@ A Bonsai response stopped by its output limit cannot dispatch partial tool argum
 retains usage and existing work, asks for a smaller edit at most twice, then reports a recoverable
 output-limit failure. It never retries an already executed tool as part of this repair.
 
+A direct engine's reply with neither words nor a tool call, before any tool of the turn ran, does
+not end the turn as answered (`askAgain`, `loop/tool-loop.ts`). The model is told its reply was
+empty and asked once more. A second empty reply fails the turn as `empty_reply`
+(`TurnFailureCode.EmptyReply`), whose message says to send again or pick another model. An empty
+last word after the turn's tools ran still ends it as done.
+
 Local checkpoints keep original requirements, an incremental summary, completed call identities
 and recent complete tool rounds. Full source history remains in the session's archive. Switching
 incompatible local model variants makes a successor session with lineage rather than reusing
