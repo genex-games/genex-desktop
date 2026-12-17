@@ -31,7 +31,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** A call's arguments as an object: Epic's schema takes an object, and some agents send its JSON text. */
-function argumentsOf(value: unknown): Record<string, unknown> | undefined {
+export function argumentsOf(value: unknown): Record<string, unknown> | undefined {
   if (isRecord(value)) return value;
   if (typeof value !== "string") return undefined;
   try {

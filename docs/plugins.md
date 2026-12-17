@@ -741,13 +741,19 @@ minute), an asset pack in its own folder under `/Game`, a code plugin in the pro
 Fab's licence lets a game ship what it installs, not hand the files on. So the editor connector
 notes each install the editor took (`handed-to-editor`) in the project's own list,
 `fab-installs.json` beside the `.uproject`, with the arguments it took (`fab-installs.ts`: one
-entry per listing, format and file, the newest 500; never written through a link, over a folder or
-beside a project that is gone, and a note that can't be kept fails no call), and a remix leaves the
-project's `Content/Fab` and `Plugins/Marketplace` with the game's owner while that list goes
-([remixing](play.md)). The skill tells an agent that finds listed installs missing, as in a remixed
-game, to install them again on that person's own Fab account, and to put an asset pack's own
-folder in the game's `.gitignore`, as Motion Matching does for Epic's sample. A build on Genex still
-takes all of it.
+entry per listing, format and file, the newest 500 that fit 256 KiB; never written through a link,
+over a folder or beside a project that is gone). A file there that doesn't read as that list (a
+merge's marks, another shape, a newer version) stays exactly as it is; a note that can't be kept
+fails no call, and the install's answer then gives the agent the entry to add once it has mended
+the file. A remix leaves the project's `Content/Fab` and `Plugins/Marketplace`, in any letter
+case, with the game's owner while that list goes ([remixing](play.md)). The skill tells the agent
+of a remixed game to install the listed entries again on that person's own Fab account, with the
+install options Fab lists now, before it saves a level that uses them (a level saved meanwhile
+loses its links), to leave alone what an owner removed from their own game, and to put an asset
+pack's own folder in the game's `.gitignore`, as Motion Matching does for Epic's sample. A game
+whose Fab content was installed before this list existed, or by hand in Unreal's Fab window, has
+no entries for it: its remix lacks those files, and the remixer's agent searches Fab by the
+missing folder's name. A build on Genex still takes all of it.
 
 **Motion Matching** (plugin 0.11.0). Epic's Game Animation Sample can't ship with Genex (Fab content
 for Unreal projects, not Genex's to hand on): the person gets it once, and `motion-status` finds it

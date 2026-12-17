@@ -7,13 +7,15 @@
  * remixer's own Fab account. The editor connector notes an install once the editor took it
  * (`handed-to-editor`); a refusal, a file still to choose or a download already running notes
  * nothing. The project is the user's: the list is read only as a small plain file, written whole
- * beside itself, never through a link or beside a project that is gone, and a note that can't be
- * kept never fails the call.
+ * beside itself, never through a link or beside a project that is gone. A file there that is no
+ * list Genex can read (a merge's marks, another shape, a newer Genex's list) stays exactly as it
+ * is. A note that can't be kept never fails the call: the connector tells the agent instead.
  */
 import { lstat } from "node:fs/promises";
 import path from "node:path";
 import { atomicWriteJson, isJsonObject, readRegularFile } from "../../substrate/fsx.ts";
 import { helperAnswer } from "./editor-captures.ts";
+import { argumentsOf } from "./graph-write-guard.ts";
 
 /** Epic's Fab toolset, as `list_toolsets` names it (Unreal 5.8.4 and 5.9). */
 export const FAB_TOOLSET = "FabToolset.FabToolset";
@@ -37,10 +39,12 @@ type InstallArgument = (typeof InstallArgument)[keyof typeof InstallArgument];
 const REQUIRED = [InstallArgument.ListingId, InstallArgument.AssetFormat] as const;
 
 const LIST_VERSION = 1;
-/** The largest list read: one any larger is not Genex's. */
+/** The largest list read, and so the largest written: one any larger is not Genex's. */
 const MAX_LIST_BYTES = 256 * 1024;
 /** The most installs a list holds; the oldest go first. */
 const MAX_INSTALLS = 500;
+/** How much of a list too big to read back goes at a time, oldest first: one part in this many. */
+const TRIM_PARTS = 10;
 /** The longest argument kept: a title names the import folder, so one is kept whole or not at all. */
 const MAX_ARGUMENT_CHARS = 300;
 
@@ -64,15 +68,21 @@ function namesInstall(call: Record<string, unknown>): boolean {
   return short || tool === `${FAB_TOOLSET}.${FabTool.Install}`.toLowerCase();
 }
 
-/** The install `value` holds: its known arguments, each a text short enough to keep whole; undefined when it is none. */
+/** Whether an argument's value is one to keep: a text, not empty, short enough to keep whole. */
+const isKept = (argument: unknown): argument is string =>
+  typeof argument === "string" && argument !== "" && argument.length <= MAX_ARGUMENT_CHARS;
+
+/**
+ * The install `value` holds: its known arguments that are texts short enough to keep whole. One
+ * without a listing and a format is none; another argument that can't be kept is left out alone,
+ * since the listing still installs again without it.
+ */
 function installIn(value: unknown): FabInstall | undefined {
   if (!isJsonObject(value)) return undefined;
   const kept: Partial<Record<InstallArgument, string>> = {};
   for (const name of Object.values(InstallArgument)) {
     const argument = Object.hasOwn(value, name) ? value[name] : undefined;
-    if (argument === undefined || argument === "") continue;
-    if (typeof argument !== "string" || argument.length > MAX_ARGUMENT_CHARS) return undefined;
-    kept[name] = argument;
+    if (isKept(argument)) kept[name] = argument;
   }
   const { listingId, assetFormat, ...rest } = kept;
   return listingId && assetFormat ? { listingId, assetFormat, ...rest } : undefined;
@@ -89,14 +99,18 @@ export function fabInstallOf(
 ): FabInstall | undefined {
   if (!call || !namesInstall(call)) return undefined;
   if (helperAnswer([...answer])?.status !== FabInstallStatus.HandedToEditor) return undefined;
-  return installIn(call.arguments);
+  return installIn(argumentsOf(call.arguments));
 }
 
-/** Where the editor connector notes the installs an editor took. `took` never throws. */
-export type FabInstallNotes = { took(projectFile: string, install: FabInstall): Promise<void> };
+/**
+ * Where the editor connector notes the installs an editor took. `took` answers whether the
+ * project's list holds the install now: false where the list can't be read or written, so the
+ * agent is told.
+ */
+export type FabInstallNotes = { took(projectFile: string, install: FabInstall): Promise<boolean> };
 
-/** A connector that notes nothing. */
-export const NO_FAB_NOTES: FabInstallNotes = { took: async () => {} };
+/** A connector that keeps no list, and so has nothing to tell of one. */
+export const NO_FAB_NOTES: FabInstallNotes = { took: async () => true };
 
 /** Whether two installs bring the same files: one listing, in one format, from one of its files. */
 const sameFiles = (a: FabInstall, b: FabInstall): boolean =>
@@ -111,10 +125,16 @@ function parsed(text: string): unknown {
   }
 }
 
+/** A file's content as Genex's list: an object with its installs, of a version this Genex writes or older. */
+function isList(value: unknown): value is { installs: unknown[] } {
+  if (!isJsonObject(value) || !Array.isArray(value.installs)) return false;
+  return value.version === undefined || (typeof value.version === "number" && value.version <= LIST_VERSION);
+}
+
 /**
- * The installs the list at `file` holds: none for a missing list or one that is no list (it is
- * started afresh), null where the list's place is not Genex's to write (a link, a folder, a file too
- * big to be the list).
+ * The installs the list at `file` holds: none for a missing or empty one, null where the file is
+ * not Genex's to write over (a link, a folder, a file too big to be the list, or one that doesn't
+ * read as its list: a merge's marks, another shape, a newer Genex's list).
  */
 async function listedInstalls(file: string): Promise<FabInstall[] | null> {
   const place = await lstat(file).catch(() => null);
@@ -122,36 +142,53 @@ async function listedInstalls(file: string): Promise<FabInstall[] | null> {
   if (!place.isFile()) return null;
   const bytes = await readRegularFile(file, MAX_LIST_BYTES).catch(() => null);
   if (!bytes) return null;
-  const list = parsed(bytes.toString("utf8"));
-  const installs = isJsonObject(list) && Array.isArray(list.installs) ? list.installs : [];
-  return installs.map(installIn).filter((install): install is FabInstall => install !== undefined);
+  const text = bytes.toString("utf8").trim();
+  if (text === "") return [];
+  const list = parsed(text);
+  if (!isList(list)) return null;
+  return list.installs.map(installIn).filter((install): install is FabInstall => install !== undefined);
 }
 
-/** `installs` with `install` in the place of the one that brought the same files, or at the end; the newest {@link MAX_INSTALLS}. */
+/** The list as it is written. */
+const listOf = (installs: readonly FabInstall[]) => ({ note: LIST_NOTE, version: LIST_VERSION, installs });
+
+/** `installs` as many as a list holds and reads back: the newest, the oldest dropped until they fit. */
+function fitted(installs: readonly FabInstall[]): FabInstall[] {
+  let kept = installs.slice(-MAX_INSTALLS);
+  while (kept.length > 1 && Buffer.byteLength(`${JSON.stringify(listOf(kept), null, 2)}\n`) > MAX_LIST_BYTES) {
+    kept = kept.slice(Math.ceil(kept.length / TRIM_PARTS));
+  }
+  return kept;
+}
+
+/** `installs` with `install` in the place of the one that brought the same files, or at the end, {@link fitted}. */
 function withInstall(installs: readonly FabInstall[], install: FabInstall): FabInstall[] {
   const at = installs.findIndex((listed) => sameFiles(listed, install));
   const next = at < 0 ? [...installs, install] : installs.map((listed, index) => (index === at ? install : listed));
-  return next.slice(-MAX_INSTALLS);
+  return fitted(next);
 }
 
-/** Notes `install` in the list beside `projectFile`, which must be there: no folder is ever made for it. */
-async function noteInstall(projectFile: string, install: FabInstall): Promise<void> {
+/**
+ * Notes `install` in the list beside `projectFile`, which must be there: no folder is ever made for
+ * it. Whether the list holds the install now.
+ */
+async function noteInstall(projectFile: string, install: FabInstall): Promise<boolean> {
   const project = await lstat(projectFile).catch(() => null);
-  if (!project?.isFile()) return;
+  if (!project?.isFile()) return false;
   const file = path.join(path.dirname(projectFile), FAB_INSTALLS_FILE);
   const before = await listedInstalls(file);
-  if (!before) return;
+  if (!before) return false;
   const installs = withInstall(before, install);
-  if (JSON.stringify(installs) === JSON.stringify(before)) return;
-  await atomicWriteJson(file, { note: LIST_NOTE, version: LIST_VERSION, installs });
+  if (JSON.stringify(installs) !== JSON.stringify(before)) await atomicWriteJson(file, listOf(installs));
+  return true;
 }
 
 /** Notes kept in each project's own list, one write at a time so installs noted together all stay. */
 export function fabInstallNotes(): FabInstallNotes {
-  let last: Promise<void> = Promise.resolve();
+  let last: Promise<boolean> = Promise.resolve(true);
   return {
     took: (projectFile, install) => {
-      last = last.then(() => noteInstall(projectFile, install)).catch(() => undefined);
+      last = last.then(() => noteInstall(projectFile, install)).catch(() => false);
       return last;
     },
   };

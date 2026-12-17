@@ -181,10 +181,13 @@ const fabFolders = (files: readonly string[]): string[] =>
     .filter((file) => file.endsWith(".uproject"))
     .flatMap((project) => FAB_FOLDERS.map((folder) => under(parentOf(project), folder)));
 
-/** `files` without what their Unreal projects got from Fab: a build takes those, a remix never does. */
+/**
+ * `files` without what their Unreal projects got from Fab: a build takes those, a remix never does.
+ * Letter case is not told apart, as Unreal and a Mac's or a PC's disk don't tell it apart.
+ */
 function withoutFab(files: readonly ProjectFile[]): ProjectFile[] {
-  const fab = fabFolders(files.map((file) => file.file));
-  return files.filter((file) => !fab.some((folder) => file.file.startsWith(folder)));
+  const fab = fabFolders(files.map((file) => file.file)).map((folder) => folder.toLowerCase());
+  return files.filter((file) => !fab.some((folder) => file.file.toLowerCase().startsWith(folder)));
 }
 
 /** Whether `file` (relative, `/` between parts) may be part of the game's project. */

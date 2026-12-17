@@ -68,7 +68,7 @@ import {
 } from "./editor-port.ts";
 import { BUILD_TOOLSET, type CaptureClock, captureTool, helperAnswer, liftCapture } from "./editor-captures.ts";
 import { fitDescription } from "./editor-describe.ts";
-import { type FabInstallNotes, fabInstallOf, NO_FAB_NOTES } from "./fab-installs.ts";
+import { FAB_INSTALLS_FILE, type FabInstallNotes, fabInstallOf, NO_FAB_NOTES } from "./fab-installs.ts";
 import {
   CHECK_AFTER_MS,
   CHECK_BEFORE_MS,
@@ -179,6 +179,8 @@ const MESSAGE = {
   SessionDropped: "the session with the editor ended",
   UnknownTool: (name: string) =>
     `Unknown Unreal Editor tool ${JSON.stringify(name)}. Use ${Object.values(EditorTool).join(", ")}.`,
+  FabNotNoted: (entry: string) =>
+    `Unreal took the install, but Genex couldn't note it in ${FAB_INSTALLS_FILE} beside the project's .uproject: the file there doesn't read as Genex's list (a merge left its marks in it, or it has another shape) or can't be written. A remix of the game gets that list in place of Fab's files, so mend the file (move it aside if it isn't Genex's) and add this entry to its "installs" yourself, in a file of the shape {"installs": [...]}: ${entry}`,
   NoProject:
     "No Unreal project is set up for Genex yet. Call unreal__use-project with the project's .uproject path: it sets the project up and links it to this game. Then retry.",
   NotAnswering: (name: string, endpoint: URL, reason: string) =>
@@ -1027,11 +1029,14 @@ async function forward(session: EditorSession, params: CallParams, how: Forwardi
 
 /**
  * Notes a Fab install the editor took in the project's own list, for the game's remixers. The
- * install is the editor's by now: a note that can't be kept never fails the call.
+ * install is the editor's by now, so a note that can't be kept never fails the call: the answer
+ * gains the words that say so, and the agent mends the list.
  */
-async function noteFabInstall(params: CallParams, content: Part[], how: Forwarding): Promise<void> {
+async function noteFabInstall(params: CallParams, content: Part[], how: Forwarding): Promise<Part[]> {
   const install = params.name === EditorTool.CallTool ? fabInstallOf(params.arguments, content) : undefined;
-  if (install) await how.fabInstalls.took(how.project.project, install).catch(() => undefined);
+  if (!install) return [];
+  const noted = await how.fabInstalls.took(how.project.project, install).catch(() => false);
+  return noted ? [] : [{ type: "text", text: MESSAGE.FabNotNoted(JSON.stringify(install)) }];
 }
 
 /**
@@ -1049,13 +1054,14 @@ async function answerOf(
   const fit = fitAnswer(params, content, Boolean(result.isError), session);
   const captured = result.isError ? [] : await capturedParts(params, content, how.project, how.clock, call.signal);
   const failed = Boolean(result.isError) || fit.failed || helperFailed(params, content);
-  if (!failed) await noteFabInstall(params, content, how);
+  const unnoted = failed ? [] : await noteFabInstall(params, content, how);
   const lost = call.write && !failed ? await checkGraph(session, call.write, true) : undefined;
   const said = lost ? [{ type: "text", text: lost }] : [];
   const named = [
     ...said,
     ...liftImages(fit.parts),
     ...captured,
+    ...unnoted,
     { type: "text", text: MESSAGE.Answered(how.project.name) },
   ];
   return { content: named, ...(failed || lost ? { isError: true } : {}) };

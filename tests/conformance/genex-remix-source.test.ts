@@ -160,6 +160,9 @@ describe("a game's project staged for remixing", () => {
       "unreal/Plugins/Marketplace/PaidTool/PaidTool.uplugin",
       "unreal/Plugins/Marketplace/PaidTool/Source/PaidTool/Private/PaidTool.cpp",
       "second/Content/Fab/Rock.uasset",
+      // Unreal reads its folders in any case, and so do a Mac's and a PC's disks.
+      "unreal/content/fab/Lower/Lower.uasset",
+      "unreal/PLUGINS/marketplace/Loud/Loud.uplugin",
     ];
     const kept = [
       "unreal/Strike.uproject",

@@ -629,7 +629,12 @@ const fabCall = (tool_name: string, args: Record<string, unknown> = ROCK) => ({
 
 test("a Fab install the editor took is noted for the project it went into, and nothing else is", async () => {
   const noted: Array<{ project: string; install: FabInstall }> = [];
-  const notes: FabInstallNotes = { took: async (project, install) => void noted.push({ project, install }) };
+  const notes: FabInstallNotes = {
+    took: async (project, install) => {
+      noted.push({ project, install });
+      return true;
+    },
+  };
   const answers: unknown[] = [
     fabAnswer("choose-file"),
     fabAnswer("handed-to-editor"),
@@ -668,9 +673,11 @@ test("a Fab install the editor took is noted for the project it went into, and n
   }
 });
 
-test("a Fab install is answered though its note can't be kept, and a bridge without a list notes nothing", async () => {
+test("a Fab install is answered though its note can't be kept, and the agent is told to mend the list", async () => {
   const failing: FabInstallNotes = { took: () => Promise.reject(new Error("the disk is full")) };
-  for (const notes of [failing, undefined]) {
+  const unreadable: FabInstallNotes = { took: async () => false };
+  const none = undefined;
+  for (const notes of [failing, unreadable, none]) {
     const unreal = editor(() => fabAnswer("handed-to-editor"));
     const { client, close } = await connected(
       unreal.fetchImpl,
@@ -683,7 +690,11 @@ test("a Fab install is answered though its note can't be kept, and a bridge with
     );
     try {
       const taken: any = await client.callTool(fabCall("InstallFabListing"));
+      assert.notEqual(taken.isError, true, "the editor has the install");
       assert.match(textOf(taken), /handed-to-editor/);
+      const said = taken.content.map((part: any) => part.text ?? "").join("\n");
+      const told = said.includes(`couldn't note it in fab-installs.json`) && said.includes(JSON.stringify(ROCK));
+      assert.equal(told, notes !== none, "a bridge without a list says nothing of one");
     } finally {
       await close();
     }
