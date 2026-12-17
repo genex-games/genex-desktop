@@ -1,7 +1,8 @@
 /**
  * Packaging.
  *
- * Supported target: macOS on Apple Silicon (arm64); Linux x64 packages (deb, rpm, zip) and the
+ * Supported target: macOS on Apple Silicon (arm64); Linux x64 packages (deb, rpm, and a zip that
+ * is a portable folder with its own install.sh, scripts/package-linux-zip.cjs) and the
  * Windows x64 Squirrel installer (unsigned until a certificate exists) are built and smoke-tested
  * in CI. Without a signing identity the macOS build is signed ad-hoc once packaged and opens only
  * on the Mac that built it; with one it is a hardened, notarized Developer ID build
@@ -29,6 +30,7 @@ const { APP_BUNDLE_ID, localSigningHook, macSigning, windowsSigning } = require(
 const { copyBundledGit } = require("./scripts/package-git.cjs");
 const { copyVcRuntime } = require("./scripts/package-vc-runtime.cjs");
 const { rpmSpecTemplate } = require("./scripts/package-rpm-spec.cjs");
+const { addPortableFiles } = require("./scripts/package-linux-zip.cjs");
 const { version } = require("./package.json");
 
 const PRODUCT_NAME = "Genex";
@@ -174,6 +176,9 @@ module.exports = {
     // A macOS build no identity signs is signed again over its finished Info.plist: the fuses'
     // ad-hoc signature predates it, and macOS then refuses the agents protected folders unasked.
     postPackage: localSigningHook(macSign, PRODUCT_NAME),
+    // The Linux zip gains a README, the icon and install.sh beside the app: a portable folder
+    // a person can add to their launcher (Arch and Omarchy have no deb or rpm to do it).
+    postMake: (_forgeConfig, makeResults) => addPortableFiles(makeResults, version),
   },
   makers: [
     {

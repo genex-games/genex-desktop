@@ -12,7 +12,7 @@ import { describe, it } from "node:test";
 import { EventStore } from "../../src/substrate/event-store.ts";
 import { compareIds, isUuidV7, uuid7Millis, uuidv7 } from "../../src/substrate/ids.ts";
 import { TurnFactory, findInterruptedTurns } from "../../src/substrate/turns.ts";
-import { type EventEnvelope, HeadMismatch, ThreadNotFound } from "../../src/substrate/types.ts";
+import { type EventData, type EventEnvelope, HeadMismatch, ThreadNotFound } from "../../src/substrate/types.ts";
 import { tmpDir } from "../helpers/tmp.ts";
 
 async function newStore(): Promise<EventStore> {
@@ -195,7 +195,7 @@ describe("event store: append + head check", () => {
   it("a store given a redactor writes, returns and announces every appended event redacted (SEC-1)", async () => {
     const leased = "leased-connector-FAKE-value";
     const store = await EventStore.open(path.join(await tmpDir(), "exoharness"), "studio", {
-      redact: (text) => text.replaceAll(leased, "[redacted]"),
+      redact: () => (text) => text.replaceAll(leased, "[redacted]"),
     });
     const thread = await store.createThread();
     const announced: string[] = [];
@@ -224,6 +224,29 @@ describe("event store: append + head check", () => {
       event_type: "delegated.claude-code",
       payload: { kind: "tool_result", data: { text: "WEATHER=[redacted]", count: 3 } },
     });
+  });
+
+  it("a store asks for its redactor once per appended batch, however many strings the batch holds", async () => {
+    let asked = 0;
+    const store = await EventStore.open(path.join(await tmpDir(), "exoharness"), "studio", {
+      redact: () => {
+        asked++;
+        return (text) => text.replaceAll("held-secret-FAKE", "[redacted]");
+      },
+    });
+    const thread = await store.createThread();
+    const trace = (n: number): EventData => ({
+      type: "custom",
+      event_type: "delegated.claude-code",
+      payload: { kind: "assistant", data: { parts: [{ type: "text", text: `step ${n} held-secret-FAKE` }] } },
+    });
+    asked = 0;
+    const result = await store.appendEvents(
+      thread,
+      Array.from({ length: 50 }, (_, n) => trace(n)),
+    );
+    assert.equal(asked, 1, "the held secrets are read once for the batch, not once for each of its strings");
+    assert.equal(JSON.stringify(result.events).includes("held-secret-FAKE"), false);
   });
 
   it("throws ThreadNotFound for unknown threads", async () => {

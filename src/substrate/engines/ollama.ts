@@ -34,7 +34,7 @@ import {
 } from "./pi-completions.ts";
 import { catalogModels, supersededBy } from "../hardware.ts";
 import { childEnv } from "../child-env.ts";
-import { HOUR_MS, SECOND_MS } from "../../shared/duration.ts";
+import { HOUR_MS, MINUTE_MS, SECOND_MS } from "../../shared/duration.ts";
 import { StudioPlatform } from "../../shared/boot.ts";
 import { EngineKind, EngineStatusCode } from "../../shared/engine-descriptor.ts";
 import { EngineFailureKind } from "../../shared/engine-requests.ts";
@@ -57,6 +57,8 @@ export const DEFAULT_OLLAMA_HOST = `http://127.0.0.1:${DEFAULT_OLLAMA_PORT}`;
 const VERSION_PROBE_TIMEOUT_MS = 2 * SECOND_MS;
 /** A model whose context the server does not report is assumed to have this much. */
 const DEFAULT_CONTEXT_TOKENS = 8192;
+/** How long loading a model to read its context may take before the turn goes on without it. */
+const MODEL_LOAD_TIMEOUT_MS = 2 * MINUTE_MS;
 /** A reply may use a quarter of the context, up to this many tokens. */
 const MAX_REPLY_TOKENS = 32_768;
 /** The status Ollama answers for a model it does not have. */
@@ -179,6 +181,21 @@ export class OllamaClient {
       contextLength: positiveContext(contextKey ? info[contextKey] : undefined) ?? DEFAULT_CONTEXT_TOKENS,
       ...(configuredContext ? { configuredContext } : {}),
     };
+  }
+
+  /**
+   * Load `model` into memory without generating anything (`/api/generate` with no prompt), with
+   * the context Ollama is set to, as a turn's first request would.
+   */
+  async load(model: string, signal?: AbortSignal): Promise<void> {
+    const response = await fetch(`${this.host}/api/generate`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ model, stream: false }),
+      ...(signal ? { signal } : {}),
+    });
+    if (!response.ok) throw classifyHttpFailure(EngineId.Ollama, response.status, await response.text());
+    await response.text();
   }
 
   /**
@@ -497,6 +514,29 @@ export class OllamaEngine implements Engine {
     // A copy that replaced one of the same name is read again, with its new context.
     this.#providerModels.delete(copy);
     return copy;
+  }
+
+  /**
+   * The context Ollama runs `id` with. A model Ollama has not loaded and whose Modelfile sets no
+   * `num_ctx` runs with whatever context Ollama is set to, which only a load tells: it is loaded
+   * first, as the turn's request would load it anyway. A name Ollama does not list is refused
+   * before Ollama is asked to load anything.
+   */
+  async measureContext(id: string | null): Promise<number | null> {
+    const model = id ?? (await this.defaultModel());
+    if (model === null) return null;
+    const tags = await this.client.tags();
+    if (!tags.some((tag) => tag.name === model)) throw new Error(MESSAGE.NotInstalled(model));
+    const shown = await this.client.show(model);
+    const read = () => this.client.runtimeContext(model, shown.contextLength, shown.configuredContext);
+    let runtime = await read();
+    if (runtime.source === ModelContextSource.Unknown) {
+      await this.client.load(model, AbortSignal.timeout(MODEL_LOAD_TIMEOUT_MS));
+      runtime = await read();
+      // pi-ai's model was described with the guess: read it again with what Ollama runs.
+      this.#providerModels.delete(model);
+    }
+    return runtime.source === ModelContextSource.Configured ? runtime.tokens : null;
   }
 
   /** Lazily build pi-ai's provider around this host. */

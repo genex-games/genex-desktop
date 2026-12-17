@@ -498,8 +498,29 @@ describe("usage analytics: CLI installs and engines", () => {
       duration_ms: 600_000,
       http_status: null,
       net_error: null,
+      exit_code: null,
+      output_lines: null,
+      last_output_ms: null,
     });
     assert.deepEqual(cliInstallSeen(memory, pairing, failed, T0), {});
+    // A failed installer says how far it got, only as whole numbers.
+    const installers: [Partial<CliInstallJob>, [number | null, number | null, number | null]][] = [
+      [{ exitCode: 14, outputLines: 3, lastOutputMs: 1_200 }, [14, 3, 1_200]],
+      [{ exitCode: 1.5, outputLines: 2.5, lastOutputMs: Number.NaN }, [null, null, null]],
+    ];
+    for (const [index, [patch, [exitCode, lines, lastOutput]]] of installers.entries()) {
+      const installer = job({
+        startedAt: `2026-10-27T12:0${index}:00.000Z`,
+        phase: CliInstallPhase.Failed,
+        problem: CliInstallProblem.Installer,
+        ...patch,
+      });
+      const finished = cliInstallSeen(memory, pairing, installer, T0).finished;
+      assert.deepEqual(
+        [finished?.exit_code, finished?.output_lines, finished?.last_output_ms],
+        [exitCode, lines, lastOutput],
+      );
+    }
     // A failed download says what answered it, and only as a status or Chromium's error name.
     const downloads: [Partial<CliInstallJob>, number | null, string | null][] = [
       [{ httpStatus: 403 }, 403, null],

@@ -1,3 +1,4 @@
+import { ToastFailure } from "../../shared/error-codes.ts";
 import { unstable_batchedUpdates } from "react-dom";
 import { createPublicationBatch } from "./refresher.ts";
 import { browserVisibility, type VisibilitySource } from "./visibility.ts";
@@ -706,7 +707,7 @@ async function launchGame(ctx: StudioContext, input: LaunchInput): Promise<void>
   const { title, provisional, limited } = await launchName(api, input);
   // The picked model cannot take the game's first turn: no game waits empty for it, and the words go back home.
   if (limited) {
-    notify(MESSAGE.outOfUsage(limited), ToastTone.Error);
+    notify(MESSAGE.outOfUsage(limited), ToastTone.Error, ToastFailure.OutOfUsage);
     launch.setState((state) => launchFailed(state, id), true);
     stopped(LaunchStage.Naming, LaunchFailReason.UsageLimit);
     return;

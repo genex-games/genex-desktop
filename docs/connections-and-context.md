@@ -142,9 +142,11 @@ contractor environment (no keys, none of the other vendor's variables; Codex wit
 `CODEX_NON_INTERACTIVE=1` so it asks nothing), keeps only its last output for `studio.log` and
 stops it after ten minutes. Both installers use folders discovery already searches (`~/.local/bin`;
 Codex's `%LOCALAPPDATA%\Programs\OpenAI\Codex\bin` on Windows). The engine then rechecks, and an
-installer that exits cleanly without a working CLI counts as failed. When Claude Code's installer
-fails, main asks its download host (`downloads.claude.ai`) once and keeps the refusal or network
-error with the failure, as a failed download keeps its own. There is one job per CLI: a
+installer that exits cleanly without a working CLI counts as failed. A failed or stopped
+installer keeps how far it got: its exit code (none when stopped), how many lines it printed and
+how long after its start it last printed. When Claude Code's installer fails or is stopped, main
+asks its download host (`downloads.claude.ai`) once and keeps the refusal or network error with
+the failure, as a failed download keeps its own. There is one job per CLI: a
 second press joins it and every button follows it (`cli.install`). The page names only which CLI;
 `studio:cli-install.start` is native, so fixture profiles refuse it. Like the person's own terminal,
 the installer runs outside `ProcessSandbox` ([cli-installer.ts](../src/substrate/cli-installer.ts)).
@@ -810,8 +812,10 @@ Resetting policy also refreshes the displayed threshold to its effective inherit
   policy does not run alongside a second silent history-window truncation. Before the model is
   asked, the tool loop checks that the instructions and tools fit 70% of the window
   (`promptThatFits`, `loop/tool-loop.ts`). It checks only a window the engine measured: a model
-  Ollama has not loaded reports none (`contextEstimated` on the engine's model), so the turn goes
-  to Ollama, which answers with its real context. A measured window too small for the instructions
+  Ollama has not loaded reports none (`contextEstimated` on the engine's model), so the turn first
+  asks `engine.measureContext`, which loads the model (`/api/generate` with no prompt, as the
+  turn's request would) and reads the context Ollama runs it with. Only when even that says
+  nothing does the turn go to Ollama unchecked. A measured window too small for the instructions
   and tools alone (Ollama's 4,096-token default) fails at once with a `context_too_small`
   failure. It compacts nothing, and its message names a context length that fits and where Ollama
   sets it. Under it the chat offers Raise context to 32K (`chat/RaiseContextLine.tsx`): Ollama
@@ -880,6 +884,12 @@ session told the chat so far.
 A Bonsai response stopped by its output limit cannot dispatch partial tool arguments. The session
 retains usage and existing work, asks for a smaller edit at most twice, then reports a recoverable
 output-limit failure. It never retries an already executed tool as part of this repair.
+
+A direct engine's reply with neither words nor a tool call, before any tool of the turn ran, does
+not end the turn as answered (`askAgain`, `loop/tool-loop.ts`). The model is told its reply was
+empty and asked once more. A second empty reply fails the turn as `empty_reply`
+(`TurnFailureCode.EmptyReply`), whose message says to send again or pick another model. An empty
+last word after the turn's tools ran still ends it as done.
 
 Local checkpoints keep original requirements, an incremental summary, completed call identities
 and recent complete tool rounds. Full source history remains in the session's archive. Switching

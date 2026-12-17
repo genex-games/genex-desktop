@@ -232,10 +232,12 @@ describe("turn loop", () => {
   });
 });
 
-describe("a local model's context", () => {
-  /** The turn a message on a rig whose Ollama reports `loaded` ends with, its errors, and the completions it asked for. */
-  async function turnWith(loaded: Array<{ name: string; context_length: number }>) {
-    const rig = await startRig({ loaded, replies: [{ text: "A platformer, coming up." }] });
+// Usage, 12-17: a player on OpenRouter (qwen-2.5-72b) started 20 games in a night. Five of their
+// first messages ended "done" in about a second with no word streamed and nothing built, and each
+// time they went back home and started over: an empty reply ended the turn as if it had answered.
+describe("a reply with nothing in it", () => {
+  async function turnAnswering(replies: FakeReply[]) {
+    const rig = await startRig({ replies });
     rigs.push(rig);
     await rig.core.sendUserMessage("make a small platformer game please");
     const log = await waitForLog(rig.core, (l) => l.some((e) => e.data.type === "turn_ended"), 30_000, "turn_ended");
@@ -248,11 +250,75 @@ describe("a local model's context", () => {
     return { ended, errors, completions };
   }
 
+  it("is asked again once, and a reply then ends the turn as usual", async () => {
+    const { ended, errors, completions } = await turnAnswering([{ text: "" }, { text: "A platformer, coming up." }]);
+    assert.equal(ended.status, "ok", errors.join("\n"));
+    assert.equal(completions, 2);
+  });
+
+  it("twice in a row fails the turn and says the model sent nothing, instead of ending it as answered", async () => {
+    const { ended, errors, completions } = await turnAnswering([{ text: "" }, { text: "  " }]);
+    assert.equal(completions, 2, "asked once more, never more");
+    assert.equal(ended.status, "error");
+    assert.deepEqual(ended.metadata?.harnessFailure, { code: TurnFailureCode.EmptyReply, name: "Error" });
+    assert.match(errors.join("\n"), /sent an empty reply twice/);
+  });
+
+  it("after the turn's tools ran, an empty last word still ends it as done", async () => {
+    const { ended, completions } = await turnAnswering([
+      { toolCalls: [{ id: "c1", name: "list_games", arguments: {} }] },
+      { text: "" },
+    ]);
+    assert.equal(ended.status, "ok");
+    assert.equal(completions, 2);
+  });
+});
+
+describe("a local model's context", () => {
+  /** The turn a message on a rig whose Ollama reports `loaded` ends with, its errors, and the completions it asked for. */
+  async function turnWith(loaded: Array<{ name: string; context_length: number }>, loadsWith?: number) {
+    const rig = await startRig({
+      loaded,
+      ...(loadsWith ? { loadsWith } : {}),
+      replies: [{ text: "A platformer, coming up." }],
+    });
+    rigs.push(rig);
+    await rig.core.sendUserMessage("make a small platformer game please");
+    const log = await waitForLog(rig.core, (l) => l.some((e) => e.data.type === "turn_ended"), 30_000, "turn_ended");
+    const ended = log.find((e) => e.data.type === EventKind.TurnEnded)?.data as {
+      status: string;
+      metadata?: Record<string, unknown>;
+    };
+    const errors = log.flatMap((e) => (e.data.type === EventKind.Error ? [e.data.message] : []));
+    const completions = rig.server.requests.filter((r) => r.path.startsWith("/v1/chat/completions")).length;
+    const loads = rig.server.requests.filter((r) => r.path === "/api/generate").length;
+    return { ended, errors, completions, loads };
+  }
+
   it("asks a model whose context Ollama has not reported yet instead of refusing on a guess", async () => {
     // Not loaded, Ollama reports no context: the app guessed 8,192 tokens and every such turn failed
     // in a fraction of a second before Ollama was asked, whatever context Ollama was set to.
     const { ended, errors, completions } = await turnWith([]);
     assert.equal(ended.status, "ok", errors.join("\n"));
+    assert.equal(completions, 1);
+  });
+
+  // Usage, 12-13: new Windows players' first message on the Ollama model the welcome downloaded
+  // failed in the engine after 15 to 22 s, and only their second was refused as too small, with
+  // the Raise context offer: Ollama had not loaded the model yet, so its 4K context was a guess.
+  it("loads a model Ollama has not reported first, and refuses the first message a context too small for it", async () => {
+    const { ended, errors, completions, loads } = await turnWith([], 4096);
+    assert.equal(ended.status, "error", errors.join("\n"));
+    assert.equal(loads, 1, "the model is loaded once, as the turn's request would have");
+    assert.equal(completions, 0, "nothing is sent to a model that cannot hold the turn");
+    assert.deepEqual(ended.metadata?.harnessFailure, { code: TurnFailureCode.ContextTooSmall, name: "Error" });
+    assert.match(errors.join("\n"), /Ollama runs this model with a 4,096-token context/);
+  });
+
+  it("a model Ollama loads with room for the turn answers on the first message", async () => {
+    const { ended, errors, completions, loads } = await turnWith([], 65_536);
+    assert.equal(ended.status, "ok", errors.join("\n"));
+    assert.equal(loads, 1);
     assert.equal(completions, 1);
   });
 

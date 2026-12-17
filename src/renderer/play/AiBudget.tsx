@@ -10,6 +10,7 @@
  * reads as approved before genex.games says it is (`ai-budget-model.ts` decides,
  * `state/ai-budget.ts` reads and sends).
  */
+import { ToastFailure } from "../../shared/error-codes.ts";
 import type { JSX } from "react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { PlayGameDetail } from "../../shared/play.ts";
@@ -330,7 +331,8 @@ function LiveLine({
     void studio()
       .aiBudget.stop(slug)
       .then((stopped) => {
-        if (!stopped || "refused" in stopped) studio().notify(WORDS.stopFailed, ToastTone.Error);
+        if (!stopped || "refused" in stopped)
+          studio().notify(WORDS.stopFailed, ToastTone.Error, ToastFailure.AiBudgetStop);
       })
       .finally(() => setStopping(false));
   };

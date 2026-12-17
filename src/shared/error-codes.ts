@@ -18,6 +18,33 @@ import { LiveLoadFailure } from "./preview-contract.ts";
 import { ResumeRefusal } from "./run-state.ts";
 
 /**
+ * A failure the window says in an error toast with no app call's code behind it: a Play or
+ * account action that failed, a refusal the window itself decides. It names which toast it was, so
+ * `error_toast_shown` can tell them apart without its words.
+ */
+export const ToastFailure = {
+  HomeFolder: "home_folder_failed",
+  ItemSale: "item_sale_refused",
+  NativeGameRemove: "native_game_remove_failed",
+  ProfilePicture: "profile_picture_failed",
+  ProfileStyle: "profile_style_failed",
+  ProfileRename: "profile_rename_failed",
+  FriendAction: "friend_action_failed",
+  Remix: "remix_failed",
+  LinkCopy: "link_copy_failed",
+  GenexSignIn: "genex_sign_in_failed",
+  GenexSignInCancel: "genex_sign_in_cancel_failed",
+  AssetAdd: "asset_add_failed",
+  GameLike: "game_like_failed",
+  AvatarRegenerate: "avatar_regenerate_failed",
+  AiBudgetStop: "ai_budget_stop_failed",
+  GamePlayers: "game_players_failed",
+  PackagesInstall: "packages_install_failed",
+  OutOfUsage: "launch_out_of_usage",
+} as const;
+export type ToastFailure = (typeof ToastFailure)[keyof typeof ToastFailure];
+
+/**
  * A code a failure may carry across IPC: one value of a domain's vocabulary, never words. No two
  * vocabularies here share a value, so a code alone says which failure it was (`error_toast_shown`).
  */
@@ -41,7 +68,8 @@ export type StudioErrorCode =
   | PluginStateRefusal
   | EngineSetupFailure
   | AssetInventoryFailure
-  | AnalyticsSaveRefusal;
+  | AnalyticsSaveRefusal
+  | ToastFailure;
 
 /**
  * The vocabularies above, read when first asked for, so a vocabulary's module may itself import
@@ -68,6 +96,7 @@ export const studioErrorVocabularies = (): ReadonlyArray<Readonly<Record<string,
   EngineSetupFailure,
   AssetInventoryFailure,
   AnalyticsSaveRefusal,
+  ToastFailure,
 ];
 
 let known: ReadonlySet<string> | null = null;

@@ -475,6 +475,15 @@ export interface HarnessHostApi {
 
   // — engines —
   "engine.describe": { params: void; result: EngineDescriptor[] };
+  /**
+   * The context `engine` runs `model` with (its default model when none is named), measured when
+   * the engine only estimates it: Ollama loads the model first, as the turn would. Null when it
+   * still cannot say, or for an engine that does not measure.
+   */
+  "engine.measureContext": {
+    params: { engine: string; model?: string | null };
+    result: { contextWindow: number | null };
+  };
   "studio.context": {
     params: void;
     result: {
@@ -778,6 +787,7 @@ export const HostMethod = {
   ObserversCapture: "observers.capture",
   RunExec: "run.exec",
   EngineDescribe: "engine.describe",
+  EngineMeasureContext: "engine.measureContext",
   StudioContext: "studio.context",
   StudioLanguage: "studio.language",
   ContextPolicy: "context.policy",

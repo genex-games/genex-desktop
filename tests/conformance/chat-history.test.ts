@@ -15,7 +15,14 @@ import { EventKind } from "../../src/shared/event-log.ts";
 import { EngineId } from "../../src/shared/providers.ts";
 import { EntryKind, toEntries } from "../../src/renderer/chat-entries.ts";
 import { compactedWords } from "../../src/renderer/words.ts";
-import { filledAfterPage, FOLLOWING_HOLDS, withLiveBatch, withLiveTail } from "../../src/renderer/use-chat-history.ts";
+import {
+  drawsNoMore,
+  filledAfterPage,
+  FOLLOWING_HOLDS,
+  readBehind,
+  withLiveBatch,
+  withLiveTail,
+} from "../../src/renderer/use-chat-history.ts";
 import { RunState, runExecution } from "../../src/shared/run-state.ts";
 import { removeTree } from "../helpers/tmp.ts";
 import type { EventData, EventEnvelope } from "../../src/substrate/types.ts";
@@ -777,7 +784,7 @@ test("the live tail keeps the loaded array when nothing new arrived for this thr
   );
 });
 
-test("a chat following a long Loop holds its newest pages, keeps the run's facts and pages the rest back gap-free", async () => {
+test("a chat following a long Loop holds its newest pages, keeps the run's facts and pages the rest back gap-free, and a chat read elsewhere draws no more past its window", async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "studio-chat-follow-"));
   try {
     const store = await EventStore.open(root);
@@ -799,24 +806,35 @@ test("a chat following a long Loop holds its newest pages, keeps the run's facts
         data: { parts: [{ type: "text", text: `step ${n}` }] },
       },
     });
-    const follow = async (records: number, following: boolean) => {
-      let history = { ...opened, threadId: thread, loading: false, paging: false };
+    type Loaded = typeof opened & { behind?: string };
+    // One batch as the chat's history takes it in (`useLiveTail`): drawn, or read behind what it drew.
+    const takeIn = (history: Loaded, following: boolean): Loaded => {
+      if (drawsNoMore(history, following)) {
+        const after = history.behind ?? history.events.at(-1)?.id ?? "";
+        return readBehind(
+          history,
+          live.filter((e) => e.id > after),
+        );
+      }
+      const loaded = new Set(history.events);
+      const rendered = withLiveTail(history.events, live, thread);
+      return withLiveBatch(
+        history,
+        rendered,
+        rendered.filter((e) => !loaded.has(e)),
+        following,
+      );
+    };
+    const follow = async (records: number, following: boolean, from: Loaded = opened, last?: EventData) => {
+      let history = from;
       let most = 0;
       for (let n = 0; n < records; n += 20) {
-        const { events } = await store.appendEvents(
-          thread,
-          Array.from({ length: 20 }, (_, i) => trace(n + i)),
-        );
+        const batch = Array.from({ length: 20 }, (_, i) => trace(n + i));
+        if (last && n + 20 >= records) batch.push(last);
+        const { events } = await store.appendEvents(thread, batch);
         for (const record of events) {
           live.push(record);
-          const loaded = new Set(history.events);
-          const rendered = withLiveTail(history.events, live, thread);
-          history = withLiveBatch(
-            history,
-            rendered,
-            rendered.filter((e) => !loaded.has(e)),
-            following,
-          );
+          history = takeIn(history, following);
           most = Math.max(most, history.events.length);
         }
       }
@@ -840,12 +858,22 @@ test("a chat following a long Loop holds its newest pages, keeps the run's facts
       "scrolling up reads the dropped records back with no gap",
     );
 
-    const reading = await follow(100, false);
-    assert.equal(
-      reading.history.events.length,
-      live.length,
-      "a reader scrolled up keeps every record since the chat opened",
+    // The reader scrolls up (or clicks in the chat) and leaves it there while the Loop goes on.
+    const finished: EventData = { type: "custom", event_type: CustomEvent.RunFinished, payload: { runId: "loop" } };
+    const reading = await follow(3 * FOLLOWING_HOLDS, false, history, finished);
+    assert.ok(
+      reading.most <= FOLLOWING_HOLDS,
+      `a reader scrolled up held ${reading.most} records: a long Loop's every batch re-read them all`,
     );
+    assert.ok(reading.history.behind, "what the chat no longer draws waits for the reader to come back");
+    assert.equal(reading.history.behind, live.at(-1)?.id, "every record was read into its current-state facts");
+    const now = mergeChatEvents(reading.history.context, reading.history.events);
+    assert.equal(
+      runExecution(now)?.state,
+      RunState.Finished,
+      "the chat knows the run finished while its reader was away",
+    );
+    assert.equal(drawsNoMore(reading.history, true), true, "it stays behind until its newest page is read again");
   } finally {
     await removeTree(root);
   }

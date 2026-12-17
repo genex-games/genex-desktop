@@ -7,6 +7,7 @@
  * it shows the page as last read, with nobody playing (nobody's status is known), the Offline mark
  * by the title, and search and every press waiting for the connection; back online it reads again.
  */
+import { ToastFailure } from "../../shared/error-codes.ts";
 import type { JSX, ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { type PlayFriendsPage, PresenceVisibility, peopleQuery } from "../../shared/play-people.ts";
@@ -193,7 +194,7 @@ function VisibilityCard({ visibility, offline }: { visibility: PresenceVisibilit
   const change = (on: boolean): void => {
     studio()
       .people.setVisibility(on ? PresenceVisibility.Game : PresenceVisibility.Hidden)
-      .catch(() => studio().notify(WORDS.actionFailed, ToastTone.Error));
+      .catch(() => studio().notify(WORDS.actionFailed, ToastTone.Error, ToastFailure.FriendAction));
   };
   return (
     <div className="people-visibility" data-visibility-card>

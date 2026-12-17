@@ -9,8 +9,11 @@ import path from "node:path";
 import { test } from "node:test";
 import { SandboxProblemCode, StudioPlatform, type SandboxProblem, WindowsSetupNeed } from "../../src/shared/boot.ts";
 import { ServiceStartType } from "../../src/substrate/windows-logon-service.ts";
+import { SandboxSetupFailure } from "../../src/shared/boot.ts";
+import { SandboxSetupError } from "../../src/substrate/sandbox-unavailable.ts";
 import {
   installWindowsSandbox,
+  runSrtInstall,
   srtInstallOptions,
   srtWinPath,
   unpackedPath,
@@ -172,4 +175,52 @@ test("a dismissed approval for the sign-in right is a cancelled Set up", async (
 test("a sign-in right Windows would not give fails Set up with its words", async () => {
   const run = steps({ allow: new Error("could not let srt-sandbox sign in: exit 22") });
   await assert.rejects(installWindowsSandbox(problem([WindowsSetupNeed.LogonRight]), run.steps), /exit 22/);
+});
+
+test("a provisioning failure reads what the sandbox user is after it; any other failure and a success read nothing", async () => {
+  const srtWin = (code: string, message: string) => Object.assign(new Error(message), { code });
+  const user = {
+    provisioned: false,
+    inSandboxGroup: true,
+    hiddenFromLogon: false,
+    credPresent: false,
+    sid: "S-1-5-21-9",
+  };
+  let reads = 0;
+  const status = async () => {
+    reads++;
+    return user;
+  };
+  const failed = await runSrtInstall(async () => {
+    throw srtWin("install_user_failed", "srt-win install: sandbox user provisioning failed: ");
+  }, status).catch((error: unknown) => error);
+  assert.ok(failed instanceof SandboxSetupError);
+  assert.equal(failed.code, SandboxSetupFailure.UserNotProvisioned);
+  assert.deepEqual(failed.after, {
+    provisioned: false,
+    inSandboxGroup: true,
+    hiddenFromLogon: false,
+    credPresent: false,
+  });
+  assert.equal(reads, 1);
+  const unread = await runSrtInstall(
+    async () => {
+      throw srtWin("install_user_failed", "srt-win install: sandbox user provisioning failed: ");
+    },
+    async () => {
+      throw new Error("user status failed");
+    },
+  ).catch((error: unknown) => error);
+  assert.ok(unread instanceof SandboxSetupError);
+  assert.equal(unread.after, null, "a status that cannot be read leaves the failure as it was");
+  const wfp = srtWin("install_wfp_failed", "srt-win install: WFP filter install failed: x");
+  await assert.rejects(
+    runSrtInstall(async () => {
+      throw wfp;
+    }, status),
+    (error) => error === wfp,
+  );
+  assert.deepEqual(await runSrtInstall(async () => ({ cancelled: true }), status), { cancelled: true });
+  assert.deepEqual(await runSrtInstall(async () => ({}), status), { cancelled: false });
+  assert.equal(reads, 1, "only a provisioning failure reads the status");
 });

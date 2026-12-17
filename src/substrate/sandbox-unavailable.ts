@@ -9,6 +9,7 @@
  */
 import { accessSync, constants, statSync } from "node:fs";
 import path from "node:path";
+import { errorMessage } from "../shared/errors.ts";
 import {
   type BootFailureCode,
   LINUX_SANDBOX_TOOLS,
@@ -92,12 +93,39 @@ const MESSAGE = {
       'A policy on this PC does not let Genex\'s sandbox user sign in, and Set up could not change that. Ask the PC\'s administrator, or check your security program: the account "srt-sandbox" needs "Allow log on locally" and must not be under "Deny log on locally" (Local Security Policy, User Rights Assignment). Then restart Genex.',
   } satisfies Record<SandboxLaunchCode, string>,
   Setup: {
-    [SandboxSetupFailure.UserNotCreated]: (windowsError: number) =>
+    [SandboxSetupFailure.UserNotCreated]: (windowsError: number | null) =>
       `Windows did not let Genex create the local account its agents run as ("srt-sandbox", Windows error ${windowsError}). A security program, a work or school device policy, or a local password policy can block new accounts. Check your security program, or ask the PC's administrator to allow it, then press Set up again.`,
-    [SandboxSetupFailure.UserNotHidden]: (windowsError: number) =>
+    [SandboxSetupFailure.UserNotHidden]: (windowsError: number | null) =>
       `Windows did not let Genex hide the local account its agents run as ("srt-sandbox") from the sign-in screen (a Winlogon setting in the registry, Windows error ${windowsError}). A security program usually guards that setting: allow Genex in it, or ask the PC's administrator, then press Set up again.`,
-  } satisfies Record<SandboxSetupFailure, (windowsError: number) => string>,
+    [SandboxSetupFailure.UserNotProvisioned]: () =>
+      `Windows did not let Genex finish setting up the local account its agents run as ("srt-sandbox"). A security program, or a work or school device policy, can block it. Restart the PC and press Set up again; if it fails again, check your security program or ask the PC's administrator.`,
+  } satisfies Record<SandboxSetupFailure, (windowsError: number | null) => string>,
+  /** The log's line for a failed Set up, and what the sandbox user is after it when that was read. */
+  SetupFailed: (message: string) => `sandbox setup failed: ${message}`,
+  UserAfter: (after: SandboxUserAfter | null) =>
+    after
+      ? `the sandbox user now: ${[
+          after.provisioned ? "account made" : "no account",
+          after.inSandboxGroup ? "in its group" : "not in its group",
+          after.hiddenFromLogon ? "hidden from sign-in" : "not hidden from sign-in",
+          after.credPresent ? "credential saved" : "no credential",
+        ].join(", ")}`
+      : "the sandbox user now: not read",
 } as const;
+
+/** What srt-win's `user status` says of the sandbox user after a failed provisioning, for the log. */
+export interface SandboxUserAfter {
+  provisioned: boolean;
+  inSandboxGroup: boolean;
+  hiddenFromLogon: boolean;
+  credPresent: boolean;
+}
+
+/** The part of srt-win's `user status` the log keeps after a failed provisioning. */
+export function sandboxUserAfter(status: SandboxUserAfter): SandboxUserAfter {
+  const { provisioned, inSandboxGroup, hiddenFromLogon, credPresent } = status;
+  return { provisioned, inSandboxGroup, hiddenFromLogon, credPresent };
+}
 
 /**
  * Set up of the protected workspace failed for a reason Genex knows: `code` says which, the
@@ -106,30 +134,53 @@ const MESSAGE = {
  */
 export class SandboxSetupError extends Error {
   readonly code: SandboxSetupFailure;
-  readonly windowsError: number;
+  /** The Win32 error srt-win's words name; null when they name none. */
+  readonly windowsError: number | null;
+  /** What the sandbox user is after the failure, when Set up read it; else null. */
+  readonly after: SandboxUserAfter | null;
 
-  constructor(code: SandboxSetupFailure, windowsError: number, detail: string, options?: ErrorOptions) {
+  constructor(
+    code: SandboxSetupFailure,
+    windowsError: number | null,
+    detail: string,
+    options?: ErrorOptions & { after?: SandboxUserAfter | null },
+  ) {
     super(`${MESSAGE.Setup[code](windowsError)} (${detail})`, options);
     this.code = code;
     this.windowsError = windowsError;
+    this.after = options?.after ?? null;
   }
+}
+
+/** Whether `error` is sandbox-runtime's failed provisioning of the sandbox user (srt-win's exit 14). */
+export function isProvisioningFailure(error: unknown): error is Error {
+  return error instanceof Error && "code" in error && error.code === INSTALL_USER_FAILED;
+}
+
+/** The log's line for a failed Set up: its message, and what the sandbox user is after a provisioning failure. */
+export function setupFailureLine(error: unknown): string {
+  const line = MESSAGE.SetupFailed(errorMessage(error));
+  return error instanceof SandboxSetupError ? `${line}; ${MESSAGE.UserAfter(error.after)}` : line;
 }
 
 /**
  * The Set up failure a sandbox-runtime install error stands for, by its `code`; null for any other
  * error. A sandbox user Windows would not create (`NetUserAdd`, with Windows' error, which a field PC
  * answered with 1783 at every try) or would not hide from the sign-in screen (Winlogon's `UserList`,
- * error 5 on a field PC) is one the person, not Genex, can lift.
+ * error 5 on a field PC) is one the person, not Genex, can lift. Any other provisioning failure,
+ * srt-win's words empty or naming a step Genex cannot explain, gets general advice; `after` is what
+ * the sandbox user is after it, for the log.
  */
-export function windowsSetupError(error: unknown): SandboxSetupError | null {
-  if (!(error instanceof Error) || !("code" in error) || error.code !== INSTALL_USER_FAILED) return null;
+export function windowsSetupError(error: unknown, after: SandboxUserAfter | null = null): SandboxSetupError | null {
+  if (!isProvisioningFailure(error)) return null;
+  const detail = error.message.trim();
   // srt-win's provisioning is more than these calls: only their refusals are ones Genex can explain.
   for (const [failure, refusal] of PROVISION_REFUSALS) {
     const windowsError = refusal.exec(error.message)?.[1];
     if (windowsError !== undefined)
-      return new SandboxSetupError(failure, Number(windowsError), error.message, { cause: error });
+      return new SandboxSetupError(failure, Number(windowsError), detail, { cause: error, after });
   }
-  return null;
+  return new SandboxSetupError(SandboxSetupFailure.UserNotProvisioned, null, detail, { cause: error, after });
 }
 
 /** A sandboxed command could not start; `code` says why, the message says what to do. */

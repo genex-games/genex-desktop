@@ -52,6 +52,9 @@ export function engineRpc(core: StudioCore, x: CoreInternals) {
   return {
     // — engines —
     [HostMethod.EngineDescribe]: async () => core.engines.describe(),
+    [HostMethod.EngineMeasureContext]: async (p) => ({
+      contextWindow: await core.engines.measureContext(p.engine, p.model ?? null),
+    }),
     [HostMethod.EngineComplete]: async (p) => completion.complete(p),
     // Stop, reaching into a generation: aborts the thread's in-flight direct completions
     // (all of them when no thread is given — the shutdown and stop-everything paths).

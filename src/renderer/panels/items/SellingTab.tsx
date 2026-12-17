@@ -7,6 +7,7 @@
  * to change it, which opens the item's game's chat with words to finish. Every number is
  * genex.games' own; every press is carried out by main.
  */
+import { ToastFailure } from "../../../shared/error-codes.ts";
 import type { JSX, ReactNode } from "react";
 import { useState } from "react";
 import { isStoreRefused, ItemState, type SellingRow } from "../../../shared/store-items.ts";
@@ -38,7 +39,7 @@ const NONE = "–";
 function change(itemId: string, action: ItemChange): void {
   const app = studio();
   void app.items.change(itemId, action).then((outcome) => {
-    if (isStoreRefused(outcome)) app.notify(itemRefusalWords(outcome.refused), ToastTone.Error);
+    if (isStoreRefused(outcome)) app.notify(itemRefusalWords(outcome.refused), ToastTone.Error, ToastFailure.ItemSale);
   });
 }
 

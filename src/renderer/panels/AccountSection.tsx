@@ -8,6 +8,7 @@
  * (`AccountSignOut`). Signed out: the account card drawn as Assets draws what is being made, one
  * line and Sign in in browser. The account is the app's: the Genex plugin being off changes nothing.
  */
+import { ToastFailure } from "../../shared/error-codes.ts";
 import type { JSX } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { avatarRecipe } from "../../shared/avatar-recipe.ts";
@@ -112,7 +113,7 @@ function usePhotoUpload(): PhotoUpload {
     try {
       await studio().people.setAvatar(await avatarWebp(file));
     } catch {
-      studio().notify(PLAY_WORDS.people.pictureFailed, ToastTone.Error);
+      studio().notify(PLAY_WORDS.people.pictureFailed, ToastTone.Error, ToastFailure.ProfilePicture);
     } finally {
       setBusy(false);
       if (input.current) input.current.value = "";
@@ -179,7 +180,7 @@ function AvatarRow({ me, online }: { me: PlayMe; online: boolean }): JSX.Element
     try {
       await studio().people.setAvatarStyle(style);
     } catch {
-      studio().notify(WORDS.styleFailed, ToastTone.Error);
+      studio().notify(WORDS.styleFailed, ToastTone.Error, ToastFailure.ProfileStyle);
     } finally {
       setBusy(false);
     }
@@ -256,7 +257,7 @@ function NameRow({ me, online }: { me: PlayMe; online: boolean }): JSX.Element {
     try {
       await studio().people.rename(name);
     } catch {
-      studio().notify(PLAY_WORDS.people.renameFailed, ToastTone.Error);
+      studio().notify(PLAY_WORDS.people.renameFailed, ToastTone.Error, ToastFailure.ProfileRename);
     } finally {
       setSaving(false);
     }

@@ -4695,7 +4695,7 @@ export const SANDBOX_SETUP_WORDS = {
   /** Who the allow command is for. */
   allowFor: t("Ubuntu 24.04 and later (AppArmor)"),
   /** Who each install command is for, by `PackageManager`. */
-  system: { apt: "Ubuntu, Debian", dnf: "Fedora" } satisfies Record<PackageManager, string>,
+  system: { apt: "Ubuntu, Debian", dnf: "Fedora", pacman: "Arch, Omarchy" } satisfies Record<PackageManager, string>,
   copy: t("Copy"),
   copied: t("Copied"),
   copyCommand: (system: string) => t("Copy the {system} command", { system }),

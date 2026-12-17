@@ -27,6 +27,7 @@ import {
   sandboxSetupProblem,
   sandboxStartFailureCode,
   windowsProxyPortsError,
+  setupFailureLine,
   windowsSetupError,
   windowsNeedProblem,
   windowsSetupProblem,
@@ -53,6 +54,7 @@ describe("sandbox problem mapping", () => {
       installCommands: [
         { manager: PackageManager.Apt, command: "sudo apt install bubblewrap socat" },
         { manager: PackageManager.Dnf, command: "sudo dnf install bubblewrap socat" },
+        { manager: PackageManager.Pacman, command: "sudo pacman -S bubblewrap socat" },
       ],
       details: ["bubblewrap (bwrap) not installed", "socat not installed"],
     });
@@ -69,7 +71,11 @@ describe("sandbox problem mapping", () => {
     assert.deepEqual(problem?.installCommands, linuxInstallCommands([]));
     assert.deepEqual(
       problem?.installCommands.map((install) => install.command),
-      ["sudo apt install bubblewrap socat ripgrep", "sudo dnf install bubblewrap socat ripgrep"],
+      [
+        "sudo apt install bubblewrap socat ripgrep",
+        "sudo dnf install bubblewrap socat ripgrep",
+        "sudo pacman -S bubblewrap socat ripgrep",
+      ],
     );
   });
 
@@ -237,9 +243,6 @@ describe("Windows proxy ports", () => {
     assert.match(setup.message, /security program/);
     assert.match(setup.message, /NetUserAdd\(srt-sandbox\): 1783\)$/, "srt-win's own words stay, for a report");
     for (const error of [
-      // Provisioning is more than NetUserAdd: a later step's failure is not an account Windows refused.
-      srtWin("install_user_failed", "srt-win install: sandbox user provisioning failed: "),
-      srtWin("install_user_failed", "srt-win install: sandbox user provisioning failed: NetLocalGroupAddMembers: 5"),
       srtWin("install_wfp_failed", "srt-win install: WFP filter install failed: NetUserAdd(srt-sandbox): 1783"),
       new Error("srt-win install: sandbox user provisioning failed: NetUserAdd(srt-sandbox): 1783"),
       "install_user_failed",
@@ -251,6 +254,43 @@ describe("Windows proxy ports", () => {
       sandboxStartFailureCode(new Error("Set up failed", { cause: setup })),
       SandboxSetupFailure.UserNotCreated,
     );
+  });
+
+  // Feedback 12-12 (Windows 10.0.26300): srt-win's provisioning exited 14 three times in 40 s with
+  // nothing after "failed:", and the setup screen showed those words alone.
+  it("a provisioning failure srt-win does not explain still says what to try, and the log what the account is now", () => {
+    const srtWin = (code: string, message: string) => Object.assign(new Error(message), { code });
+    const after = { provisioned: true, inSandboxGroup: true, hiddenFromLogon: false, credPresent: false };
+    for (const words of [
+      "srt-win install: sandbox user provisioning failed: ",
+      // Provisioning is more than NetUserAdd: a later step's failure is not an account Windows refused.
+      "srt-win install: sandbox user provisioning failed: NetLocalGroupAddMembers: 5",
+    ]) {
+      const refused = srtWin("install_user_failed", words);
+      const setup = windowsSetupError(refused, after);
+      assert.ok(setup instanceof SandboxSetupError);
+      assert.equal(setup.code, SandboxSetupFailure.UserNotProvisioned);
+      assert.equal(setup.windowsError, null, "srt-win named no Windows error");
+      assert.equal(setup.cause, refused);
+      assert.match(setup.message, /^Windows did not let Genex finish setting up the local account its agents run as/);
+      assert.match(setup.message, /security program/);
+      assert.ok(setup.message.endsWith(`(${words.trim()})`), "srt-win's own words stay, for a report");
+      assert.equal(sandboxStartFailureCode(setup), SandboxSetupFailure.UserNotProvisioned);
+      assert.equal(
+        setupFailureLine(setup),
+        `sandbox setup failed: ${setup.message}; the sandbox user now: account made, in its group, not hidden from sign-in, no credential`,
+      );
+    }
+    const unread = windowsSetupError(
+      srtWin("install_user_failed", "srt-win install: sandbox user provisioning failed: "),
+    );
+    assert.ok(unread);
+    assert.equal(
+      setupFailureLine(unread),
+      `sandbox setup failed: ${unread.message}; the sandbox user now: not read`,
+      "a status Genex could not read says so",
+    );
+    assert.equal(setupFailureLine(new Error("other")), "sandbox setup failed: other");
   });
 
   // Feedback 12-06 (Windows 10.0.26100): Set up made the account, then Windows refused to hide it from
@@ -270,11 +310,13 @@ describe("Windows proxy ports", () => {
     assert.match(setup.message, /security program/);
     assert.ok(setup.message.endsWith(`(${hidden})`), "srt-win's own words stay, for a report");
     assert.equal(sandboxStartFailureCode(setup), SandboxSetupFailure.UserNotHidden);
-    for (const error of [
-      srtWin("install_user_failed", hidden.replace("SpecialAccounts\\UserList", "Policies\\System")),
-      srtWin("install_wfp_failed", hidden),
-      new Error(hidden),
-    ])
+    const elsewhere = srtWin("install_user_failed", hidden.replace("SpecialAccounts\\UserList", "Policies\\System"));
+    assert.equal(
+      windowsSetupError(elsewhere)?.code,
+      SandboxSetupFailure.UserNotProvisioned,
+      "a refused write of another key is not the sign-in screen's: the advice is general",
+    );
+    for (const error of [srtWin("install_wfp_failed", hidden), new Error(hidden)])
       assert.equal(windowsSetupError(error), null, String(error));
   });
 });

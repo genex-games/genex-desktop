@@ -6,6 +6,7 @@
  * from its 3D file (`use-tile-picture.ts`). A sound plays on its tile when the tile knows its file,
  * and Use adds an asset to one of the person's games.
  */
+import { ToastFailure } from "../../shared/error-codes.ts";
 import type { JSX, RefObject } from "react";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type AssetScope, LibraryKind } from "../../shared/asset-library.ts";
@@ -142,7 +143,7 @@ async function addTo(tile: AssetTile, game: GameProject): Promise<void> {
     await studio().api.assetAdd(game.name, tile.source);
     studio().notify(WORDS.added(game.title), ToastTone.Ok);
   } catch {
-    studio().notify(WORDS.addFailed(game.title), ToastTone.Error);
+    studio().notify(WORDS.addFailed(game.title), ToastTone.Error, ToastFailure.AssetAdd);
   }
 }
 

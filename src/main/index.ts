@@ -314,6 +314,7 @@ import {
   SandboxUnavailableError,
   agentsSetupProblem,
   sandboxStartFailureCode,
+  setupFailureLine,
 } from "../substrate/sandbox-unavailable.ts";
 import { type Painter, paintWhileUsed } from "../substrate/paint-while-used.ts";
 import {
@@ -709,7 +710,7 @@ const bootGate = createBootGate(
   process.platform === StudioPlatform.Windows
     ? {
         installSandbox: installWindowsSandbox,
-        setUpFailed: (err) => studioLog.write("main", `sandbox setup failed: ${errorMessage(err)}`),
+        setUpFailed: (err) => studioLog.write("main", setupFailureLine(err)),
       }
     : {},
 );

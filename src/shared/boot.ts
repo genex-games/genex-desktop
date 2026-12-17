@@ -135,6 +135,12 @@ export const SandboxSetupFailure = {
    * write of Winlogon's `SpecialAccounts\UserList` failed): a security program guarding that key.
    */
   UserNotHidden: "sandbox-user-not-hidden",
+  /**
+   * Windows: srt-win could not finish making that account and named no Windows error Genex can
+   * explain (a field PC's srt-win exited 14 with nothing after "failed:"): the advice is general,
+   * and the log says what the account is after it.
+   */
+  UserNotProvisioned: "sandbox-user-not-provisioned",
 } as const;
 export type SandboxSetupFailure = (typeof SandboxSetupFailure)[keyof typeof SandboxSetupFailure];
 
@@ -235,6 +241,8 @@ export const PackageManager = {
   Apt: "apt",
   /** Fedora and RHEL. */
   Dnf: "dnf",
+  /** Arch and the systems built on it (Omarchy, Manjaro, EndeavourOS). */
+  Pacman: "pacman",
 } as const;
 export type PackageManager = (typeof PackageManager)[keyof typeof PackageManager];
 
@@ -316,8 +324,18 @@ export function toolPackage(tool: SandboxTool): string {
   return TOOL_PACKAGE[tool];
 }
 
-/** The apt and dnf commands that install `tools` (all of them when none is named). */
+/** What each package manager is told to install packages. */
+const INSTALL_VERB = {
+  [PackageManager.Apt]: "install",
+  [PackageManager.Dnf]: "install",
+  [PackageManager.Pacman]: "-S",
+} as const satisfies Record<PackageManager, string>;
+
+/** Each package manager's command that installs `tools` (all of them when none is named). */
 export function linuxInstallCommands(tools: readonly SandboxTool[]): InstallCommand[] {
   const packages = (tools.length ? tools : LINUX_SANDBOX_TOOLS).map(toolPackage).join(" ");
-  return Object.values(PackageManager).map((manager) => ({ manager, command: `sudo ${manager} install ${packages}` }));
+  return Object.values(PackageManager).map((manager) => ({
+    manager,
+    command: `sudo ${manager} ${INSTALL_VERB[manager]} ${packages}`,
+  }));
 }

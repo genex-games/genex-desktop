@@ -151,11 +151,12 @@ export interface EventStoreOptions {
   /** Where recovery reports what it refused to do. */
   warn?: (message: string) => void;
   /**
-   * Applied to every string of every appended event before it is written, returned or announced
-   * (`redactDeep`): the log is durable and replayed, so a credential an agent printed must not
-   * reach it. Studio's core passes its `secretRedactor`; the store itself knows no secrets.
+   * The redactor of one appended batch, asked for once per batch and applied to every string of
+   * its events before they are written, returned or announced (`redactDeep`): the log is durable
+   * and replayed, so a credential an agent printed must not reach it. Studio's core passes a
+   * `heldRedactor` of the secrets held then; the store itself knows no secrets.
    */
-  redact?: (text: string) => string;
+  redact?: () => (text: string) => string;
 }
 
 export class EventStore {
@@ -189,7 +190,7 @@ export class EventStore {
   readonly #now: () => number;
   readonly #ids: Uuidv7Generator;
   readonly #warn: (message: string) => void;
-  readonly #redact: ((text: string) => string) | undefined;
+  readonly #redact: (() => (text: string) => string) | undefined;
 
   constructor(root: string, agentId: string, options: EventStoreOptions = {}) {
     this.root = root;
@@ -501,7 +502,7 @@ export class EventStore {
       const head = await this.head(threadId);
       return { latestEventId: head ?? "", events: [] };
     }
-    const redact = this.#redact;
+    const redact = this.#redact?.();
     const events = redact ? batch.map((data) => redactDeep(data, redact)) : batch;
     return this.#lock.run(() => this.#writeBatch(threadId, events, options));
   }

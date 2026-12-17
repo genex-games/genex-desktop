@@ -7,6 +7,7 @@
  * Planner starts writing (`launch.ts` holds the steps). Once the game's own chat has the message,
  * home fades away over it, so the swap underneath is never seen.
  */
+import { ToastFailure } from "../../shared/error-codes.ts";
 import type { JSX } from "react";
 import { useEffect, useRef, useState } from "react";
 import type { GameLocation } from "../../shared/game-project.ts";
@@ -181,7 +182,7 @@ function HomeScreen({
               location={location}
               onLocation={setLocation}
               onInspect={(inspection) => dialogs.dispatch({ type: "picked", inspection })}
-              onProblem={(words) => app.notify(words, ToastTone.Error)}
+              onProblem={(words) => app.notify(words, ToastTone.Error, ToastFailure.HomeFolder)}
             />
             {/* Only while the box is empty or still holds a suggestion: it never replaces the user's words. */}
             <button

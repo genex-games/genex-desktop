@@ -156,7 +156,19 @@ counters carry the regression gates.
   what the dropped records say about now, and scrolling up pages them back as on open. It never
   keeps fewer records than it last paged in to fill its height (`followingWindow`): a Loop's
   newest pages draw a few short tool rows, and a chat that dropped them read them back after
-  every batch.
+  every batch. A chat whose reader is elsewhere (scrolled up, or clicked in it) draws no more
+  once it holds as much (`drawsNoMore`): what comes is read into its current-state facts only,
+  "Jump to latest" shows, and its newest page is read again when the reader comes back
+  (`catchUp`). It had kept every record since, and two days of a Loop cost 150–250 ms a batch.
+  Earlier pages load at most `READ_AHEAD_PAGES` in a row until the reader's own wheel, pointer
+  or keys move (`readsAhead` in `chat/transcript-window.ts`): a page of a Loop's traces is a row
+  or two, so the loaded top stayed within reach and one scroll read 48 pages.
+- The open chat finds a rewind among only the records a batch added (`rewindScan`), not its
+  whole log again. The terminal dock's handle takes its largest height from a `ResizeObserver`,
+  not a layout read while drawing: the hidden dock draws again with every batch.
+- The core's log redactor reads the held secrets once per appended batch (`heldRedactor` in
+  `shared/redact.ts`), not once for every string: each read walked the whole environment, and a
+  long Loop's builder records kept the main process busy with nothing else.
 - The Builds stage reads its chat's whole log once (`watchThread` in `state/event-log.ts`). When
   it leaves a game, that log stays whole while the released logs fit `RELEASED_RECORDS_MAX`
   records, so switching between two games with long Loops does not read either from disk again.
