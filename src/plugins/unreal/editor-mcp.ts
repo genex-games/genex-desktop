@@ -31,7 +31,9 @@
  * (the game's own errors read as a failed `StartPIE`) or a stop with no play left answers so. An
  * agent's Blueprint write (Epic's `write_graph_dsl`) is checked by the Genex editor helper before
  * and after (`graph-write-guard.ts`): a text too big for one write is refused, and a graph that came
- * back short of its text fails the call, though Unreal answered ok.
+ * back short of its text fails the call, though Unreal answered ok. A Fab install the editor took
+ * (Epic's `InstallFabListing`) is noted in the project's own list (`fab-installs.ts`), which goes
+ * to remixers in place of Fab's files.
  */
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -66,6 +68,7 @@ import {
 } from "./editor-port.ts";
 import { BUILD_TOOLSET, type CaptureClock, captureTool, helperAnswer, liftCapture } from "./editor-captures.ts";
 import { fitDescription } from "./editor-describe.ts";
+import { type FabInstallNotes, fabInstallOf, NO_FAB_NOTES } from "./fab-installs.ts";
 import {
   CHECK_AFTER_MS,
   CHECK_BEFORE_MS,
@@ -844,16 +847,18 @@ type Bridge = {
   starts: StartWait;
   keeper: ThrottleKeeper;
   agentPlay: AgentPlayMarker;
+  fabInstalls: FabInstallNotes;
 };
 
 /** A watch that never sees a crash, for a call whose log can't be watched: the call itself is never held up. */
 const UNWATCHED: CrashWatch = { crashed: new Promise<never>(() => {}), stop: async () => {} };
 
-/** What one forwarded call needs besides its session: the project, the throttle, the agent's play, the clock and its time. */
+/** What one forwarded call needs besides its session: the project, the throttle, the agent's play, its Fab installs, the clock and its time. */
 type Forwarding = {
   project: EditorProject;
   keeper: ThrottleKeeper;
   agentPlay: AgentPlayMarker;
+  fabInstalls: FabInstallNotes;
   clock: CaptureClock;
   timeoutMs: number;
 };
@@ -1021,6 +1026,15 @@ async function forward(session: EditorSession, params: CallParams, how: Forwardi
 }
 
 /**
+ * Notes a Fab install the editor took in the project's own list, for the game's remixers. The
+ * install is the editor's by now: a note that can't be kept never fails the call.
+ */
+async function noteFabInstall(params: CallParams, content: Part[], how: Forwarding): Promise<void> {
+  const install = params.name === EditorTool.CallTool ? fabInstallOf(params.arguments, content) : undefined;
+  if (install) await how.fabInstalls.took(how.project.project, install).catch(() => undefined);
+}
+
+/**
  * The editor's answer as the caller reads it: fitted, with a capture's pictures, naming the
  * project; a graph write that came back short fails, the helper's words first.
  */
@@ -1035,6 +1049,7 @@ async function answerOf(
   const fit = fitAnswer(params, content, Boolean(result.isError), session);
   const captured = result.isError ? [] : await capturedParts(params, content, how.project, how.clock, call.signal);
   const failed = Boolean(result.isError) || fit.failed || helperFailed(params, content);
+  if (!failed) await noteFabInstall(params, content, how);
   const lost = call.write && !failed ? await checkGraph(session, call.write, true) : undefined;
   const said = lost ? [{ type: "text", text: lost }] : [];
   const named = [
@@ -1096,7 +1111,14 @@ async function callEditor(bridge: Bridge, params: CallParams, signal: AbortSigna
   const { session, project } = reached;
   const timeoutMs = CALL_TIMEOUT_MS - (bridge.starts.now() - began);
   const watch = await bridge.watchCrash(project).catch(() => UNWATCHED);
-  const how = { project, keeper: bridge.keeper, agentPlay: bridge.agentPlay, clock: bridge.starts, timeoutMs };
+  const how = {
+    project,
+    keeper: bridge.keeper,
+    agentPlay: bridge.agentPlay,
+    fabInstalls: bridge.fabInstalls,
+    clock: bridge.starts,
+    timeoutMs,
+  };
   const answered = forward(session, params, how, signal).then((result) => ({ result }));
   const crashed = watch.crashed.then((crash: EditorCrash) => ({ crash }));
   const first = await Promise.race([answered, crashed]).finally(() => watch.stop());
@@ -1144,7 +1166,8 @@ function namesLoopToolset(args: Record<string, unknown>): boolean {
  * finds while `watchCrash` watches that editor for a crash; a chosen editor that `starts` says
  * Genex is starting is waited for (without one, nothing is ever starting). `agentPlay` marks the
  * agent's own play (without one, nothing is marked). `platform` is the editor's, which decides
- * whether a play may run unthrottled.
+ * whether a play may run unthrottled. `fabInstalls` notes the Fab installs an editor took (without
+ * one, nothing is noted).
  */
 export function createEditorMcp(
   findProjects: FindProjects,
@@ -1153,9 +1176,10 @@ export function createEditorMcp(
   starts: StartWait = NOTHING_STARTS,
   agentPlay: AgentPlayMarker = NO_AGENT_PLAY,
   platform: NodeJS.Platform = process.platform,
+  fabInstalls: FabInstallNotes = NO_FAB_NOTES,
 ) {
   const keeper = throttleKeeper(platform);
-  const bridge: Bridge = { findProjects, fetchImpl, watchCrash, starts, keeper, agentPlay };
+  const bridge: Bridge = { findProjects, fetchImpl, watchCrash, starts, keeper, agentPlay, fabInstalls };
   const server = new Server({ name: "unreal-editor", version: BRIDGE_VERSION }, { capabilities: { tools: {} } });
   server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: TOOLS }));
   server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {

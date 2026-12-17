@@ -2,7 +2,8 @@
  * A game's project as remixers get it: Studio copies the files the game's own git would keep into a
  * folder of its own, which the Genex CLI pushes as the game's source. History, Studio's and Genex's
  * folders, packages, agent settings, secrets and an engine's caches and builds never go; neither does
- * a link, or a path the agents wrote that leads out of the game. A project bigger than Genex keeps is
+ * a link, or a path the agents wrote that leads out of the game, or what an Unreal project got from
+ * Fab (its licence lets a game ship those files, not hand them on). A project bigger than Genex keeps is
  * refused with nothing copied, and a file big enough to trip the upload limit goes to Git LFS by name.
  * A build on Genex gets the game's Unreal project alone, and no limit of Studio's: Genex decides.
  */
@@ -147,6 +148,56 @@ describe("a game's project staged for remixing", () => {
       "unity/ProjectSettings/ProjectVersion.txt",
       "web/Library/readme.md",
     ]);
+  });
+
+  it("leaves what an Unreal project got from Fab with its owner, and takes the list of it and everything else", async () => {
+    // Fab's licence lets a game ship what it installs, not hand the files on: a remixer installs them again.
+    const left = [
+      "unreal/Content/Fab/Megascans/3D/Icelandic_Porous_Rock_sjzoo/Low/sjzoo_tier_3/StaticMeshes/sjzoo_tier_3.uasset",
+      "unreal/Content/Fab/Materials/M_MS_Base.uasset",
+      "unreal/Content/Fab/Sci_Fi_Crate/Crate.uasset",
+      "unreal/Content/Fab/MetaHuman/Ada/BP_Ada.uasset",
+      "unreal/Plugins/Marketplace/PaidTool/PaidTool.uplugin",
+      "unreal/Plugins/Marketplace/PaidTool/Source/PaidTool/Private/PaidTool.cpp",
+      "second/Content/Fab/Rock.uasset",
+    ];
+    const kept = [
+      "unreal/Strike.uproject",
+      "unreal/fab-installs.json",
+      "unreal/Content/Maps/Arena.umap",
+      // Names that only look like Fab's folders are the game's own.
+      "unreal/Content/Fabric/Cloth.uasset",
+      "unreal/Content/Props/Fab/Chair.uasset",
+      "unreal/Content/Fab.uasset",
+      "unreal/Content/fab-notes.md",
+      "unreal/Plugins/MarketplaceTools/MarketplaceTools.uplugin",
+      "unreal/Plugins/Fx/Fx.uplugin",
+      "unreal/Source/Strike/Fab/Store.cpp",
+      "second/Second.uproject",
+      // Outside an Unreal project nothing is Fab's: a web game's own folders stay.
+      "Content/Fab/readme.md",
+      "web/Content/Fab/logo.png",
+      "web/Plugins/Marketplace/index.js",
+    ];
+    const files = Object.fromEntries([...left, ...kept].map((file) => [file, "x"]));
+    const { game, dest } = await gameWith(files);
+    const staged = await stageRemixSource(game, dest, listing(Object.keys(files)));
+    const copied = await filesIn(dest);
+    for (const file of left) assert.equal(copied.includes(file), false, `${file} went to remixers`);
+    assert.deepEqual(copied, [".gitattributes", ...kept].sort());
+    assert.equal(staged.files, kept.length, "what stayed behind is not counted against the limit");
+  });
+
+  it("leaves Fab's folders out for an Unreal project at the top of the game too", async () => {
+    const files = {
+      "Strike.uproject": "{}",
+      "Content/Maps/Arena.umap": "map",
+      "Content/Fab/Sci_Fi_Crate/Crate.uasset": "fab",
+      "Plugins/Marketplace/PaidTool/PaidTool.uplugin": "{}",
+    };
+    const { game, dest } = await gameWith(files);
+    await stageRemixSource(game, dest, listing(Object.keys(files)));
+    assert.deepEqual(await filesIn(dest), [".gitattributes", "Content/Maps/Arena.umap", "Strike.uproject"]);
   });
 
   it("leaves an engine game's asset copies and proof screenshots out, but never a web game's or a Godot project's at the top", async () => {
@@ -383,6 +434,25 @@ describe("a game's project staged for a build on Genex", () => {
       "Strike.uproject",
     ]);
     assert.equal(staged.files, 7);
+  });
+
+  it("keeps what the project got from Fab: the cook needs it, and the copy goes only to the build", async () => {
+    const files = {
+      ...unrealGame,
+      "unreal/Content/Fab/Megascans/3D/Rock/Low/Rock.uasset": "fab",
+      "unreal/Plugins/Marketplace/PaidTool/PaidTool.uplugin": "{}",
+      "unreal/fab-installs.json": "{}",
+    };
+    const { game, dest } = await gameWith(files);
+    await stageBuildSource(game, dest, listing(Object.keys(files)));
+    assert.deepEqual(await filesIn(dest), [
+      "Config/DefaultGame.ini",
+      "Content/Fab/Megascans/3D/Rock/Low/Rock.uasset",
+      "Content/Maps/Arena.umap",
+      "Plugins/Marketplace/PaidTool/PaidTool.uplugin",
+      "Strike.uproject",
+      "fab-installs.json",
+    ]);
   });
 
   it("reads what git itself ignores, and a remix of the same game still leaves it out", async () => {

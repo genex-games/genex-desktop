@@ -27,6 +27,7 @@ import {
 } from "../../src/plugins/unreal/editor-mcp.ts";
 import { fitDescription } from "../../src/plugins/unreal/editor-describe.ts";
 import { editorEndpoint } from "../../src/plugins/unreal/editor-port.ts";
+import { FAB_TOOLSET, type FabInstall, type FabInstallNotes } from "../../src/plugins/unreal/fab-installs.ts";
 import { EditorStart, editorStart } from "../../src/plugins/unreal/editor-status.ts";
 import { decodePng, encodePng } from "../../src/plugins/unreal/tone.ts";
 import { tmpDir } from "../helpers/tmp.ts";
@@ -198,10 +199,11 @@ async function connected(
   starts?: StartWait,
   platform?: NodeJS.Platform,
   agentPlay?: AgentPlayMarker,
+  fabInstalls?: FabInstallNotes,
 ) {
   const projects = Array.isArray(found) ? { chosen: found[0], setUp: found } : found;
   const logs = watch ?? logCrashWatcher(await quietHome, "darwin", POLL_MS);
-  const bridge = createEditorMcp(async () => projects, fetchImpl, logs, starts, agentPlay, platform);
+  const bridge = createEditorMcp(async () => projects, fetchImpl, logs, starts, agentPlay, platform, fabInstalls);
   const [local, hosted] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "studio-test", version: "1" });
   await bridge.server.connect(hosted);
@@ -615,6 +617,77 @@ test("a play start that fails, or the bridge closing mid-test, puts the user's s
   await second.close();
   assert.equal(abandoned.settings.throttle, true);
   assert.equal(abandoned.calls().at(-1), "set_properties");
+});
+
+const ROCK: FabInstall = { listingId: "5fc66c1c", assetFormat: "gltf", title: "Icelandic Porous Rock", fileId: "low" };
+/** Epic's answer to a Fab tool: one JSON text inside `returnValue`. */
+const fabAnswer = (status: string) => ({ returnValue: JSON.stringify({ ...ROCK, status, message: "…" }) });
+const fabCall = (tool_name: string, args: Record<string, unknown> = ROCK) => ({
+  name: EditorTool.CallTool,
+  arguments: { toolset_name: FAB_TOOLSET, tool_name, arguments: args },
+});
+
+test("a Fab install the editor took is noted for the project it went into, and nothing else is", async () => {
+  const noted: Array<{ project: string; install: FabInstall }> = [];
+  const notes: FabInstallNotes = { took: async (project, install) => void noted.push({ project, install }) };
+  const answers: unknown[] = [
+    fabAnswer("choose-file"),
+    fabAnswer("handed-to-editor"),
+    fabAnswer("already-in-progress"),
+    new Refusal("Not signed in to Fab. Use fab_sign_in to sign in, then try again."),
+    fabAnswer("handed-to-editor"),
+  ];
+  const unreal = editor(() => answers.shift());
+  const { client, close } = await connected(
+    unreal.fetchImpl,
+    [DRIFT],
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    notes,
+  );
+  try {
+    const { fileId: _file, ...unpicked } = ROCK;
+    const choose: any = await client.callTool(fabCall("InstallFabListing", unpicked));
+    assert.match(textOf(choose), /choose-file/, "the agent reads Unreal's own answer");
+    assert.deepEqual(noted, [], "a file still to choose installed nothing");
+
+    const taken: any = await client.callTool(fabCall("InstallFabListing"));
+    assert.notEqual(taken.isError, true, textOf(taken));
+    assert.match(textOf(taken), /handed-to-editor/, "the answer goes to the agent as Unreal gave it");
+    assert.deepEqual(noted, [{ project: DRIFT.project, install: ROCK }]);
+
+    await client.callTool(fabCall("InstallFabListing"));
+    const refused: any = await client.callTool(fabCall("InstallFabListing"));
+    assert.equal(refused.isError, true);
+    await client.callTool(fabCall("SearchFabListings", { keywords: "handed-to-editor" }));
+    assert.equal(noted.length, 1, "a running download, a refusal and a search note nothing");
+  } finally {
+    await close();
+  }
+});
+
+test("a Fab install is answered though its note can't be kept, and a bridge without a list notes nothing", async () => {
+  const failing: FabInstallNotes = { took: () => Promise.reject(new Error("the disk is full")) };
+  for (const notes of [failing, undefined]) {
+    const unreal = editor(() => fabAnswer("handed-to-editor"));
+    const { client, close } = await connected(
+      unreal.fetchImpl,
+      [DRIFT],
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      notes,
+    );
+    try {
+      const taken: any = await client.callTool(fabCall("InstallFabListing"));
+      assert.match(textOf(taken), /handed-to-editor/);
+    } finally {
+      await close();
+    }
+  }
 });
 
 /** A mark of the agent's play that records what the bridge did with it. */
