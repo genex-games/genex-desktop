@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { setTimeout } from "node:timers/promises";
-import { readFile, rm, mkdtemp } from "node:fs/promises";
+import { readFile, rm, mkdtemp, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
@@ -205,7 +205,7 @@ describe("Installing a native runtime on this computer", () => {
         },
         () => {},
       );
-    return { call, close: () => rm(root, { recursive: true, force: true }) };
+    return { root, call, close: () => rm(root, { recursive: true, force: true }) };
   }
 
   it("answers the download pinned for this computer, and none where none is pinned", async () => {
@@ -259,6 +259,23 @@ describe("Installing a native runtime on this computer", () => {
       });
       const ended = await waitForEnd(pc.call);
       assert.equal(ended.phase, "failed", "the action's spent deadline did not cancel it");
+    } finally {
+      await pc.close();
+    }
+  });
+
+  it("answers a detached download only once its install record says it started, so the next read shows it", async () => {
+    // The card reads the record as the action answers and follows a download only once it says so.
+    const unreachable = { url: "https://127.0.0.1:9/tool.zip", bytes: 1024, unpackedBytes: 1024 };
+    const pc = await service("win32-x64", unreachable);
+    try {
+      const stopped = { runtime: "tool", phase: "cancelled", completed: 512, total: 1024, active: false };
+      const before = { ...stopped, updatedAt: "2026-01-01T00:00:00.000Z" };
+      await writeFile(path.join(pc.root, "runtime-install-tool.json"), JSON.stringify(before));
+      assert.deepEqual(await pc.call("runtime.install", "action", { detach: true }), { started: true });
+      const job = (await pc.call("runtime.installation")) as { updatedAt: string };
+      assert.notEqual(job.updatedAt, before.updatedAt, "the record is this download's, not the stopped one's");
+      await waitForEnd(pc.call);
     } finally {
       await pc.close();
     }

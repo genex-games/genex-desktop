@@ -838,13 +838,18 @@ export class PluginNativeServices {
     // An agent's call, or an action that asks to detach, answers once the download starts, so its
     // own deadline never cuts a download of gigabytes short; Stop (`runtime.cancelInstall`) ends it.
     const detached = invocation.method === Invocation.Tool || args?.detach === true;
+    let recorded: Promise<void> | undefined;
     if (!this.#installing.has(key)) {
       const controller = new AbortController();
       const signal = detached ? controller.signal : AbortSignal.any([invocation.signal, controller.signal]);
+      let onRecorded = (): void => {};
+      recorded = new Promise<void>((resolve) => {
+        onRecorded = resolve;
+      });
       this.#installControllers.set(key, controller);
       this.#installing.set(
         key,
-        this.#install(runtime, install, root, owner, signal, emit).finally(() => {
+        this.#install(runtime, install, root, owner, signal, emit, onRecorded).finally(() => {
           this.#installing.delete(key);
           this.#installControllers.delete(key);
         }),
@@ -853,7 +858,12 @@ export class PluginNativeServices {
     const installing = this.#installing.get(key);
     if (!detached) return installing;
     // The install record says how it ended (`runtime.installation`), so nobody waits on it here.
-    installing?.catch(() => {});
+    const settled = installing?.then(
+      () => {},
+      () => {},
+    );
+    // Only answer once the record says this download runs, so the next read of it shows the download.
+    if (recorded) await Promise.race([recorded, settled]);
     return { started: true };
   }
   /**
@@ -1118,6 +1128,7 @@ export class PluginNativeServices {
     owner: RuntimeOwner,
     signal: AbortSignal,
     emit: Emit,
+    onRecorded: () => void = () => {},
   ): Promise<PluginNativeStatus> {
     const downloads = path.join(root, "runtime-downloads");
     const recorder = installRecorder(
@@ -1138,6 +1149,7 @@ export class PluginNativeServices {
     try {
       recorder.progress(InstallPhase.Preflight);
       await recorder.flush();
+      onRecorded();
       await mkdir(downloads, { recursive: true });
       const { archive, sources } = await fetchPinned(install, root, downloads, destination, signal, recorder.progress);
       await recorder.flush();

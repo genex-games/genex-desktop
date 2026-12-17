@@ -7385,6 +7385,7 @@ export default {
   "TRELLIS.2 by Microsoft, free to use in your games": "TRELLIS.2 de Microsoft, puedes usarlo en tus juegos",
   "The download stopped: {error}": "La descarga se detuvo: {error}",
   "The download was cut off": "La descarga se interrumpió",
+  "Stopped · {done} of {total}": "Detenida · {done} de {total}",
   "What it can make": "Lo que puede crear",
   "Z-Image Turbo by Alibaba, free for any use": "Z-Image Turbo de Alibaba, libre para cualquier uso",
   "{engine} couldn’t start: {detail}": "{engine} no pudo iniciarse: {detail}",

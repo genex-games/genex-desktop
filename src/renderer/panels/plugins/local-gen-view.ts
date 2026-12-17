@@ -30,7 +30,7 @@ export interface LocalGenRowView {
   step: LocalGenStep;
   /** The whole download for this computer, model files included; 0 when there is none. */
   bytes: number;
-  /** Downloading: how far, and whether it is unpacking and checking what it downloaded. */
+  /** Downloading, or stopped by the person: how far; and whether it is unpacking and checking what it downloaded. */
   done?: number;
   total?: number;
   installing?: boolean;
@@ -38,6 +38,8 @@ export interface LocalGenRowView {
   error?: string;
   /** Retry: Genex closed mid-download, so the row says so and its button continues where it stopped. */
   interrupted?: boolean;
+  /** Retry: the person pressed Stop; `done` of `total` are kept and its button continues from there. */
+  paused?: boolean;
   /** Download: Genex couldn't read this PC's graphics card, so the row says what it needs. */
   unsure?: boolean;
 }
@@ -67,6 +69,9 @@ export function localGenRowView(row: LocalGenRow): LocalGenRowView {
   if (!bytes) return { step: LocalGenStep.Unavailable, bytes };
   // Cut off when Genex closed: the installer's own note is for developers, and the bytes it kept resume.
   if (job?.phase === InstallPhase.Interrupted) return { step: LocalGenStep.Retry, bytes, interrupted: true };
+  // Stopped by the person: the bytes it got are kept and resume; stopped before any, it simply starts over.
+  if (job?.phase === InstallPhase.Cancelled && job.completed > 0)
+    return { step: LocalGenStep.Retry, bytes, paused: true, done: job.completed, total: job.total };
   if (job && STOPPED_ON_ERROR.has(job.phase)) return { step: LocalGenStep.Retry, bytes, error: job.error ?? "" };
   return { step: LocalGenStep.Download, bytes, unsure: row.fit === LocalGenFit.Unknown };
 }

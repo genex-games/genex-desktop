@@ -83,6 +83,17 @@ describe("A row of Local AI's card", () => {
     assert.equal(cutOff.error, undefined, "no installer text reaches the row");
     assert.equal(localGenRowView(row({ job: { phase: "failed", error: "No space left" } })).interrupted, undefined);
   });
+
+  it("says how far a download the person stopped got, and continues it; one stopped before any byte starts over", () => {
+    const stopped = localGenRowView(row({ job: { phase: "cancelled", completed: 1.3 * GB, total: 6.3 * GB } }));
+    assert.equal(stopped.step, LocalGenStep.Retry);
+    assert.equal(stopped.paused, true, "its button continues the download");
+    assert.equal(stopped.done, 1.3 * GB);
+    assert.equal(stopped.total, 6.3 * GB);
+    assert.equal(stopped.error, undefined);
+    const early = localGenRowView(row({ job: { phase: "cancelled", completed: 0, total: 6.3 * GB } }));
+    assert.equal(early.step, LocalGenStep.Download);
+  });
 });
 
 describe("A download's time left", () => {

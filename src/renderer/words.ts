@@ -4974,6 +4974,7 @@ export const PLUGINS_WORDS = {
     installing: t("Installing…"),
     stopped: (error: string) => t("The download stopped: {error}", { error }),
     cutOff: t("The download was cut off"),
+    paused: (done: string, total: string) => t("Stopped · {done} of {total}", { done, total }),
     broken: (engine: string, detail: string) => t("{engine} couldn’t start: {detail}", { engine, detail }),
     tooWeakPcPictures: (gb: number) =>
       t("Needs a graphics card from {gb} GB. Genex cloud makes pictures instead.", { gb }),

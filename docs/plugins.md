@@ -4393,7 +4393,8 @@ from the person's confirmed action, or from an agent's tool of the same name tha
 answers `{started: true}` as the download starts and the installation record says how it ended,
 since a call's deadline must not cut the download short. An action waits for the download, up to
 30 minutes, unless it passes `detach: true` and answers the same way (Local AI game dev tools'
-Download, whose gigabytes take longer); its panel follows `runtime.installation`. An agent cannot choose a binary, download
+Download, whose gigabytes take longer); its panel follows `runtime.installation`, which already
+says the download runs when either answers. An agent cannot choose a binary, download
 URL or installation action: either way the manifest's pinned one is installed.
 
 A runtime may declare `platforms: [{platform: "win32-x64", candidates: [...]}]`, using the same

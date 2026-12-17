@@ -118,6 +118,20 @@ function nextSpeed(
   return speed === before?.speed && before ? { ...before, leftMs } : { ...now, speed, leftMs };
 }
 
+/** A running download's line: how far and how long is left, or that it is installing. */
+function downloadingLine(view: LocalGenRowView, leftMs: number | null): string {
+  if (view.installing) return WORDS.installing;
+  const done = sizeWords(view.done ?? 0);
+  const total = sizeWords(view.total ?? 0);
+  return leftMs === null ? WORDS.downloading(done, total) : WORDS.downloadingLeft(done, total, leftWords(leftMs));
+}
+
+/** A download that ended short: stopped by the person, cut off by Genex closing, or stopped on an error. */
+function retryLine(view: LocalGenRowView): string {
+  if (view.paused) return WORDS.paused(sizeWords(view.done ?? 0), sizeWords(view.total ?? 0));
+  return view.interrupted ? WORDS.cutOff : WORDS.stopped(view.error ?? "");
+}
+
 /** The row's line under its name. */
 function rowLine(kind: LocalGenKind, view: LocalGenRowView, status: LocalGenStatus, leftMs: number | null): string {
   const words = KINDS[kind];
@@ -125,14 +139,10 @@ function rowLine(kind: LocalGenKind, view: LocalGenRowView, status: LocalGenStat
   switch (view.step) {
     case LocalGenStep.Ready:
       return words.ready;
-    case LocalGenStep.Downloading: {
-      if (view.installing) return WORDS.installing;
-      const done = sizeWords(view.done ?? 0);
-      const total = sizeWords(view.total ?? 0);
-      return leftMs === null ? WORDS.downloading(done, total) : WORDS.downloadingLeft(done, total, leftWords(leftMs));
-    }
+    case LocalGenStep.Downloading:
+      return downloadingLine(view, leftMs);
     case LocalGenStep.Retry:
-      return view.interrupted ? WORDS.cutOff : WORDS.stopped(view.error ?? "");
+      return retryLine(view);
     case LocalGenStep.Broken:
       return WORDS.broken(words.engine, view.error ?? "");
     case LocalGenStep.TooWeak:
@@ -154,7 +164,7 @@ function RowEnd({ kind, view, act }: { kind: LocalGenKind; view: LocalGenRowView
   );
   if (view.step === LocalGenStep.Download) return press(actions.download, WORDS.download, true);
   if (view.step === LocalGenStep.Retry)
-    return press(actions.download, view.interrupted ? WORDS.continue : WORDS.retry, true);
+    return press(actions.download, view.interrupted || view.paused ? WORDS.continue : WORDS.retry, true);
   if (view.step === LocalGenStep.Downloading) return press(actions.stop, WORDS.stop);
   if (view.step === LocalGenStep.Broken && view.bytes) return press(actions.download, WORDS.downloadAgain);
   if (view.step !== LocalGenStep.Ready) return null;

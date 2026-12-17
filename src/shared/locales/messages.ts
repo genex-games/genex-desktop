@@ -3805,6 +3805,7 @@ export const MESSAGES = [
   "Stopped getting Roblox Studio. Anything Roblox's installer already put on this computer stays.",
   "Stopped play",
   "Stopped waiting. Send a message to go on once it's ready.",
+  "Stopped · {done} of {total}",
   "Stopped.",
   "Stopped. Everything built so far is kept.",
   "Stopped. Finished edits are preserved; send a message to continue.",
