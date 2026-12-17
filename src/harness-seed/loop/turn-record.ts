@@ -51,6 +51,8 @@ export const TurnFailureCode = {
   HostDeadline: "host_deadline",
   /** The engine's call failed (its kind is on the turn's `completion_call`). */
   Engine: "engine",
+  /** The model answered with neither words nor a tool call, and again when asked once more. */
+  EmptyReply: "empty_reply",
   /** Anything else the harness's own code threw (`name` is its error's type). */
   Harness: "harness",
 } as const;
