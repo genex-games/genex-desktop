@@ -99,6 +99,8 @@ version-free names: `Genex.dmg`, byte-identical copies of the Linux packages
 Windows ships, `Genex-Setup.exe`. A draft missing one is refused (`assertStableDownloads`).
 The Linux zip is a portable folder: after the makers, `scripts/package-linux-zip.cjs` adds
 `README.txt`, `genex.png` and `install.sh` (a per-user launcher entry, no root) beside the app.
+`build/linux/aur/PKGBUILD` is the source of the AUR package `genex-bin`, which repackages the
+released `.deb`: a release bumps its `pkgver` and checksum by hand until a job does.
 GitHub's `latest` is the newest full release, never a prerelease. Existing public assets and drafts from
 a different source cannot be replaced. The owner merges the version bump into `main`, and
 `tag-release.yml` creates the matching annotated tag on that commit and dispatches `release.yml`

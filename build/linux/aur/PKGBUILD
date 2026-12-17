@@ -1,0 +1,25 @@
+# Maintainer: Genex contributors <https://github.com/genex-games/genex-desktop/issues>
+pkgname=genex-bin
+pkgver=0.2.15
+pkgrel=1
+pkgdesc="AI game studio: coding agents build games in Unreal Engine, Unity, Godot, Roblox and Three.js"
+arch=('x86_64')
+url="https://github.com/genex-games/genex-desktop"
+license=('MIT')
+depends=('gtk3' 'libnotify' 'nss' 'xdg-utils' 'at-spi2-core' 'libdrm' 'mesa' 'libxcb'
+         'libsecret' 'alsa-lib' 'bubblewrap' 'socat' 'ripgrep')
+optdepends=('gnome-keyring: keep sign-ins in the system keyring')
+provides=('genex')
+conflicts=('genex')
+options=('!strip' '!debug')
+source=("genex_${pkgver}_amd64.deb::${url}/releases/download/v${pkgver}/genex_${pkgver}_amd64.deb")
+sha256sums=('91be69ed41b4cac7eafb0c23495c591acb62ef834542cee331d5c799675398fc')
+
+package() {
+  # The official .deb, unpacked as it is: /usr/lib/genex, /usr/bin/genex, the launcher entry and icon.
+  bsdtar -xf "${srcdir}/data.tar.xz" -C "${pkgdir}"
+  rm -rf "${pkgdir}/usr/share/lintian"
+  install -Dm644 "${pkgdir}/usr/lib/genex/resources/app.asar.unpacked/dist/resources/LICENSE" \
+    "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+  chmod 4755 "${pkgdir}/usr/lib/genex/chrome-sandbox"
+}
