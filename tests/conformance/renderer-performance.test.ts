@@ -312,6 +312,43 @@ it("a long Loop's chat settles its running tools without reading every row it ev
   }
 });
 
+it("a long chat's batches are searched for a rewind without reading its whole log again", async () => {
+  const { rewindScan } = await import("../../src/renderer/use-chat-history.ts");
+  const { CustomEvent } = await import("../../src/shared/custom-events.ts");
+  const record = (n: number, eventType = "delegated.claude-code"): EventEnvelope => ({
+    ...event(String(n).padStart(8, "0")),
+    data: { type: EventKind.Custom, event_type: eventType, payload: {} },
+  });
+  let reads = 0;
+  const counted = (item: EventEnvelope): EventEnvelope => {
+    const data = item.data;
+    Object.defineProperty(item, "data", {
+      get: () => {
+        reads++;
+        return data;
+      },
+    });
+    return item;
+  };
+  const log = Array.from({ length: 50_000 }, (_, n) => counted(record(n)));
+  let scan = rewindScan(null, log, "lead");
+  assert.equal(scan.marker, null);
+  for (let batch = 0; batch < 20; batch++) {
+    const grown = [...scan.live, counted(record(log.length + batch * 3)), counted(record(log.length + batch * 3 + 1))];
+    reads = 0;
+    scan = rewindScan(scan, grown, "lead");
+    assert.ok(reads <= 2, `a batch of two records read ${reads} records`);
+  }
+  const rewound = [...scan.live, record(90_000, CustomEvent.ConversationRewound)];
+  scan = rewindScan(scan, rewound, "lead");
+  assert.equal(scan.marker, rewound.at(-1)?.id, "a rewind in the batch is found");
+  scan = rewindScan(scan, [...scan.live, record(90_001)], "lead");
+  assert.equal(scan.marker, rewound.at(-1)?.id, "and kept while later batches hold none");
+  // A log read anew (a backfill merged into it) is not the old one grown: it is read whole.
+  const backfilled = [record(1, CustomEvent.ConversationRewound), ...log];
+  assert.equal(rewindScan(scan, backfilled, "lead").marker, "00000001");
+});
+
 it("coordinator status is transient and never triggers event polling", async () => {
   const { uiEventReads } = await import("../../src/renderer/state/ui-event-routes.ts");
   const { UiEvent } = await import("../../src/shared/ui-events.ts");

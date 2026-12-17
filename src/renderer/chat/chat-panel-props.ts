@@ -7,7 +7,9 @@ import type { PromptBarHandle } from "../ui/PromptBar.tsx";
 /**
  * The open chat's paging: whether earlier messages exist, and loading them. `following` is the
  * history's own record of whether the reader follows the newest line, which the transcript's
- * scroll keeps: a following chat drops its earliest records (`withLiveBatch`).
+ * scroll keeps: a following chat drops its earliest records (`withLiveBatch`). `behind` is set
+ * while a chat whose reader is elsewhere draws no more of what comes (`drawsNoMore`), and
+ * `catchUp` reads its newest page in again once the reader is back at its newest line.
  */
 export type ChatHistory = {
   hasMore: boolean;
@@ -15,6 +17,8 @@ export type ChatHistory = {
   pageError?: string;
   loadEarlier: () => Promise<void>;
   following?: RefObject<boolean>;
+  behind?: string;
+  catchUp?: () => void;
 };
 
 /** What the shell hands the chat panel: the open thread, its slice of the log, and the shell's actions. */

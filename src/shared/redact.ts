@@ -115,12 +115,22 @@ export function secretRedactor(
   held: () => Iterable<string>,
   shapes: (text: string) => string = redactSecrets,
 ): (text: string) => string {
-  return (text) => {
-    const values = [...new Set(held())]
-      .filter((value) => typeof value === "string" && value.length >= MIN_SECRET_LENGTH)
-      .sort((a, b) => b.length - a.length);
-    return shapes(redactValues(text, values));
-  };
+  return (text) => heldRedactor(held(), shapes)(text);
+}
+
+/**
+ * `secretRedactor` over the values held now, read once: for a batch whose every string is redacted
+ * against the same values. Reading them for each string walked the whole environment again, and a
+ * long Loop's builder records kept the main process busy with nothing else.
+ */
+export function heldRedactor(
+  held: Iterable<string>,
+  shapes: (text: string) => string = redactSecrets,
+): (text: string) => string {
+  const values = [...new Set(held)]
+    .filter((value) => typeof value === "string" && value.length >= MIN_SECRET_LENGTH)
+    .sort((a, b) => b.length - a.length);
+  return (text) => shapes(redactValues(text, values));
 }
 
 /**

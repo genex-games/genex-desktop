@@ -137,6 +137,23 @@ function useTerminalSessions(
   return sessions;
 }
 
+/**
+ * The height of the room the dock sits in, as last laid out, for the handle's largest value. Read
+ * when that room changes size, never while drawing: the window draws again with every batch of a
+ * running build, and reading a height then laid the whole page out once more each time.
+ */
+function useRoomHeight(root: { current: HTMLElement | null }): number {
+  const [room, setRoom] = useState(FALLBACK_WINDOW_PX);
+  useEffect(() => {
+    const parent = root.current?.parentElement;
+    if (!parent || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => setRoom(parent.clientHeight));
+    observer.observe(parent);
+    return () => observer.disconnect();
+  }, [root]);
+  return room;
+}
+
 /** The dock's top edge: drag it, or use the arrow keys, to change the dock's height. */
 function ResizeHandle({
   root,
@@ -148,6 +165,7 @@ function ResizeHandle({
   onHeight: (height: number) => void;
 }): JSX.Element {
   const drag = useRef<{ y: number; height: number } | null>(null);
+  const room = useRoomHeight(root);
   const available = (): number => root.current?.parentElement?.clientHeight ?? FALLBACK_WINDOW_PX;
   const resize = (value: number) => onHeight(Math.max(DOCK_MIN_PX, Math.min(available() * DOCK_MAX_SHARE, value)));
   return (
@@ -157,7 +175,7 @@ function ResizeHandle({
       aria-orientation="horizontal"
       tabIndex={0}
       aria-valuemin={DOCK_MIN_PX}
-      aria-valuemax={Math.floor(available() * DOCK_MAX_SHARE)}
+      aria-valuemax={Math.floor(room * DOCK_MAX_SHARE)}
       aria-valuenow={Math.round(height)}
       className="absolute -top-1 z-20 h-2 w-full cursor-row-resize hover:bg-line-strong focus-visible:bg-line-strong"
       onKeyDown={(event) => {
