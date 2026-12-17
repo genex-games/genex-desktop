@@ -7,7 +7,7 @@
  */
 import type { KeyboardEvent, PointerEvent, RefObject, WheelEvent } from "react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { type EarlierHistory, heldScrollTop, loadsEarlier, readingLine, resizedWidth } from "./transcript-window.ts";
+import { type EarlierHistory, heldScrollTop, readingLine, readsAhead, resizedWidth } from "./transcript-window.ts";
 
 /** Within this many pixels of the bottom, the reader is at the bottom. */
 const AT_BOTTOM_PX = 64;
@@ -33,6 +33,21 @@ export interface FollowScroll {
   };
 }
 
+/**
+ * The chat's history as the scroll reads it: its paging, and (`ChatHistory`) where the reader's
+ * place is kept and how a chat that is behind reads its newest page in again once the reader is
+ * back at its newest line (`drawsNoMore`).
+ */
+type FollowHistory = EarlierHistory & {
+  loadEarlier: () => Promise<void>;
+  following?: RefObject<boolean>;
+  behind?: string;
+  catchUp?: () => void;
+};
+
+/** Entries that arrived while the reader was elsewhere: what a chat that is behind did not draw is among them. */
+const unseenOf = (unseen: number, history: FollowHistory): number => (history.behind ? Math.max(1, unseen) : unseen);
+
 export function useFollowScroll({
   threadId,
   count,
@@ -46,7 +61,7 @@ export function useFollowScroll({
   working: boolean;
   loading: boolean;
   /** `following`, when given, is where the reader's place is kept, so the history can read it too. */
-  history: EarlierHistory & { loadEarlier: () => Promise<void>; following?: RefObject<boolean> };
+  history: FollowHistory;
 }): FollowScroll {
   const scroller = useRef<HTMLDivElement>(null);
   const ownPlace = useRef(true);
@@ -55,11 +70,15 @@ export function useFollowScroll({
   const inspectingHistory = useRef(false);
   const lastCount = useRef(0);
   const [unseen, setUnseen] = useState(0);
-
-  const jumpToLatest = (): void => {
+  const backAtLatest = (): void => {
     inspectingHistory.current = false;
     atBottom.current = true;
     setUnseen(0);
+    history.catchUp?.();
+  };
+
+  const jumpToLatest = (): void => {
+    backAtLatest();
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight });
   };
 
@@ -88,16 +107,102 @@ export function useFollowScroll({
     }
   }, [count, working, loading]);
 
-  const loadAhead = (): void => {
-    const element = scroller.current;
-    if (!loading && element && loadsEarlier(element, history, atBottom.current)) void history.loadEarlier();
-  };
+  const loadAhead = useReadAhead(scroller, history, atBottom, loading);
   // After a page lands the loaded top may still be within the reader's reach, or the chat may still
-  // be too short to scroll: the next page follows without another scroll.
+  // be too short to scroll: the next page follows without another scroll (`readsAhead`).
   // biome-ignore lint/correctness/useExhaustiveDependencies: re-checked whenever the loaded history changes
-  useEffect(loadAhead, [count, loading, history.hasMore, history.paging, history.pageError]);
+  useEffect(() => loadAhead(false), [count, loading, history.hasMore, history.paging, history.pageError]);
 
-  // Rich results, image decoding and streaming may grow without a new entry.
+  useFollowGrowth(scroller, holding, atBottom);
+
+  return {
+    scroller,
+    atBottom,
+    holding,
+    unseen: unseenOf(unseen, history),
+    jumpToLatest,
+    handlers: {
+      onWheel: (event) => {
+        inspectingHistory.current = false;
+        if (event.deltaY >= 0) return;
+        atBottom.current = false;
+        // At the loaded top a wheel turn scrolls nothing, so it asks for the next page itself.
+        loadAhead(true);
+      },
+      onPointerDown: (event) => {
+        atBottom.current = false;
+        inspectingHistory.current = Boolean((event.target as Element).closest("button[aria-expanded],summary"));
+        loadAhead(true);
+      },
+      onKeyDown: (event) => {
+        if (["Enter", " "].includes(event.key) && (event.target as Element).closest("button[aria-expanded],summary")) {
+          inspectingHistory.current = true;
+          atBottom.current = false;
+        }
+        if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home"].includes(event.key)) {
+          atBottom.current = false;
+          loadAhead(true);
+        }
+        if (event.key === "End") backAtLatest();
+      },
+      onScroll: () => {
+        const element = scroller.current;
+        if (!element) return;
+        // Following, the scroll is the chat keeping up with its newest line, as often as every
+        // frame while something opens: there is nothing to learn from it, and reading the
+        // scroller's size here would lay the page out once more each time.
+        if (atBottom.current) {
+          setUnseen(0);
+          return;
+        }
+        if (
+          !inspectingHistory.current &&
+          element.scrollHeight - element.scrollTop - element.clientHeight < AT_BOTTOM_PX
+        )
+          atBottom.current = true;
+        if (atBottom.current) {
+          setUnseen(0);
+          history.catchUp?.();
+        } else setUnseen((current) => Math.max(1, current));
+        // A scroll is also the chat keeping the reader's line when a page lands above it: only the
+        // reader's own wheel, pointer or keys let more pages follow (`useReadAhead`).
+        loadAhead(false);
+      },
+    },
+  };
+}
+
+/**
+ * Load the next page of earlier history when it is due (`readsAhead`): `moved` when the reader
+ * just turned the wheel, pressed in the chat or used a key, which lets a few more pages follow one
+ * another again. A scroll event is not the reader's: keeping their line when a page lands above
+ * it scrolls too, and counting that let every page ask for the next.
+ */
+function useReadAhead(
+  scroller: RefObject<HTMLDivElement | null>,
+  history: FollowHistory,
+  atBottom: RefObject<boolean>,
+  loading: boolean,
+): (moved: boolean) => void {
+  const chained = useRef(0);
+  return (moved) => {
+    const element = scroller.current;
+    if (moved) chained.current = 0;
+    if (loading || !element || !readsAhead(element, history, atBottom.current, chained.current)) return;
+    chained.current += 1;
+    void history.loadEarlier();
+  };
+}
+
+/**
+ * Rich results, image decoding and streaming may grow without a new entry: a following chat keeps
+ * its newest line in view, and a chat whose width changes holds the reader's line (`widthHold`).
+ */
+function useFollowGrowth(
+  scroller: RefObject<HTMLDivElement | null>,
+  holding: RefObject<boolean>,
+  atBottom: RefObject<boolean>,
+): void {
   useEffect(() => {
     const element = scroller.current;
     const content = element?.firstElementChild;
@@ -117,54 +222,6 @@ export function useFollowScroll({
       hold.dispose();
     };
   }, []);
-
-  return {
-    scroller,
-    atBottom,
-    holding,
-    unseen,
-    jumpToLatest,
-    handlers: {
-      onWheel: (event) => {
-        inspectingHistory.current = false;
-        if (event.deltaY < 0) atBottom.current = false;
-      },
-      onPointerDown: (event) => {
-        atBottom.current = false;
-        inspectingHistory.current = Boolean((event.target as Element).closest("button[aria-expanded],summary"));
-      },
-      onKeyDown: (event) => {
-        if (["Enter", " "].includes(event.key) && (event.target as Element).closest("button[aria-expanded],summary")) {
-          inspectingHistory.current = true;
-          atBottom.current = false;
-        }
-        if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home"].includes(event.key)) atBottom.current = false;
-        if (event.key === "End") {
-          inspectingHistory.current = false;
-          atBottom.current = true;
-        }
-      },
-      onScroll: () => {
-        const element = scroller.current;
-        if (!element) return;
-        // Following, the scroll is the chat keeping up with its newest line, as often as every
-        // frame while something opens: there is nothing to learn from it, and reading the
-        // scroller's size here would lay the page out once more each time.
-        if (atBottom.current) {
-          setUnseen(0);
-          return;
-        }
-        if (
-          !inspectingHistory.current &&
-          element.scrollHeight - element.scrollTop - element.clientHeight < AT_BOTTOM_PX
-        )
-          atBottom.current = true;
-        if (atBottom.current) setUnseen(0);
-        else setUnseen((current) => Math.max(1, current));
-        loadAhead();
-      },
-    },
-  };
 }
 
 /** Where a reading line was held: the element and its top relative to the scroller's top edge. */

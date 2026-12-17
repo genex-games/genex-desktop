@@ -19,6 +19,8 @@ export const KEEP_SCREENS = 4;
 export const INITIAL_VIEWPORT: TranscriptViewport = { top: 0, height: 900 };
 /** Within this many screens of the loaded top, the next page of earlier history loads. */
 export const LOAD_AHEAD_SCREENS = 3;
+/** At most this many pages of earlier history load one after another while the reader does not move. */
+export const READ_AHEAD_PAGES = 3;
 
 /** The visible part of the transcript, in its own coordinates. */
 export interface TranscriptViewport {
@@ -200,4 +202,21 @@ export function loadsEarlier(position: ScrollPosition, history: EarlierHistory, 
   if (!history.hasMore || history.paging || history.pageError) return false;
   if (position.scrollHeight <= position.clientHeight) return true;
   return !following && position.scrollTop < position.clientHeight * LOAD_AHEAD_SCREENS;
+}
+
+/**
+ * Whether the next page of earlier history loads now, `chained` pages after the reader last moved:
+ * as `loadsEarlier`, but at most `READ_AHEAD_PAGES` in a row while the reader stays where they are,
+ * unless the chat is still too short to scroll. A Loop draws a page of its builders' traces as a
+ * row or two, so the loaded top never got further away: a reader who scrolled up once read 48
+ * pages in seven seconds, and the chat then held them all.
+ */
+export function readsAhead(
+  position: ScrollPosition,
+  history: EarlierHistory,
+  following: boolean,
+  chained: number,
+): boolean {
+  if (!loadsEarlier(position, history, following)) return false;
+  return position.scrollHeight <= position.clientHeight || chained < READ_AHEAD_PAGES;
 }

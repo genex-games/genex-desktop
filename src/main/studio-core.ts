@@ -84,7 +84,7 @@ import {
 } from "../shared/protocol.ts";
 import { EngineId } from "../shared/providers.ts";
 import { ExecutionStatus, isExecutionEvent, JournalPhase, ResumeRefusal, RunState } from "../shared/run-state.ts";
-import { credentialEnvValues, redactTokens, secretRedactor } from "../shared/redact.ts";
+import { credentialEnvValues, heldRedactor, redactTokens } from "../shared/redact.ts";
 import { ActivityIndex, feedsActivity, type StudioActivityItem } from "../shared/studio-activity.ts";
 import {
   harnessUiEvent,
@@ -1066,7 +1066,7 @@ export class StudioCore {
     // values plus unmistakable token shapes only: the log is replayed as the agent's context, so
     // prose and code that merely look like a credential field stay as written.
     this.store = await EventStore.open(this.layout.exoharness, "studio", {
-      redact: secretRedactor(() => this.knownSecretValues(), redactTokens),
+      redact: () => heldRedactor(this.knownSecretValues(), redactTokens),
     });
     this.turns = new TurnFactory(this.store);
   }

@@ -45,7 +45,19 @@ export function withLiveTail(
   return fresh.length ? mergeChatEvents(events, fresh) : events;
 }
 
-type History = ChatPage & { threadId: string; loading: boolean; error?: string; paging: boolean; pageError?: string };
+/**
+ * The open chat's loaded history. `behind` is the newest record it read without drawing: a chat
+ * whose reader is not following stops drawing new records once it holds its window
+ * (`drawsNoMore`), and its newest page is read in again when the reader comes back (`catchUp`).
+ */
+type History = ChatPage & {
+  threadId: string;
+  loading: boolean;
+  error?: string;
+  paging: boolean;
+  pageError?: string;
+  behind?: string;
+};
 
 /**
  * How many records a following chat keeps when it drops its earliest, and how many it holds
@@ -83,6 +95,25 @@ export function withLiveBatch<H extends ChatPage>(
 }
 
 /**
+ * Whether the chat draws no more of its live records: it is behind already, or its reader is not
+ * following and it holds its window. Such a chat kept every record that came while its reader
+ * was elsewhere (they had clicked in it, or scrolled up a little), and every batch of a long Loop
+ * re-read them all: about two hundred milliseconds a batch once a hundred thousand had come. It
+ * reads what comes into its current-state facts only (`readBehind`), so its cards stay current.
+ */
+export function drawsNoMore(history: ChatPage & { behind?: string }, following: boolean, filled = 0): boolean {
+  if (history.behind) return true;
+  return !following && history.events.length >= followingWindow(filled).holds;
+}
+
+/** A chat that draws no more, once a batch of live records it does not draw came: read into its current-state facts. */
+export function readBehind<H extends ChatPage & { behind?: string }>(history: H, fresh: EventEnvelope[]): H {
+  const newest = fresh.at(-1);
+  if (!newest) return history;
+  return { ...history, context: chatContext(history.context, fresh), behind: newest.id };
+}
+
+/**
  * What a following chat needed to fill its height, once a page of earlier history landed: a page
  * a following reader asked for was asked because the chat was too short to scroll
  * (`loadsEarlier`), so it needed every record it now `held`. A reader scrolled up pages by
@@ -107,11 +138,39 @@ function olderPage(history: History, threadId: string | null): { threadId: strin
   return history.hasMore && history.before ? { threadId, before: history.before } : null;
 }
 
-/** The newest rewind marker of this thread among the live events, or null. */
-const latestRewind = (live: readonly EventEnvelope[], threadId: string | null): string | null =>
-  live.findLast(
-    (event) => event.thread_id === threadId && customRecord(event.data)?.event_type === CustomEvent.ConversationRewound,
-  )?.id ?? null;
+/** The newest rewind marker of a thread's live events, and the log it was read from. */
+export interface RewindScan {
+  threadId: string | null;
+  live: readonly EventEnvelope[];
+  marker: string | null;
+}
+
+/** Whether `live` is `previous` with records added at its end: the record at its old end is still there. */
+const grewFrom = (live: readonly EventEnvelope[], previous: readonly EventEnvelope[]): boolean =>
+  live.length >= previous.length && (previous.length === 0 || live[previous.length - 1] === previous.at(-1));
+
+/** Whether this record is a rewind marker of the thread. */
+const isRewindOf = (event: EventEnvelope | undefined, threadId: string | null): event is EventEnvelope =>
+  event?.thread_id === threadId && customRecord(event.data)?.event_type === CustomEvent.ConversationRewound;
+
+/**
+ * The newest rewind marker of this thread among the live events, or null. A log that only grew
+ * since `previous` is read from its old end on: the open chat's whole log was read again on every
+ * batch, about a hundred thousand records through a long Loop.
+ */
+export function rewindScan(
+  previous: RewindScan | null,
+  live: readonly EventEnvelope[],
+  threadId: string | null,
+): RewindScan {
+  const grew = previous !== null && previous.threadId === threadId && grewFrom(live, previous.live);
+  const from = grew ? previous.live.length : 0;
+  for (let index = live.length - 1; index >= from; index--) {
+    const event = live[index];
+    if (isRewindOf(event, threadId)) return { threadId, live, marker: event.id };
+  }
+  return { threadId, live, marker: grew ? previous.marker : null };
+}
 
 /** The loaded history with a fresh first page read in after a rewind. */
 function withReloadedPage(current: History, page: ChatPage, threadId: string): History {
@@ -139,12 +198,13 @@ function useRewindReload(
   pageRequest: RefObject<boolean>,
   setHistory: Dispatch<SetStateAction<History>>,
 ): void {
-  const rewindSeen = useRef<{ threadId: string | null; id: string | null }>({ threadId: null, id: null });
+  const rewindSeen = useRef<RewindScan | null>(null);
   useEffect(() => {
-    const marker = latestRewind(live, threadId);
     const seen = rewindSeen.current;
-    rewindSeen.current = { threadId, id: marker };
-    if (!threadId || seen.threadId !== threadId || !marker || marker === seen.id) return;
+    const scan = rewindScan(seen, live, threadId);
+    rewindSeen.current = scan;
+    const marker = scan.marker;
+    if (!threadId || seen?.threadId !== threadId || !marker || marker === seen.marker) return;
     // A page request already on its way was read before the rewind: it is dropped, not merged.
     const version = ++generation.current;
     pageRequest.current = false;
@@ -155,6 +215,84 @@ function useRewindReload(
       })
       .catch(() => {});
   }, [live, threadId, generation, pageRequest, setHistory]);
+}
+
+/**
+ * Read the newest page in again for a chat that is behind (`drawsNoMore`), once its reader comes
+ * back to its newest line: as when it opens, the earlier pages are read again as they scroll up.
+ */
+function useCatchUp(
+  current: History,
+  threadId: string | null,
+  generation: RefObject<number>,
+  pageRequest: RefObject<boolean>,
+  setHistory: Dispatch<SetStateAction<History>>,
+): () => void {
+  const behind = Boolean(current.behind);
+  const asked = useRef(false);
+  return useCallback(() => {
+    if (!threadId || !behind || asked.current) return;
+    asked.current = true;
+    // A page request already on its way reads around the old window: it is dropped, not merged.
+    const version = ++generation.current;
+    pageRequest.current = false;
+    void window.studio
+      .chatPage(threadId)
+      .then((page) => {
+        if (generation.current === version) setHistory({ ...page, threadId, loading: false, paging: false });
+      })
+      .catch(() => {})
+      .finally(() => {
+        asked.current = false;
+      });
+  }, [threadId, behind, generation, pageRequest, setHistory]);
+}
+
+/**
+ * The loaded history and its live tail, drawn in the same paint as busy and question state, and
+ * kept once drawn (`withLiveBatch`). A chat that draws no more keeps what it drew; what comes is
+ * read behind it (`drawsNoMore`).
+ */
+function useLiveTail({
+  history,
+  current,
+  live,
+  threadId,
+  following,
+  filled,
+  setHistory,
+}: {
+  history: History;
+  current: History;
+  live: readonly EventEnvelope[];
+  threadId: string | null;
+  following: RefObject<boolean>;
+  filled: RefObject<number>;
+  setHistory: Dispatch<SetStateAction<History>>;
+}): EventEnvelope[] {
+  // Reconciled during render: waiting for the persistence effect made an answered question
+  // collapse before its reply appeared.
+  const heldBack = !current.loading && drawsNoMore(current, following.current, filled.current);
+  const renderedEvents = useMemo(() => {
+    if (current.loading || heldBack) return current.events;
+    return withLiveTail(current.events, live, threadId);
+  }, [current.events, current.loading, heldBack, live, threadId]);
+  useEffect(() => {
+    if (current.loading) return;
+    if (heldBack) {
+      const fresh = freshFor(live, threadId, current.behind ?? current.events.at(-1)?.id);
+      if (fresh.length) setHistory((previous) => (previous === history ? readBehind(previous, fresh) : previous));
+      return;
+    }
+    if (current.events === renderedEvents) return;
+    const fresh = freshFor(renderedEvents, threadId, current.events.at(-1)?.id);
+    setHistory((previous) =>
+      previous === history
+        ? withLiveBatch(previous, renderedEvents, fresh, following.current, filled.current)
+        : previous,
+    );
+  }, [history, current, heldBack, live, renderedEvents, threadId, following, filled, setHistory]);
+  return renderedEvents;
 }
 
 /** Only the selected conversation is retained; drafts belong to the composer, not this cache. */
@@ -235,24 +373,11 @@ export function useChatHistory(threadId: string | null, live: EventEnvelope[], a
     }
   }, [threadId, history.threadId, history.before, history.hasMore]);
   const current = history.threadId === threadId ? history : empty(threadId ?? "");
-  // Reconcile live rows during render, in the same paint as busy/question state. Waiting
-  // for the persistence effect made an answered question collapse before its reply appeared.
-  const renderedEvents = useMemo(() => {
-    if (current.loading) return current.events;
-    return withLiveTail(current.events, live, threadId);
-  }, [current.events, current.loading, live, threadId]);
-  useEffect(() => {
-    if (current.loading || current.events === renderedEvents) return;
-    const fresh = freshFor(renderedEvents, threadId, current.events.at(-1)?.id);
-    setHistory((previous) =>
-      previous === history
-        ? withLiveBatch(previous, renderedEvents, fresh, following.current, filled.current)
-        : previous,
-    );
-  }, [history, current.loading, current.events, renderedEvents, threadId]);
+  const renderedEvents = useLiveTail({ history, current, live, threadId, following, filled, setHistory });
+  const catchUp = useCatchUp(current, threadId, generation, pageRequest, setHistory);
   const stateEvents = useMemo(
     () => mergeChatEvents(current.context, renderedEvents),
     [current.context, renderedEvents],
   );
-  return { ...current, events: renderedEvents, stateEvents, loadEarlier, following };
+  return { ...current, events: renderedEvents, stateEvents, loadEarlier, following, catchUp };
 }

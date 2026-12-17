@@ -8,6 +8,8 @@ import {
   LOAD_AHEAD_SCREENS,
   loadsEarlier,
   MOUNT_SCREENS,
+  READ_AHEAD_PAGES,
+  readsAhead,
   mountedRange,
   type RowRange,
   readingLine,
@@ -150,6 +152,29 @@ test("an opened chat reads its newest page and no more until the reader scrolls 
   // A chat too short to scroll could never be scrolled up: it fills in at once.
   const unscrollable = { scrollTop: 0, clientHeight: screen, scrollHeight: screen };
   assert.equal(loadsEarlier(unscrollable, more, true), true, "a chat that cannot scroll fills in");
+});
+
+test("a reader who scrolls up once reads a few pages of a Loop's compact history, not all of it", () => {
+  // A Loop draws a page of its builders' traces as a short row, so every page that lands leaves the
+  // loaded top as near as it was: the field's reader read 48 pages in seven seconds.
+  const screen = 800;
+  const PAGE_PX = 40;
+  let height = screen * 2;
+  let pages = 0;
+  let chained = 0;
+  const more = { hasMore: true, paging: false };
+  const ahead = () => readsAhead({ scrollTop: 0, clientHeight: screen, scrollHeight: height }, more, false, chained);
+  while (ahead() && pages < 100) {
+    pages++;
+    chained++;
+    height += PAGE_PX;
+  }
+  assert.equal(pages, READ_AHEAD_PAGES, "pages follow one another only a few at a time");
+  chained = 0;
+  assert.equal(ahead(), true, "the reader's next turn of the wheel reads on");
+  const unscrollable = { scrollTop: 0, clientHeight: screen, scrollHeight: screen };
+  assert.equal(readsAhead(unscrollable, more, true, 50), true, "a chat too short to scroll still fills in");
+  assert.equal(readsAhead({ scrollTop: 0, clientHeight: screen, scrollHeight: height }, more, true, 0), false);
 });
 
 test("earlier history does not load twice, past its start, or again after a failure", () => {
