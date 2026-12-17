@@ -24,11 +24,24 @@
 | Platform | Download |
 | --- | --- |
 | macOS (Apple Silicon) | [`Genex.dmg`](https://github.com/genex-games/genex-desktop/releases/latest/download/Genex.dmg) |
-| Linux (x64) | `.deb`, `.rpm` or `.zip` from the [latest release](https://github.com/genex-games/genex-desktop/releases/latest). The `.deb` and `.rpm` add the Genex package repository, so your system's updates (Software Updater, `apt`, `dnf`) bring every later version |
+| Linux (x64) | `.deb`, `.rpm` or `.zip` from the [latest release](https://github.com/genex-games/genex-desktop/releases/latest). The `.deb` and `.rpm` add the Genex package repository, so your system's updates (Software Updater, `apt`, `dnf`) bring every later version. On Arch and Omarchy use the `.zip`: [three steps](#arch-and-omarchy) |
 | Windows (x64), preview | [`Genex-Setup.exe`](https://github.com/genex-games/genex-desktop/releases/latest/download/Genex-Setup.exe). Not signed yet: if Windows warns, choose More info, then Run anyway |
 
 Genex is early: expect rough edges, and tell us about them in
 [issues](https://github.com/genex-games/genex-desktop/issues).
+
+#### Arch and Omarchy
+
+The `.zip` is a portable folder with its own installer. No root is needed for Genex itself:
+
+```sh
+sudo pacman -S bubblewrap socat ripgrep   # the sandbox Genex runs its agents in
+unzip Genex-linux-x64.zip -d ~/.local/opt
+~/.local/opt/Genex-linux-x64/install.sh   # launcher entry, icon and a `genex` command
+```
+
+`install.sh --remove` takes the launcher entry away. The folder does not update itself: Genex
+tells you when a new version is out, and you replace the folder with the new download.
 
 ### What it does
 

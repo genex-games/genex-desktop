@@ -54,6 +54,7 @@ describe("sandbox problem mapping", () => {
       installCommands: [
         { manager: PackageManager.Apt, command: "sudo apt install bubblewrap socat" },
         { manager: PackageManager.Dnf, command: "sudo dnf install bubblewrap socat" },
+        { manager: PackageManager.Pacman, command: "sudo pacman -S bubblewrap socat" },
       ],
       details: ["bubblewrap (bwrap) not installed", "socat not installed"],
     });
@@ -70,7 +71,11 @@ describe("sandbox problem mapping", () => {
     assert.deepEqual(problem?.installCommands, linuxInstallCommands([]));
     assert.deepEqual(
       problem?.installCommands.map((install) => install.command),
-      ["sudo apt install bubblewrap socat ripgrep", "sudo dnf install bubblewrap socat ripgrep"],
+      [
+        "sudo apt install bubblewrap socat ripgrep",
+        "sudo dnf install bubblewrap socat ripgrep",
+        "sudo pacman -S bubblewrap socat ripgrep",
+      ],
     );
   });
 
