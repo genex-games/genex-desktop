@@ -5,7 +5,12 @@
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { downloadLeft, LocalGenStep, localGenRowView } from "../../src/renderer/panels/plugins/local-gen-view.ts";
+import {
+  downloadLeft,
+  downloadReading,
+  LocalGenStep,
+  localGenRowView,
+} from "../../src/renderer/panels/plugins/local-gen-view.ts";
 import { LocalGenFit, type LocalGenRow } from "../../src/shared/local-gen.ts";
 import type { PluginRuntimeInstall } from "../../src/shared/plugins.ts";
 
@@ -97,6 +102,28 @@ describe("A row of Local AI's card", () => {
 });
 
 describe("A download's time left", () => {
+  it("starts from where a continued download picks up, never from its starting record's zero", () => {
+    const MB = 1024 ** 2;
+    const job = (phase: string, completed: number) =>
+      ({
+        runtime: "pictures",
+        phase,
+        completed,
+        total: 6.3 * GB,
+        active: phase !== "cancelled",
+        updatedAt: "",
+      }) as PluginRuntimeInstall;
+    // Continue: the record says 0 while it starts, then the 680 MB kept, then 15 MB a second.
+    const starting = downloadReading(undefined, job("preflight", 0), 0);
+    assert.equal(starting, undefined, "a starting record is no reading");
+    const resumed = downloadReading(starting, job("downloading", 680 * MB), 2000);
+    const moving = downloadReading(resumed, job("downloading", 710 * MB), 4000);
+    assert.ok(moving?.leftMs, "it tells a time once the download moved");
+    const real = (6.3 * GB - 710 * MB) / (15 * MB);
+    assert.ok(Math.abs(moving.leftMs / 1000 - real) < 1, `about ${Math.round(real)} s left, not a minute`);
+    assert.equal(downloadReading(moving, job("cancelled", 710 * MB), 5000), undefined, "none once it stops");
+  });
+
   it("is unknown until the download has moved, then follows its speed, smoothed", () => {
     const total = 100;
     assert.equal(downloadLeft(null, { done: 0, at: 0 }, total).leftMs, null);

@@ -25,8 +25,8 @@ import { Pending } from "../../ui/Pending.tsx";
 import { PLUGINS_WORDS } from "../../words.ts";
 import { leftWords } from "./genex/publish-card-view.ts";
 import {
-  type DownloadSample,
-  downloadLeft,
+  type DownloadReading,
+  downloadReading,
   LocalGenStep,
   type LocalGenRowView,
   localGenRowView,
@@ -61,7 +61,7 @@ const KINDS = {
 } satisfies Record<LocalGenKind, { icon: IconName } & Record<string, unknown>>;
 const KIND_ORDER = [LocalGenKind.Pictures, LocalGenKind.Models] as const;
 
-type Speeds = Partial<Record<LocalGenKind, DownloadSample & { speed: number | null; leftMs: number | null }>>;
+type Speeds = Partial<Record<LocalGenKind, DownloadReading>>;
 
 /** Both engines' status, re-read on open, on focus, and every two seconds while a download runs; with each download's time left. */
 function useLocalGenStatus(plugin: PluginInfo) {
@@ -72,7 +72,8 @@ function useLocalGenStatus(plugin: PluginInfo) {
     try {
       const next = await window.studio.pluginAction(LOCAL_GEN_PLUGIN_ID, LocalGenAction.Status, {});
       if (!isLocalGenStatus(next)) return;
-      for (const kind of KIND_ORDER) speeds.current[kind] = nextSpeed(speeds.current[kind], next[kind].installation);
+      for (const kind of KIND_ORDER)
+        speeds.current[kind] = downloadReading(speeds.current[kind], next[kind].installation, Date.now());
       setStatus(next);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -101,21 +102,11 @@ function useLocalGenStatus(plugin: PluginInfo) {
     } finally {
       window.clearTimeout(soon);
       void refresh();
+      // A download that answered says it is starting; a moment later it says how far a continued one picks up.
+      window.setTimeout(() => void refresh(), DOWNLOAD_POLL_MS / 4);
     }
   };
   return { status, error, act, speeds: speeds.current };
-}
-
-/** A download's next reading and time left; nothing once no download runs. */
-function nextSpeed(
-  before: Speeds[LocalGenKind],
-  job: LocalGenStatus[LocalGenKind]["installation"],
-): Speeds[LocalGenKind] {
-  if (!job?.active) return undefined;
-  const now = { done: job.completed, at: Date.now() };
-  const { leftMs, speed } = downloadLeft(before ?? null, now, job.total);
-  // A reading that told no speed keeps the one before it, so the clock stays put rather than jumping.
-  return speed === before?.speed && before ? { ...before, leftMs } : { ...now, speed, leftMs };
 }
 
 /** A running download's line: how far and how long is left, or that it is installing. */

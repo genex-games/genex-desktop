@@ -4,7 +4,7 @@
  */
 import { InstallPhase } from "../../../shared/model-install.ts";
 import { LocalGenFit, type LocalGenRow } from "../../../shared/local-gen.ts";
-import { NativeRuntimeState } from "../../../shared/plugins.ts";
+import { NativeRuntimeState, type PluginRuntimeInstall } from "../../../shared/plugins.ts";
 
 /** Where a row stands, each with the one button (or menu) it ends in. Also the row's `data-local-gen-step`. */
 export const LocalGenStep = {
@@ -100,4 +100,25 @@ export function downloadLeft(
   const seen = (now.done - before.done) / (now.at - before.at);
   const speed = before.speed ? before.speed * (1 - SPEED_WEIGHT) + seen * SPEED_WEIGHT : seen;
   return { leftMs: Math.max(0, total - now.done) / speed, speed };
+}
+
+/** What the card keeps of a running download between reads: its last reading, speed and time left. */
+export type DownloadReading = DownloadSample & { speed: number | null; leftMs: number | null };
+
+/**
+ * A download's next reading, taken at `at`, and its time left; nothing once no download runs. Only
+ * records of bytes arriving count: one that is starting says 0 even when a continued download picks
+ * up gigabytes in, and that jump is no speed.
+ */
+export function downloadReading(
+  before: DownloadReading | undefined,
+  job: PluginRuntimeInstall | null,
+  at: number,
+): DownloadReading | undefined {
+  if (!job?.active) return undefined;
+  if (job.phase !== InstallPhase.Downloading) return before;
+  const now = { done: job.completed, at };
+  const { leftMs, speed } = downloadLeft(before ?? null, now, job.total);
+  // A reading that told no speed keeps the one before it, so the clock stays put rather than jumping.
+  return speed === before?.speed && before ? { ...before, leftMs } : { ...now, speed, leftMs };
 }
