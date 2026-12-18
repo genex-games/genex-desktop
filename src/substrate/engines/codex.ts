@@ -333,7 +333,7 @@ const USAGE_LIMIT_PATTERNS = [
   /(weekly|monthly).{0,16}limit/i,
   /usage limit reached/i,
   /limit.{0,30}resets [A-Z][a-z]{2} \d/i,
-  /you'?ve hit your.{0,30}limit/i,
+  /you['’]?ve hit your.{0,30}limit/i,
 ];
 const AUTH_PATTERNS = [
   /not logged in/i,
