@@ -68,5 +68,7 @@ test("the rpm is built without stripping, so a Windows library the app ships can
   );
   // rpmbuild's strip step stops on an archive it cannot read (a Windows import library): no strip.
   assert.match(spec, /^%global __strip \/bin\/true$/m);
-  assert.ok(spec.endsWith(upstream), "the rest is the installer's own template, unchanged");
+  // The installer has no option for weak dependencies: npm is recommended beside its Requires line.
+  const recommended = upstream.replace("AutoReqProv: no", "Recommends: npm\nAutoReqProv: no");
+  assert.ok(spec.endsWith(recommended), "the rest is the installer's own template, plus Recommends");
 });
