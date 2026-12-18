@@ -76,8 +76,8 @@ stops recording, opts out and resets the id.
   the sign-in states' `problem` (`ClaudeLoginProblem`, `CodexLoginProblem`), OpenRouter's
   `OpenRouterSignInProblem`, a model install job's `problem` and `failedPhase`, `EngineStatus.reason`,
   `chat.error`'s `failure` or `refusal`, `PlanReview.failure`, `compaction_failed`'s `failure`, and
-  a delegated chat turn's `failure` and `limit`, which main adds to its `turn_ended` (the harness
-  ends the turn knowing only the words). Builders re-check every value against its vocabulary.
+  a delegated chat turn's `failure` and `limit` (the chat's own session's or a Loop lead's), which
+  main adds to its `turn_ended` (the harness ends the turn knowing only the words). Builders re-check every value against its vocabulary.
   The refusals that cross as codes, by part: a rewind, its preview and Bring back newer version
   (`RewindRefusal`, `RewindBlock`, `UndoRewindRefusal`, a plugin step's `HookRefusal`) on
   `rewind_previewed`, `rewind_decided` and `rewind_undone`; a game or a folder for one
