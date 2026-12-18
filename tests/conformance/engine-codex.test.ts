@@ -827,6 +827,24 @@ describe("codex engine", () => {
     }
   });
 
+  it("reads a limit Codex words with a typographic apostrophe (You’ve) as the limit it is", async () => {
+    // Field case (feedback, Windows, 0.2.13): "You’ve hit your usage limit … try again at Dec 21st"
+    // ended the turn as an ordinary failure, so the build neither paused nor waited for the reset.
+    const message =
+      "You’ve hit your usage limit. To continue using Codex, start a free trial of Plus today, or try again at Dec 21st, 2026 11:25 AM.";
+    const { fn } = fakeExec([
+      { type: "thread.started", thread_id: "t" },
+      { type: "turn.failed", error: { message } },
+    ]);
+    const { engine, root } = await signedInEngine(fn);
+    const cwd = path.join(root, "typographic");
+    await mkdir(cwd, { recursive: true });
+    await assert.rejects(
+      () => engine.delegate({ prompt: "build", cwd }),
+      (err: EngineError) => err instanceof EngineError && err.kind === "usage_limit",
+    );
+  });
+
   it("reads a 429 the stream named as a rate limit, though the CLI then exits non-zero", async () => {
     // Codex names the limit in its stream, then exits 1 with nothing on stderr: the exit alone
     // ("codex exited with 1") read as a crash, and a Loop's lead ended the run instead of waiting.

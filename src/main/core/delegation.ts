@@ -21,6 +21,7 @@ import {
   isMessageFrom,
   StopReason,
   type TurnFailure,
+  stoppedFailureKind,
   turnFailure,
 } from "../../shared/engine-requests.ts";
 import { type ConversationRecord, type EventEnvelope, ThreadKind } from "../../shared/event-log.ts";
@@ -2529,6 +2530,8 @@ export class DelegationService {
     const streamId = session.mirror.streamId();
     if (!result.ok && streamId)
       this.#core.emit(UiEvent.ChatStreamEnded, { threadId: session.threadId, streamId, failed: true });
+    // An answer that did not end well failed its turn as a throw does, by its stop reason.
+    if (!result.ok) this.#noteTurnFailure(p, session, turnFailure(stoppedFailureKind(result.stopReason)));
     const { threadId } = p;
     const { sessionId } = result;
     // A session that failed may never have read its notices: its cut-off calls are named again.
@@ -2552,6 +2555,12 @@ export class DelegationService {
     await this.#leadTurnEnded(session, answeredPhase(result), engineId, sessionId);
   }
 
+  /** How a session failed, noted for the turn it ends: a Loop lead's, or the chat's own (`takeFailure`). */
+  #noteTurnFailure(p: DelegateParams, session: DelegationSession, failure: TurnFailure): void {
+    const endsTurn = session.leadTurn || chatsOwnSession(p, session);
+    if (endsTurn) this.#core.turns.noteFailure(session.threadId, failure);
+  }
+
   /**
    * The failure to throw: the reply's stream closed, the fallbacks attached, a lost sign-in
    * announced, and how it failed noted for the turn it ends (a Loop lead's, or the chat's own).
@@ -2562,8 +2571,7 @@ export class DelegationService {
     if (streamId) this.#core.emit(UiEvent.ChatStreamEnded, { threadId: session.threadId, streamId, failed: true });
     await this.#leadTurnEnded(session, thrownPhase(err), engineId);
     const failure = await withFallbacks(this.#core.engines, engineId, err);
-    const endsTurn = session.leadTurn || chatsOwnSession(p, session);
-    if (endsTurn) this.#core.turns.noteFailure(session.threadId, failedTurn(failure));
+    this.#noteTurnFailure(p, session, failedTurn(failure));
     if (failure instanceof EngineError && failure.kind === EngineFailureKind.Auth) {
       this.#core.emit(UiEvent.EnginesChanged, { engine: engineId });
     }

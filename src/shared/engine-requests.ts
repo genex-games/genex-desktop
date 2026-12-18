@@ -275,6 +275,23 @@ export function harnessTurnFailure(value: unknown, isMethod: (method: string) =>
 export const isLimitKind = (kind: string): kind is LimitKind =>
   kind === EngineFailureKind.RateLimit || kind === EngineFailureKind.UsageLimit;
 
+/**
+ * The failure kind of a session that answered without ending well, by its stop reason: the
+ * person's Stop, a spent time budget and a full context have their own; a vendor's error or any
+ * other ending is `other`.
+ */
+const STOPPED_AS: Partial<Record<string, EngineFailureKind>> = {
+  [StopReason.Stopped]: EngineFailureKind.Aborted,
+  [StopReason.Aborted]: EngineFailureKind.Aborted,
+  [StopReason.Deadline]: EngineFailureKind.Timeout,
+  [StopReason.ContextOverflow]: EngineFailureKind.ContextOverflow,
+};
+
+/** How a session that answered without ending well failed, by its stop reason (`STOPPED_AS`). */
+export function stoppedFailureKind(stopReason: string | undefined): EngineFailureKind {
+  return (stopReason !== undefined && STOPPED_AS[stopReason]) || EngineFailureKind.Other;
+}
+
 /** The failure a turn records for an engine failure of `kind`, with its limit when it was one. */
 export function turnFailure(kind: EngineFailureKind, retryAfterMs?: number): TurnFailure {
   if (!isLimitKind(kind)) return { failure: kind };
