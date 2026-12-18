@@ -10,10 +10,11 @@ Add it to your app launcher (no root; works for you alone)
   Take it away again with ./install.sh --remove
 
 What it needs
-  Genex runs its agents in a sandbox made of three programs:
-    Ubuntu, Debian   sudo apt install bubblewrap socat ripgrep
-    Fedora           sudo dnf install bubblewrap socat ripgrep
-    Arch, Omarchy    sudo pacman -S bubblewrap socat ripgrep
+  Genex runs its agents in a sandbox made of three programs, and builds web
+  games with npm (which brings Node.js; skip it if your Node has npm already):
+    Ubuntu, Debian   sudo apt install bubblewrap socat ripgrep npm
+    Fedora           sudo dnf install bubblewrap socat ripgrep npm
+    Arch, Omarchy    sudo pacman -S bubblewrap socat ripgrep npm
 
 Updates
   This folder does not update itself. Genex tells you when a new version is

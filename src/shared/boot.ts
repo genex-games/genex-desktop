@@ -331,11 +331,21 @@ const INSTALL_VERB = {
   [PackageManager.Pacman]: "-S",
 } as const satisfies Record<PackageManager, string>;
 
-/** Each package manager's command that installs `tools` (all of them when none is named). */
-export function linuxInstallCommands(tools: readonly SandboxTool[]): InstallCommand[] {
-  const packages = (tools.length ? tools : LINUX_SANDBOX_TOOLS).map(toolPackage).join(" ");
-  return Object.values(PackageManager).map((manager) => ({
+/**
+ * Each package manager's command that installs `tools` (all of them when none is named), with
+ * `extra` packages in the same command: npm, which a game's build needs and some systems leave out.
+ */
+export function linuxInstallCommands(tools: readonly SandboxTool[], extra: readonly string[] = []): InstallCommand[] {
+  return linuxPackageCommands([...(tools.length ? tools : LINUX_SANDBOX_TOOLS).map(toolPackage), ...extra]);
+}
+
+/** The command that installs `packages`, for each of `managers` (every one Genex knows by default). */
+export function linuxPackageCommands(
+  packages: readonly string[],
+  managers: readonly PackageManager[] = Object.values(PackageManager),
+): InstallCommand[] {
+  return managers.map((manager) => ({
     manager,
-    command: `sudo ${manager} ${INSTALL_VERB[manager]} ${packages}`,
+    command: `sudo ${manager} ${INSTALL_VERB[manager]} ${packages.join(" ")}`,
   }));
 }

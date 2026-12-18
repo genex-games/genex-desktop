@@ -1,3 +1,5 @@
+import type { InstallCommand } from "./boot.ts";
+
 /**
  * Why the stage cannot show a game that builds itself.
  *
@@ -25,7 +27,32 @@ export interface BuildProblem {
    * offers to run them once the person trusts the game. Null for a game whose scripts ran.
    */
   skippedScripts: SetupScripts | null;
+  /**
+   * A program the build runs that this computer does not have (Omarchy ships Node without npm), so
+   * the stage says to install it instead of offering an install that would fail the same way.
+   * Absent when every program it needs is there.
+   */
+  missingTool?: MissingBuildTool;
   at: string;
+}
+
+/** The commands a game's build may run, as a shell names them. */
+export const BuildTool = {
+  Node: "node",
+  Npm: "npm",
+  Pnpm: "pnpm",
+  Yarn: "yarn",
+  Bun: "bun",
+} as const;
+export type BuildTool = (typeof BuildTool)[keyof typeof BuildTool];
+
+/** A program a game's build needs that this computer does not have, and how to get it. */
+export interface MissingBuildTool {
+  tool: BuildTool;
+  /** Linux: the commands that install it, for the package managers this computer has; empty elsewhere. */
+  installCommands: InstallCommand[];
+  /** Where it is downloaded when no install command fits; null when there is a command. */
+  page: string | null;
 }
 
 /** The setup scripts a script-free install skipped: the game's own, and its packages' by name. */

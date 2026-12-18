@@ -1917,6 +1917,8 @@ export default {
     "它的文件在你的游戏文件夹中，等待主智能体使用。",
   "Its own scene": "独立场景",
   "Its packages aren’t installed yet — “{install}” runs on one press.": "依赖包还没安装——点一下即可运行“{install}”。",
+  "Get {name}": "获取 {name}",
+  "{tool} isn’t installed on this computer.": "此电脑上未安装 {tool}。",
   "Its packages aren’t installed yet.": "依赖包尚未安装。",
   "Its project didn’t go, so no one can remix it yet.": "项目没有发送成功，所以暂时没人能改编它。",
   "Its project is too big to remix: Genex keeps up to 100 GB and 50,000 files.":

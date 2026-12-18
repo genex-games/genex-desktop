@@ -22,6 +22,7 @@ import {
   SandboxUnavailableError,
   agentsSetupProblem,
   gitMissingProblem,
+  missingBuildPackages,
   missingLinuxTools,
   sandboxProblem,
   sandboxSetupProblem,
@@ -58,6 +59,32 @@ describe("sandbox problem mapping", () => {
       ],
       details: ["bubblewrap (bwrap) not installed", "socat not installed"],
     });
+  });
+
+  it("Linux puts a missing npm in the same command, so one paste also lets a web game build", () => {
+    const problem = sandboxProblem({
+      platform: "linux",
+      supported: true,
+      dependencyErrors: ["bubblewrap (bwrap) not installed"],
+      missingTools: [SandboxTool.Bubblewrap],
+      buildPackages: ["npm"],
+    });
+    assert.deepEqual(problem?.missingTools, [SandboxTool.Bubblewrap], "npm alone never names a sandbox tool");
+    assert.deepEqual(
+      problem?.installCommands.map((install) => install.command),
+      ["sudo apt install bubblewrap npm", "sudo dnf install bubblewrap npm", "sudo pacman -S bubblewrap npm"],
+    );
+    // npm on its own is not what stops the sandbox: with every tool there, no screen at all.
+    assert.equal(
+      sandboxProblem({
+        platform: "linux",
+        supported: true,
+        dependencyErrors: [],
+        missingTools: [],
+        buildPackages: ["npm"],
+      }),
+      null,
+    );
   });
 
   it("Linux with a failed check but every tool on PATH offers to reinstall all three", () => {
@@ -327,6 +354,17 @@ describe("missing Linux tools", () => {
     assert.deepEqual(
       missingLinuxTools((command) => found.has(command)),
       [SandboxTool.Bubblewrap, SandboxTool.Ripgrep],
+    );
+  });
+
+  it("names npm for a web game's build only when it is not on PATH", () => {
+    assert.deepEqual(
+      missingBuildPackages(() => false),
+      ["npm"],
+    );
+    assert.deepEqual(
+      missingBuildPackages((command) => command === "npm"),
+      [],
     );
   });
 

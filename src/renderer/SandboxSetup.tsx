@@ -11,15 +11,16 @@
  * folder that is not there.
  * `BootRoot` chooses between these, the studio itself, and nothing while main has not answered yet.
  */
-import { type JSX, type ReactNode, useState } from "react";
+import type { JSX, ReactNode } from "react";
 import { type ReadyUpdate, UpdateAction } from "../shared/app-update.ts";
-import { type InstallCommand, type SandboxProblem, StartStep, toolPackage, WindowsSetupNeed } from "../shared/boot.ts";
+import { type SandboxProblem, StartStep, toolPackage, WindowsSetupNeed } from "../shared/boot.ts";
 import type { DataMoveProgress } from "../shared/data-folder.ts";
 import { App } from "./App.tsx";
 import { useAppLoaderDismissal } from "./app-loader.ts";
 import { type Boot, BootView, bootView, canSetUp, SetupReport } from "./state/boot.ts";
 import { useBoot } from "./state/hooks.ts";
 import { Button } from "./ui/Button.tsx";
+import { CommandRow, InstallCommandRow } from "./ui/CommandRow.tsx";
 import { UPDATE_WORDS, SANDBOX_SETUP_WORDS as WORDS } from "./words.ts";
 
 /** The studio, the setup screen, or nothing until main says which. */
@@ -468,47 +469,6 @@ function ErrorDetails({ error }: { error: string }): JSX.Element {
         {error}
       </pre>
     </details>
-  );
-}
-
-/** One command, with who it is for and a Copy button; `selector` names the row for the smoke runners. */
-function CommandRow({
-  system,
-  command,
-  selector,
-}: {
-  system: string;
-  command: string;
-  selector: Record<`data-${string}`, string>;
-}): JSX.Element {
-  const [copied, setCopied] = useState(false);
-  const copy = (): void => {
-    navigator.clipboard.writeText(command).then(
-      () => setCopied(true),
-      () => setCopied(false),
-    );
-  };
-  return (
-    <div {...selector} className="flex items-center gap-3 rounded-[var(--radius-control)] bg-field py-1.5 ps-3 pe-1.5">
-      <div className="min-w-0 flex-1">
-        <div className="text-micro text-ink-3">{system}</div>
-        <code className="block select-text break-all font-mono text-sm text-ink">{command}</code>
-      </div>
-      <Button aria-label={WORDS.copyCommand(system)} onClick={copy}>
-        {copied ? WORDS.copied : WORDS.copy}
-      </Button>
-    </div>
-  );
-}
-
-/** One install command, for the systems its package manager serves. */
-function InstallCommandRow({ install }: { install: InstallCommand }): JSX.Element {
-  return (
-    <CommandRow
-      system={WORDS.system[install.manager]}
-      command={install.command}
-      selector={{ "data-install-command": install.manager }}
-    />
   );
 }
 

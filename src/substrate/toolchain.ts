@@ -23,13 +23,13 @@ import { execFile, spawn } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
 import { SECOND_MS } from "../shared/duration.ts";
-import { StudioPlatform } from "../shared/boot.ts";
-import type { SetupScripts } from "../shared/build-problem.ts";
+import { BuildTool, type MissingBuildTool, type SetupScripts } from "../shared/build-problem.ts";
+import { linuxPackageCommands, PackageManager, StudioPlatform } from "../shared/boot.ts";
 import { type HostGitProbe, pathWithGitThatRuns, thisComputersGit } from "./git-policy.ts";
 
 /** The tools a game's build may need on PATH. `node` first: everything else rides on it. */
-export const BUILD_TOOLS = ["node", "npm", "pnpm", "yarn", "bun"] as const;
-export type BuildTool = (typeof BUILD_TOOLS)[number];
+export const BUILD_TOOLS: readonly BuildTool[] = Object.values(BuildTool);
+export type { BuildTool };
 
 /** The PATH entries a GUI process is born with, and can therefore never learn anything from. */
 const LAUNCHD_PATH = ["/usr/bin", "/bin", "/usr/sbin", "/sbin"];
@@ -439,6 +439,64 @@ async function executable(file: string): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+/** Where each build tool is downloaded: npm comes with Node.js, so both lead to Node's page. */
+const BUILD_TOOL_PAGE = {
+  [BuildTool.Node]: "https://nodejs.org/en/download",
+  [BuildTool.Npm]: "https://nodejs.org/en/download",
+  [BuildTool.Pnpm]: "https://pnpm.io/installation",
+  [BuildTool.Yarn]: "https://yarnpkg.com/getting-started/install",
+  [BuildTool.Bun]: "https://bun.sh/",
+} as const satisfies Record<BuildTool, string>;
+
+/**
+ * The Linux package that installs each tool, the same name for apt, dnf and pacman; null where the
+ * distributions don't all carry it. npm depends on Node everywhere, so it installs a missing Node too.
+ */
+const BUILD_TOOL_PACKAGE = {
+  [BuildTool.Node]: "npm",
+  [BuildTool.Npm]: "npm",
+  [BuildTool.Pnpm]: null,
+  [BuildTool.Yarn]: null,
+  [BuildTool.Bun]: null,
+} as const satisfies Record<BuildTool, string | null>;
+
+const isBuildTool = (word: string): word is BuildTool => (BUILD_TOOLS as readonly string[]).includes(word);
+
+/**
+ * The tools a command runs on, Node first: its package manager, and Node under every one but Bun.
+ * A command that does not start with a package manager names none.
+ */
+export function toolsFor(command: string | null | undefined): BuildTool[] {
+  const first = command?.trim().split(/\s+/)[0] ?? "";
+  if (!isBuildTool(first)) return [];
+  if (first === BuildTool.Bun || first === BuildTool.Node) return [first];
+  return [BuildTool.Node, first];
+}
+
+/**
+ * The first of `needed` this computer does not have, with how to get it: on Linux the install
+ * command for each package manager in `managers` (every one when none was found), elsewhere, or
+ * for a tool no distribution packages, its download page. Null when every one is found.
+ */
+export function missingBuildTool(
+  needed: readonly BuildTool[],
+  found: Partial<Record<BuildTool, string>>,
+  platform: NodeJS.Platform,
+  managers: readonly PackageManager[] = [],
+): MissingBuildTool | null {
+  const tool = needed.find((name) => !found[name]);
+  if (!tool) return null;
+  const linuxPackage = platform === StudioPlatform.Linux ? BUILD_TOOL_PACKAGE[tool] : null;
+  if (!linuxPackage) return { tool, installCommands: [], page: BUILD_TOOL_PAGE[tool] };
+  const known = managers.length ? managers : Object.values(PackageManager);
+  return { tool, installCommands: linuxPackageCommands([linuxPackage], known), page: null };
+}
+
+/** The Linux package managers `found` finds, so a command is offered only for the one this system uses. */
+export function linuxPackageManagers(found: (command: string) => boolean): PackageManager[] {
+  return Object.values(PackageManager).filter((manager) => found(manager));
 }
 
 export interface PackageCommands {

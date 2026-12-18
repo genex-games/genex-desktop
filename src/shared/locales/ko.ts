@@ -1992,6 +1992,8 @@ export default {
   "Its own scene": "독립된 장면",
   "Its packages aren’t installed yet — “{install}” runs on one press.":
     "패키지가 아직 설치되지 않았어요 — 한 번 누르면 “{install}” 명령이 실행돼요.",
+  "Get {name}": "{name} 받기",
+  "{tool} isn’t installed on this computer.": "이 컴퓨터에 {tool} 설치가 안 돼 있어요.",
   "Its packages aren’t installed yet.": "패키지가 아직 설치되지 않았어요.",
   "Its project didn’t go, so no one can remix it yet.": "프로젝트가 전송되지 않아서 아직 아무도 리믹스할 수 없어요.",
   "Its project is too big to remix: Genex keeps up to 100 GB and 50,000 files.":

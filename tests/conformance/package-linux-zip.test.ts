@@ -117,13 +117,28 @@ describe("the Linux zip's README", () => {
     const readme: string = portableReadme("1.2.3");
     assert.match(readme, /^Genex 1\.2\.3 for Linux/);
     assert.ok(!readme.includes("__VERSION__"));
-    const packages = config.makers
-      .find((maker: { name: string }) => maker.name === "@electron-forge/maker-deb")
-      .config.options.depends.join(" ");
+    const { depends, recommends } = makerOptions("@electron-forge/maker-deb");
+    const packages = [...depends, ...recommends].join(" ");
     for (const command of [`apt install ${packages}`, `dnf install ${packages}`, `pacman -S ${packages}`])
       assert.ok(readme.includes(command), command);
   });
 });
+
+describe("what the deb and rpm bring with them", () => {
+  it("recommend npm, which a web game's build runs and Debian and Fedora package apart from Node", async () => {
+    assert.deepEqual(makerOptions("@electron-forge/maker-deb").recommends, ["npm"]);
+    const template = makerOptions("@electron-forge/maker-rpm").specTemplate;
+    if (!template) return; // The rpm installer is an optional dependency, absent on Windows.
+    const spec = await readFile(template, "utf8");
+    assert.match(spec, /^Recommends: npm\nAutoReqProv: no$/m, "beside Requires, never in place of it");
+    assert.ok(spec.includes("Requires: <%= requires"), "the installer still writes its own Requires");
+  });
+});
+
+/** A Linux maker's options in the Forge config. */
+function makerOptions(name: string) {
+  return config.makers.find((maker: { name: string }) => maker.name === name).config.options;
+}
 
 describe("the made Linux zip", linuxOnly, () => {
   /** A made zip as Forge leaves it: one top folder holding the app. */
