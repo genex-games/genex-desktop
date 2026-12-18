@@ -47,6 +47,9 @@ On a tiling desktop (Omarchy's Hyprland, sway, i3) give Genex a workspace of its
 needs 1080 × 680, and a narrower tile cuts its right side off. Beside other windows, make it a
 floating window instead.
 
+There is also a community package on the AUR, `genex-desktop-bin`, kept by a volunteer:
+`yay -S genex-desktop-bin`. It can lag a release behind.
+
 ### What it does
 
 → Build in Unreal Engine, Unity, Godot, Roblox Studio or Three.js\
