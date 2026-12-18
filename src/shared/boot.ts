@@ -331,12 +331,9 @@ const INSTALL_VERB = {
   [PackageManager.Pacman]: "-S",
 } as const satisfies Record<PackageManager, string>;
 
-/**
- * Each package manager's command that installs `tools` (all of them when none is named), with
- * `extra` packages in the same command: npm, which a game's build needs and some systems leave out.
- */
-export function linuxInstallCommands(tools: readonly SandboxTool[], extra: readonly string[] = []): InstallCommand[] {
-  return linuxPackageCommands([...(tools.length ? tools : LINUX_SANDBOX_TOOLS).map(toolPackage), ...extra]);
+/** Each package manager's command that installs `tools` (all of them when none is named). */
+export function linuxInstallCommands(tools: readonly SandboxTool[]): InstallCommand[] {
+  return linuxPackageCommands((tools.length ? tools : LINUX_SANDBOX_TOOLS).map(toolPackage));
 }
 
 /** The command that installs `packages`, for each of `managers` (every one Genex knows by default). */

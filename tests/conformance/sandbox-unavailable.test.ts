@@ -61,7 +61,7 @@ describe("sandbox problem mapping", () => {
     });
   });
 
-  it("Linux puts a missing npm in the same command, so one paste also lets a web game build", () => {
+  it("Linux puts a missing npm in the pacman command, so one paste also lets a web game build on Arch", () => {
     const problem = sandboxProblem({
       platform: "linux",
       supported: true,
@@ -72,7 +72,8 @@ describe("sandbox problem mapping", () => {
     assert.deepEqual(problem?.missingTools, [SandboxTool.Bubblewrap], "npm alone never names a sandbox tool");
     assert.deepEqual(
       problem?.installCommands.map((install) => install.command),
-      ["sudo apt install bubblewrap npm", "sudo dnf install bubblewrap npm", "sudo pacman -S bubblewrap npm"],
+      // apt and dnf stay as they were: a NodeSource Node conflicts with their npm and fails the whole command.
+      ["sudo apt install bubblewrap", "sudo dnf install bubblewrap", "sudo pacman -S bubblewrap npm"],
     );
     // npm on its own is not what stops the sandbox: with every tool there, no screen at all.
     assert.equal(

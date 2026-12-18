@@ -13,7 +13,9 @@ import { errorMessage } from "../shared/errors.ts";
 import { BuildTool } from "../shared/build-problem.ts";
 import {
   type BootFailureCode,
+  type InstallCommand,
   LINUX_SANDBOX_TOOLS,
+  PackageManager,
   SandboxLaunchCode,
   SandboxProblemCode,
   SandboxSetupFailure,
@@ -283,7 +285,7 @@ export interface SandboxCheck {
   missingTools: SandboxTool[];
   /**
    * Linux packages a game's build needs that are missing too ({@link missingBuildPackages}): put in
-   * the same install command, so one paste sets up both. Never a reason to stop on its own.
+   * the pacman command, so one paste sets up both on Arch and Omarchy. Never a reason to stop on its own.
    */
   buildPackages?: string[];
   /** Windows: what Set up does about the dependency errors, when the check says. */
@@ -304,8 +306,22 @@ export function sandboxProblem(check: SandboxCheck): SandboxProblem | null {
     ...base,
     code: SandboxProblemCode.MissingTools,
     missingTools: check.missingTools,
-    installCommands: linuxInstallCommands(check.missingTools, check.buildPackages),
+    installCommands: withBuildPackages(linuxInstallCommands(check.missingTools), check.buildPackages ?? []),
   };
+}
+
+/**
+ * The pacman command with `packages` added. Only pacman's: this check reads the app's own PATH, not
+ * the login shell's, so a Node from nvm reads missing, and on Debian or Fedora a NodeSource Node
+ * conflicts with the distribution's npm, failing the whole command. On Arch a second npm is harmless.
+ */
+function withBuildPackages(commands: InstallCommand[], packages: readonly string[]): InstallCommand[] {
+  if (!packages.length) return commands;
+  return commands.map((install) =>
+    install.manager === PackageManager.Pacman
+      ? { ...install, command: `${install.command} ${packages.join(" ")}` }
+      : install,
+  );
 }
 
 /** The setup problem a Windows `initialize` error stands for, by its `code`; null for any other error. */
