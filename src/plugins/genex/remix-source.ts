@@ -3,7 +3,8 @@
  * ignored), copied out of the game folder into a folder of Studio's that the Genex CLI pushes as the
  * game's source. Never part of it: history, Studio's and Genex's own folders, installed packages, agent
  * settings, secrets, and an engine's caches and builds (and, for an engine game, Genex's copies of its
- * assets and the agents' proof screenshots). The folder is written by agents, so only a
+ * assets and the agents' proof screenshots), and what an Unreal project got from Fab (`FAB_FOLDERS`).
+ * The folder is written by agents, so only a
  * real file inside it is copied: a link, or a path that leads out of it, is left behind. A project too
  * big for Genex's source store is refused before anything is pushed. A model, picture, sound, video or
  * Unreal package, and any file big enough to trip the upload's request limit, is named in the copy's
@@ -164,6 +165,31 @@ function engineGameExtras(files: readonly string[]): string[] {
   return engineGame ? ENGINE_GAME_EXTRAS : [];
 }
 
+/**
+ * What an Unreal project got from Fab, Epic's store, by where Unreal's Fab plugin puts it: content
+ * (Megascans, models, MetaHumans) and code plugins. Fab's licence lets a game ship them, not hand
+ * the files on, so they stay with the game's owner. The project's `fab-installs.json` goes instead
+ * (the Unreal plugin's `fab-installs.ts`): a remixer installs the same listings on their own Fab
+ * account. An asset pack lands in a folder of its own name, which only the game's `.gitignore`
+ * keeps out.
+ */
+const FAB_FOLDERS = ["Content/Fab", "Plugins/Marketplace"];
+
+/** The Fab folders of every Unreal project among `files`, as path prefixes ending in `/`. */
+const fabFolders = (files: readonly string[]): string[] =>
+  files
+    .filter((file) => file.endsWith(".uproject"))
+    .flatMap((project) => FAB_FOLDERS.map((folder) => under(parentOf(project), folder)));
+
+/**
+ * `files` without what their Unreal projects got from Fab: a build takes those, a remix never does.
+ * Letter case is not told apart, as Unreal and a Mac's or a PC's disk don't tell it apart.
+ */
+function withoutFab(files: readonly ProjectFile[]): ProjectFile[] {
+  const fab = fabFolders(files.map((file) => file.file)).map((folder) => folder.toLowerCase());
+  return files.filter((file) => !fab.some((folder) => file.file.toLowerCase().startsWith(folder)));
+}
+
 /** Whether `file` (relative, `/` between parts) may be part of the game's project. */
 function isProjectFile(file: string, caches: readonly string[]): boolean {
   const parts = file.split("/");
@@ -260,8 +286,8 @@ const totalBytes = (files: readonly ProjectFile[]): number => files.reduce((sum,
 
 /**
  * Copy `gameDir`'s project into `dest`, which is made afresh (anything there before goes): the files
- * its git would keep, without what is never a game's own. Refused, with nothing copied, when the
- * folder has no repository, holds nothing of its own, or is more than Genex keeps.
+ * its git would keep, without what is never a game's own or came from Fab. Refused, with nothing
+ * copied, when the folder has no repository, holds nothing of its own, or is more than Genex keeps.
  */
 export async function stageRemixSource(
   gameDir: string,
@@ -269,7 +295,7 @@ export async function stageRemixSource(
   deps: RemixSourceDeps = { listFiles: gitListFiles },
 ): Promise<StagedSource> {
   const root = await realpath(gameDir);
-  const files = await projectFiles(root, await deps.listFiles(root));
+  const files = withoutFab(await projectFiles(root, await deps.listFiles(root)));
   const bytes = totalBytes(files);
   if (files.length === 0) throw new RemixSourceError(GenexRemixProblem.Empty);
   const limits = deps.limits ?? { files: SOURCE_MAX_FILES, bytes: SOURCE_MAX_BYTES };
@@ -328,9 +354,9 @@ export interface BuildSourceDeps extends RemixSourceDeps {
  * game with one Unreal project, that project alone, its `.uproject` at the top (the game's other
  * files, its web build or notes, are no part of the app); for any other game, its project as
  * remixers get it. Caches, builds and what is never a game's own stay out as for remixing. Unlike a
- * remix, a build also takes what `.gitignore` keeps out of checkpoints under `BUILD_FOLDERS`: a Fab
- * kit or Epic's sample stays out of what others get, but the game's Blueprints need it to cook, and
- * this copy goes only to the build. No size limit here: the build is Genex's to take or refuse, by
+ * remix, a build also takes what the project got from Fab (`FAB_FOLDERS`) and what `.gitignore`
+ * keeps out of checkpoints under `BUILD_FOLDERS`: a Fab kit or Epic's sample stays out of what
+ * others get, but the game's Blueprints need it to cook, and this copy goes only to the build. No size limit here: the build is Genex's to take or refuse, by
  * the account's own limit, and its refusal says the sizes. Refused, with nothing copied, when the
  * folder has no repository or nothing of its own.
  */
