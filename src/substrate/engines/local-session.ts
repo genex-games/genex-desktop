@@ -17,7 +17,13 @@ import type { Message, ToolCall, Usage } from "../types.ts";
 import { type SteerSession, steerSession } from "./claude-steer.ts";
 import { DEFAULT_COMPACTION_PERCENT, interruption } from "./common.ts";
 import { checkpointCut, type LocalCheckpoint, summarizeLocalCheckpoint } from "./local-checkpoint.ts";
-import { LOCAL_NOTE, localBudgetNote, localSystemPrompt, progressCheckNote } from "./local-session-prompts.ts";
+import {
+  LOCAL_NOTE,
+  localBudgetNote,
+  localSystemPrompt,
+  picturesNotShown,
+  progressCheckNote,
+} from "./local-session-prompts.ts";
 import { type AutoCheck, changesSomething, permitCall, seatAsks, sessionMode } from "./local-session-permissions.ts";
 import { autoApprove } from "./auto-approver.ts";
 import { type LocalInbox, localInbox, steerUserMessage, takesSteer } from "./local-session-steer.ts";
@@ -105,6 +111,11 @@ export interface LocalSessionOptions {
   complete: (r: CompleteRequest) => Promise<CompleteResponse>;
   /** The working context, the same for every model (a local runtime) or per model (an API's catalog). */
   contextWindow: number | ((model: string) => number);
+  /**
+   * Whether `model` takes images. One that does not hears which pictures were left out instead of
+   * getting them, since its server refuses a request that carries any. Unset: every model does.
+   */
+  seesImages?: (model: string) => boolean;
   toolPath?: () => Promise<string>;
 }
 
@@ -487,7 +498,8 @@ export class LocalSessions {
   ): Promise<{ response: CompleteResponse | undefined } | { ending: DelegateResult }> {
     for (let attempt = 0; attempt < LOCAL_SESSION_LIMITS.compactionAttempts; attempt++) {
       try {
-        return { response: await this.options.complete(completionRequest(run)) };
+        const seesImages = this.options.seesImages?.(run.model) ?? true;
+        return { response: await this.options.complete(completionRequest(run, seesImages)) };
       } catch (err) {
         if (!(err instanceof EngineError) || !isContextFailure(err.kind)) throw err;
         // Reduce whole rounds progressively. Repeatedly keeping one round
@@ -646,14 +658,14 @@ function continueHistory(saved: SavedSession, messages: Message[], request: Dele
 }
 
 /** The completion one turn asks for: the whole history, the session's tools, a bounded reply. */
-function completionRequest(run: LocalRun): CompleteRequest {
+function completionRequest(run: LocalRun, seesImages: boolean): CompleteRequest {
   const { request, id } = run;
   const streamId = randomUUID();
   return {
     model: run.model,
     signal: run.signal,
     systemPrompt: run.system,
-    messages: run.messages,
+    messages: seesImages ? run.messages : run.messages.map(withoutPictures),
     // Plan offers no tool that changes anything; a call to one is refused all the same (`permitCall`).
     tools:
       run.mode === PermissionMode.Plan ? run.definitions.filter((t) => !changesSomething(t.name)) : run.definitions,
@@ -789,6 +801,14 @@ function addRoundImages(messages: Message[], roundImages: NonNullable<Message["i
       m.content += LOCAL_NOTE.superseded;
     }
   messages.push({ role: "user", content: LOCAL_NOTE.roundImages, images: roundImages });
+}
+
+/** `message` as a model that cannot see images reads it: its pictures named, not attached. */
+function withoutPictures(message: Message): Message {
+  if (!message.images?.length) return message;
+  const { images, ...rest } = message;
+  const labels = images.map((image, index) => image.label || `picture ${index + 1}`).join(", ");
+  return { ...rest, content: `${message.content}\n\n${picturesNotShown(labels)}` };
 }
 
 /** A user message the studio added to carry tool screenshots. */
