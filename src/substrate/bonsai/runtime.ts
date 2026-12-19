@@ -35,6 +35,22 @@ const SMALL_CONTEXT_TOKENS = 16384;
  * about 2 GB at this size, and Genex's first prompt alone is ~18K tokens.
  */
 const INKLING_CONTEXT_TOKENS = 65536;
+/**
+ * Qwen 4's: only 10 of its 40 layers keep a KV cache (2 heads), the rest are linear attention, so
+ * this window costs well under a gigabyte; the 32 GB Mac's GPU budget goes to the weights.
+ */
+const QWEN4_CONTEXT_TOKENS = 65536;
+/**
+ * Muse Glimmer 1.5's: its cache is small (about half a gigabyte at 32K), and on a 32 GB Mac this
+ * window took about the same memory as 32K and held a 58K-token prompt.
+ */
+const GLIMMER_CONTEXT_TOKENS = 65536;
+/** Windows that do not follow the machine's memory, per family. */
+const FAMILY_CONTEXT_TOKENS: Partial<Record<ManagedFamily, number>> = {
+  [ManagedFamily.Inkling]: INKLING_CONTEXT_TOKENS,
+  [ManagedFamily.Qwen4]: QWEN4_CONTEXT_TOKENS,
+  [ManagedFamily.Glimmer]: GLIMMER_CONTEXT_TOKENS,
+};
 /** Bonsai's minimum machine; Inkling's is the fit rule Settings applies before offering a download. */
 const MIN_MEMORY_BYTES = 16 * GIB;
 /** Temporary extraction needs several times the runtime archive, plus a fixed reserve. */
@@ -140,10 +156,42 @@ const INKLING_SERVER_TUNING = [
   `http://${LOOPBACK_HOST}`,
 ] as const;
 
+/**
+ * Qwen 4's: Inkling's, plus its n-gram (Engram) table kept on the CPU side and read from disk row
+ * by row (`--lazy-mode on` needs the mmap load), and its built-in multi-token-prediction head
+ * drafting two tokens, Unsloth's recommended depth. Effort travels in `chat_template_kwargs`.
+ */
+const QWEN4_SERVER_TUNING = [
+  ...INKLING_SERVER_TUNING,
+  "--load-mode",
+  "mmap",
+  "--lazy-mode",
+  "on",
+  "-ot",
+  "per_layer_token_embd=CPU",
+  "--spec-type",
+  "draft-mtp",
+  "--spec-draft-n-max",
+  "2",
+] as const;
+
+/**
+ * Muse Glimmer 1.5's: Inkling's (`--fit` splits a card too small for it with RAM), plus its
+ * DFlash-2 drafter (`--spec-draft-model`, passed with the files) proposing tokens the weights check.
+ * Effort travels in `chat_template_kwargs`.
+ */
+const GLIMMER_SERVER_TUNING = [...INKLING_SERVER_TUNING, "--spec-type", "draft-dflash2"] as const;
+
 const SERVER_TUNING: Record<ManagedFamily, readonly string[]> = {
   [ManagedFamily.Bonsai]: BONSAI_SERVER_TUNING,
   [ManagedFamily.Inkling]: INKLING_SERVER_TUNING,
+  [ManagedFamily.Qwen4]: QWEN4_SERVER_TUNING,
+  [ManagedFamily.Glimmer]: GLIMMER_SERVER_TUNING,
 };
+
+/** The files a model loads beside its weights, which other models may share: projector and drafter. */
+const companions = (model: ManagedModel): DownloadFile[] =>
+  model.drafter ? [model.projector, model.drafter] : [model.projector];
 
 /** The install phase a download progress report puts the job in. */
 const INSTALL_PHASE_FOR_DOWNLOAD: Record<DownloadStatus, InstallPhase> = {
@@ -365,7 +413,7 @@ export class BonsaiRuntime {
   }
   /** The working window `id` runs with on this machine. */
   contextWindowFor(id: string): number {
-    return managedModel(id).family === ManagedFamily.Inkling ? INKLING_CONTEXT_TOKENS : this.contextWindow;
+    return FAMILY_CONTEXT_TOKENS[managedModel(id).family] ?? this.contextWindow;
   }
   async installStatus(): Promise<ModelInstallJob | null> {
     if (this.#job) return { ...this.#job };
@@ -446,13 +494,18 @@ export class BonsaiRuntime {
       return (
         receipt.runtime === build.name &&
         receipt.sha256 === spec.file.sha256 &&
-        (await stat(path.join(this.root, "models", spec.file.name))).size === spec.file.bytes &&
-        (await stat(path.join(this.root, "models", spec.projector.name))).size === spec.projector.bytes &&
+        (await this.#allPresent([spec.file, ...spec.shards, ...companions(spec)])) &&
         Boolean(await this.#binaryOf(build))
       );
     } catch {
       return false;
     }
+  }
+  /** Whether each of `files` is in `models` at its pinned size. */
+  async #allPresent(files: readonly DownloadFile[]): Promise<boolean> {
+    for (const file of files)
+      if ((await stat(path.join(this.root, "models", file.name))).size !== file.bytes) return false;
+    return true;
   }
   /** The server binary `id` runs (by default the first model this machine runs), once unpacked. */
   async binary(id?: string): Promise<string | null> {
@@ -478,17 +531,17 @@ export class BonsaiRuntime {
     if (this.#leases || this.#starting) throw new Error(MESSAGE.RemoveWhileAnswering());
     await rm(this.#receiptFile(id), { force: true });
     if (this.#model === id) await this.#stopProcess();
-    await this.#removeDownload(spec.file);
+    for (const file of [spec.file, ...spec.shards]) await this.#removeDownload(file);
     await this.#forgetJob(id);
     await this.#removeUnneeded(await this.#modelsKeepingBytes(id));
   }
-  /** The projectors, notices and builds no model in `kept` needs any more, and their partials. */
+  /** The projectors, drafters, notices and builds no model in `kept` needs any more, and their partials. */
   async #removeUnneeded(kept: ManagedModel[]): Promise<void> {
     const keptBuilds = new Set(kept.map((model) => this.#buildFor(model)));
     const needed = new Set<DownloadFile>(
-      kept.flatMap((model) => [model.projector, ...model.notices, ...(this.#buildFor(model)?.archives ?? [])]),
+      kept.flatMap((model) => [...companions(model), ...model.notices, ...(this.#buildFor(model)?.archives ?? [])]),
     );
-    const shared = new Set(MANAGED_MODELS.flatMap((model) => [model.projector, ...model.notices]));
+    const shared = new Set(MANAGED_MODELS.flatMap((model) => [...companions(model), ...model.notices]));
     for (const file of [...ARCHIVES, ...shared]) if (!needed.has(file)) await this.#removeDownload(file);
     for (const build of RUNTIME_BUILDS) {
       if (keptBuilds.has(build)) continue;
@@ -550,7 +603,7 @@ export class BonsaiRuntime {
     const controller = new AbortController();
     this.#install = controller;
     try {
-      const files = [...build.archives, ...model.notices, model.file, model.projector];
+      const files = [...build.archives, ...model.notices, model.file, ...model.shards, ...companions(model)];
       const total = totalBytes(files);
       await this.#preflight(model, build, files, total);
       await this.#downloadAll(build, files, total, controller.signal, progress);
@@ -761,8 +814,10 @@ export class BonsaiRuntime {
     return [
       "--model",
       path.join(this.root, "models", model.file.name),
+      ...model.shards.flatMap((shard) => ["--shard", path.join(this.root, "models", shard.name)]),
       "--mmproj",
       path.join(this.root, "models", model.projector.name),
+      ...(model.drafter ? ["--spec-draft-model", path.join(this.root, "models", model.drafter.name)] : []),
       "--alias",
       id,
       "--host",

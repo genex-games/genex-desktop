@@ -311,6 +311,7 @@ export class OpenRouterEngine implements Engine {
       protectedPaths: options.protectedPaths ?? [options.root],
       complete: (r) => this.complete(r),
       contextWindow: (model) => this.#row(model)?.contextWindow ?? DEFAULT_CONTEXT_TOKENS,
+      seesImages: (model) => this.#row(model)?.supportsVision !== false,
       toolPath: options.toolPath,
     });
   }
