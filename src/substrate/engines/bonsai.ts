@@ -107,12 +107,23 @@ const ERROR_BODY_CHARS = 500;
 const SAMPLING: Record<ManagedFamily, { top_p: number; top_k: number; min_p: number }> = {
   [ManagedFamily.Bonsai]: { top_p: 0.95, top_k: 20, min_p: 0 },
   [ManagedFamily.Inkling]: { top_p: 1, top_k: 0, min_p: 0 },
+  [ManagedFamily.Qwen4]: { top_p: 0.95, top_k: 20, min_p: 0 },
 };
 /**
  * Inkling's chat template reads `reasoning_effort` by name: none, minimal, low, medium, high, xhigh
  * or max (its default is high). Its card warns of long reasoning loops, so a build starts at low.
  */
 const INKLING_EFFORT: Record<string, string> = { low: "low", medium: "medium", high: "high", max: "max" };
+/**
+ * Qwen 4's chat template reads `reasoning_effort`: off, low, high (its default) or xhigh. There is
+ * no medium, and its card warns that thinking off fails more in multi-turn agent work.
+ */
+const QWEN4_EFFORT: Record<string, string> = { low: "low", medium: "high", high: "high", max: "xhigh" };
+/** Each family whose chat template reads its effort by name, and the names it reads. */
+const TEMPLATE_EFFORT: Partial<Record<ManagedFamily, Record<string, string>>> = {
+  [ManagedFamily.Inkling]: INKLING_EFFORT,
+  [ManagedFamily.Qwen4]: QWEN4_EFFORT,
+};
 /** Thinking tokens per reasoning effort; -1 lets the model think as long as it likes. */
 const REASONING_BUDGET: Record<string, number> = { low: 512, medium: 2048, high: 8192, max: -1 };
 /** The efforts a managed model offers, and where it starts. */
@@ -135,6 +146,7 @@ const MESSAGE = {
   NotDownloaded: () => t("Download Bonsai 2 to build locally"),
   DownloadRemedy: () => t("Download Bonsai 2 27B or Bonsai 2 27B Lite in Settings › Local Models."),
   InklingReady: () => t("Inkling 2 Mini installed · starts on demand"),
+  ModelReady: (model: string) => t("{model} installed · starts on demand", { model }),
   InklingNotDownloaded: () => t("Download Inkling 2 Mini to build locally"),
   InklingDownloadRemedy: () => t("Download Inkling 2 Mini in Settings › Local Models."),
   DownloadFirst: "Download a local model first",
@@ -188,8 +200,12 @@ export class BonsaiEngine implements Engine {
       return { code: EngineStatusCode.NotInstalled, detail };
     }
     const inkling = family === ManagedFamily.Inkling;
-    if ((await this.models()).length)
-      return { code: EngineStatusCode.Ready, detail: inkling ? MESSAGE.InklingReady() : MESSAGE.Ready() };
+    const installed = await this.models();
+    const own = installed.some((model) => managedModel(model.id).family === family);
+    if (own) return { code: EngineStatusCode.Ready, detail: inkling ? MESSAGE.InklingReady() : MESSAGE.Ready() };
+    // Only another family's model is here (Qwen 4 on a Mac without Bonsai): the status names it.
+    const [other] = installed;
+    if (other) return { code: EngineStatusCode.Ready, detail: MESSAGE.ModelReady(other.label) };
     return inkling
       ? {
           code: EngineStatusCode.NotInstalled,
@@ -423,10 +439,10 @@ export class BonsaiEngine implements Engine {
   }
 }
 
-/** How long the model may think: Bonsai's token budget, or Inkling's effort level in its chat template. */
+/** How long the model may think: Bonsai's token budget, or the effort level a chat template reads. */
 function reasoningControl(family: ManagedFamily, effort: string) {
-  if (family === ManagedFamily.Inkling)
-    return { chat_template_kwargs: { reasoning_effort: INKLING_EFFORT[effort] ?? INKLING_EFFORT.low } };
+  const levels = TEMPLATE_EFFORT[family];
+  if (levels) return { chat_template_kwargs: { reasoning_effort: levels[effort] ?? levels.low } };
   return { reasoning_budget_tokens: REASONING_BUDGET[effort] ?? REASONING_BUDGET.low };
 }
 

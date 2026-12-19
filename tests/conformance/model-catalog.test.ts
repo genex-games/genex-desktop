@@ -186,6 +186,34 @@ describe("model catalog", () => {
     assert.ok(old.more.some((p) => p.model === "qwen4:35b-a3b-nvfp4"));
   });
 
+  it("offers Studio's own Qwen 4 to a 32 GB Mac and a 24 GB card under More models, where its build runs", async () => {
+    // Its 11.5 GB n-gram table stays on disk, so the budget holds ~20.6 GB, not the 30.7 GB download.
+    for (const hw of [machine(32, true), pc(32, [RTX_24]), pc(16, [RTX_24])]) {
+      const { picks, more } = await recommendModels(hw);
+      const own = more.find((p) => p.model === "qwen4:gguf-iq4_xs");
+      assert.ok(!picks.some((p) => p.model === "qwen4:gguf-iq4_xs"), "never ranked until measured");
+      assert.equal(own?.engine, "bonsai");
+      assert.equal(own?.fits, true, `${hw.platform} ${hw.ramGb} GB`);
+      assert.equal(own?.split, false, "on the card");
+    }
+    assert.equal(
+      (await recommendModels(machine(24, true))).more.find((p) => p.model === "qwen4:gguf-iq4_xs")?.needsRamGb,
+      32,
+    );
+    const intelMac = hardwareOf({ cpu: "Intel", ramBytes: 64 * 1024 ** 3, platform: "darwin", arch: "x64", gpus: [] });
+    const armPc = hardwareOf({
+      cpu: "Snapdragon",
+      ramBytes: 64 * 1024 ** 3,
+      platform: "win32",
+      arch: "arm64",
+      gpus: [],
+    });
+    for (const hw of [intelMac, armPc]) {
+      const { picks, more } = await recommendModels(hw);
+      assert.ok(![...picks, ...more].some((p) => p.model === "qwen4:gguf-iq4_xs"), `${hw.platform}/${hw.arch}`);
+    }
+  });
+
   it("lists Flint 1.1 and Nemotron 3.5 Bolt under More models only, until a machine measures them", async () => {
     for (const hw of [machine(48, true), machine(128, true), pc(32, [RTX_24])]) {
       const { picks, more } = await recommendModels(hw);

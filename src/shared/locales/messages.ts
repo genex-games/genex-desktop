@@ -5726,6 +5726,7 @@ export const MESSAGES = [
   "{model} already runs with all the context it holds ({tokens, number} tokens). Pick a model with a larger context.",
   "{model} animations",
   "{model} can't run on this computer.",
+  "{model} installed · starts on demand",
   "{model} is not installed in Ollama.",
   "{model} keeps the {current}K context it was copied with, so Ollama's own context setting does not change it. Genex can copy it to run with {size}K instead. Nothing is downloaded, but a larger context takes more memory and can run slower.",
   "{model} ready",

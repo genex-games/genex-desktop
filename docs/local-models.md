@@ -104,6 +104,23 @@ removes that build too. Untested on a real PC so far; Vulkan may run some of Ink
 the CPU, which only a PC measurement will show.
 A new upstream release is a deliberate manifest update, never a floating download of latest.
 
+### Qwen 4 on Studio's llama.cpp
+
+Under More models (no tier until a machine measures it), Apple Silicon Macs and x64 Windows and
+Linux PCs get Qwen 4 35B (`qwen4:gguf-iq4_xs`, engine `bonsai`) on Studio's own mainline
+llama.cpp b13016: the Metal build on a Mac (Qwen 4 is not in PrismML's fork), the Vulkan build on a
+PC. It is its own pin, so an Inkling a PC installed on b12631 keeps the build its receipt names.
+Download fetches Unsloth's UD-IQ4_XS in two shards, the weights with the multi-token-prediction
+head (20.5 GB) and the n-gram (Engram) table (11.5 GB, passed with `--shard`), plus the BF16
+projector. The server keeps the table on the CPU side and reads its rows from disk
+(`--load-mode mmap --lazy-mode on -ot per_layer_token_embd=CPU`) and drafts two tokens with the
+MTP head (`--spec-type draft-mtp --spec-draft-n-max 2`), in a 65,536-token window. So the catalog
+states `memoryGb` (about 20.6 GB: weights, projector and cache), which the fit rule uses instead of
+the 30.7 GB download; on a 32 GB Mac that is an estimate, since Inkling ran out of the same Metal
+budget. Effort is the template's `reasoning_effort` (low; medium and high are high; max is
+xhigh), sampling top_p 0.95, top_k 20, min_p 0. A Mac with only Qwen 4 installed names it in the
+engine's status instead of Bonsai.
+
 Downloads retain partial files for resume, check available space and verify the full SHA-256
 before publishing. A dropped, refused or silent (60 s) connection reconnects from the saved bytes
 after 2, 5, 15, 30 and 60 seconds; a try that saves bytes restarts that series, so only a
