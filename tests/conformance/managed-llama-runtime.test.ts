@@ -15,10 +15,13 @@ import {
   LLAMA_CPP_LINUX_BUILD,
   LLAMA_CPP_WINDOWS_BUILD,
   BONSAI_MODELS,
-  QWEN4_LINUX_BUILD,
-  QWEN4_MAC_BUILD,
+  GLIMMER_DRAFTER,
+  GLIMMER_MODELS,
+  GLIMMER_PROJECTOR,
+  MAINLINE_LINUX_BUILD,
+  MAINLINE_MAC_BUILD,
   QWEN4_MODELS,
-  QWEN4_WINDOWS_BUILD,
+  MAINLINE_WINDOWS_BUILD,
   managedModel,
   type DownloadFile,
 } from "../../src/substrate/bonsai/manifest.ts";
@@ -34,8 +37,8 @@ const [LINUX_ARCHIVE] = LLAMA_CPP_LINUX_BUILD.archives;
 /** The build archives a stand-in download fills with the stand-in server. */
 const BUILD_ARCHIVES: ReadonlySet<DownloadFile> = new Set([
   LINUX_ARCHIVE,
-  ...QWEN4_LINUX_BUILD.archives,
-  ...QWEN4_MAC_BUILD.archives,
+  ...MAINLINE_LINUX_BUILD.archives,
+  ...MAINLINE_MAC_BUILD.archives,
 ]);
 
 /** The stand-in server is a Node script with a shebang, which Windows cannot run. */
@@ -292,14 +295,14 @@ const [QWEN4_ENGRAM] = QWEN4_MODELS[0].shards;
 it("Qwen 4 runs on its own mainline llama.cpp: Metal on Apple Silicon, Vulkan on an x64 PC", () => {
   const host = (platform: string, arch: string, appleSilicon = false) => ({ platform, arch, appleSilicon });
   const runs = (id: string, h: ReturnType<typeof host>) => managedModel(id).runtimeFor(h)?.name ?? null;
-  assert.equal(runs(qwen4, host("darwin", "arm64", true)), QWEN4_MAC_BUILD.name);
-  assert.equal(runs(qwen4, host("win32", "x64")), QWEN4_WINDOWS_BUILD.name);
-  assert.equal(runs(qwen4, host("linux", "x64")), QWEN4_LINUX_BUILD.name);
+  assert.equal(runs(qwen4, host("darwin", "arm64", true)), MAINLINE_MAC_BUILD.name);
+  assert.equal(runs(qwen4, host("win32", "x64")), MAINLINE_WINDOWS_BUILD.name);
+  assert.equal(runs(qwen4, host("linux", "x64")), MAINLINE_LINUX_BUILD.name);
   for (const h of [host("darwin", "x64"), host("win32", "arm64"), host("linux", "arm64")])
     assert.equal(runs(qwen4, h), null, `${h.platform}/${h.arch}`);
   // An Inkling or Bonsai already installed keeps the build its receipt names.
   assert.equal(runs(inkling, host("linux", "x64")), LLAMA_CPP_LINUX_BUILD.name);
-  assert.notEqual(runs(BONSAI_MODELS[0].id, host("darwin", "arm64", true)), QWEN4_MAC_BUILD.name);
+  assert.notEqual(runs(BONSAI_MODELS[0].id, host("darwin", "arm64", true)), MAINLINE_MAC_BUILD.name);
 });
 
 it("a PC downloads Qwen 4's two shards and runs it with its n-gram table read from disk", POSIX_ONLY, async () => {
@@ -314,7 +317,7 @@ it("a PC downloads Qwen 4's two shards and runs it with its n-gram table read fr
   try {
     await runtime.install(qwen4, () => {});
     assert.deepEqual(fetched, [
-      QWEN4_LINUX_BUILD.archives[0].name,
+      MAINLINE_LINUX_BUILD.archives[0].name,
       QWEN4_MODELS[0].file.name,
       QWEN4_ENGRAM.name,
       QWEN4_MODELS[0].projector.name,
@@ -381,12 +384,131 @@ it("a Mac with only Qwen 4 installed says Qwen 4 is installed, not Bonsai", POSI
   const engine = new BonsaiEngine({ root, runtime });
   try {
     await runtime.install(qwen4, () => {});
-    assert.equal(fetched[0], QWEN4_MAC_BUILD.archives[0].name);
+    assert.equal(fetched[0], MAINLINE_MAC_BUILD.archives[0].name);
     const status = await engine.status();
     assert.equal(status.detail, "Qwen 4 35B installed · starts on demand");
     assert.equal(await runtime.installed(BONSAI_MODELS[0].id), false);
   } finally {
     await engine.dispose();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+const [GLIMMER, GLIMMER_PLUS] = GLIMMER_MODELS;
+const MAC_32: Machine = { appleSilicon: true, memoryBytes: 32 * GIB, platform: "darwin", arch: "arm64" };
+
+it("Muse Glimmer 1.5 runs on the newer mainline llama.cpp: Metal on Apple Silicon, Vulkan on an x64 PC", () => {
+  const host = (platform: string, arch: string, appleSilicon = false) => ({ platform, arch, appleSilicon });
+  for (const model of GLIMMER_MODELS) {
+    assert.equal(model.runtimeFor(host("darwin", "arm64", true))?.name, MAINLINE_MAC_BUILD.name);
+    assert.equal(model.runtimeFor(host("win32", "x64"))?.name, MAINLINE_WINDOWS_BUILD.name);
+    assert.equal(model.runtimeFor(host("linux", "x64"))?.name, MAINLINE_LINUX_BUILD.name);
+    for (const h of [host("darwin", "x64"), host("win32", "arm64"), host("linux", "arm64")])
+      assert.equal(model.runtimeFor(h), null, `${model.id} on ${h.platform}/${h.arch}`);
+  }
+});
+
+it(
+  "a Mac downloads Muse Glimmer 1.5 with its projector and drafter and runs it with both, at its own effort names",
+  POSIX_ONLY,
+  async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "glimmer-mac-"));
+    const fetched: string[] = [];
+    const archive = await tarball(path.join(root, "src"), { "build/bin/llama-server": FAKE_SERVER });
+    const runtime = new BonsaiRuntime(path.join(root, "runtime"), {
+      machine: MAC_32,
+      download: stagedDownload(archive, fetched),
+    });
+    const engine = new BonsaiEngine({ root, runtime });
+    try {
+      await runtime.install(GLIMMER.id, () => {});
+      assert.deepEqual(fetched, [
+        MAINLINE_MAC_BUILD.archives[0].name,
+        GLIMMER.file.name,
+        GLIMMER_PROJECTOR.name,
+        GLIMMER_DRAFTER.name,
+      ]);
+      assert.equal(await runtime.installed(GLIMMER.id), true);
+      assert.equal(runtime.contextWindowFor(GLIMMER.id), 65536);
+      const binary = await runtime.binary(GLIMMER.id);
+      assert.ok(binary);
+      await engine.complete({ model: GLIMMER.id, messages: [{ role: "user", content: "hi" }], effort: "max" });
+      const argv: string[] = JSON.parse(await readFile(path.join(path.dirname(binary), "argv.json"), "utf8"));
+      const flag = (name: string) => argv[argv.indexOf(name) + 1];
+      const models = path.join(root, "runtime", "models");
+      assert.equal(flag("--model"), path.join(models, GLIMMER.file.name));
+      assert.equal(flag("--mmproj"), path.join(models, GLIMMER_PROJECTOR.name));
+      assert.equal(flag("--spec-draft-model"), path.join(models, GLIMMER_DRAFTER.name));
+      assert.equal(flag("--spec-type"), "draft-dflash2");
+      assert.equal(flag("--ctx-size"), "65536");
+      assert.ok(!argv.includes("--reasoning-budget"), "Muse Glimmer's effort is its chat template's");
+
+      const requests = (await readFile(path.join(path.dirname(binary), "requests.jsonl"), "utf8"))
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line));
+      const completion = JSON.parse(requests.find((r) => r.url === "/v1/chat/completions").body);
+      assert.deepEqual(completion.chat_template_kwargs, { reasoning_effort: "xhigh" });
+      assert.deepEqual([completion.top_p, completion.top_k, completion.min_p], [0.95, 64, 0]);
+      const status = await engine.status();
+      assert.equal(status.detail, "Muse Glimmer 1.5 installed · starts on demand");
+    } finally {
+      await engine.dispose();
+      await rm(root, { recursive: true, force: true });
+    }
+  },
+);
+
+it(
+  "Muse Glimmer's two versions share one projector and drafter, kept until the last is deleted",
+  POSIX_ONLY,
+  async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "glimmer-versions-"));
+    const archive = await tarball(path.join(root, "src"), { "build/bin/llama-server": FAKE_SERVER });
+    const runtime = new BonsaiRuntime(path.join(root, "runtime"), {
+      machine: { ...MAC_32, memoryBytes: 48 * GIB },
+      download: stagedDownload(archive, []),
+    });
+    const models = path.join(root, "runtime", "models");
+    try {
+      await runtime.install(GLIMMER.id, () => {});
+      await runtime.install(GLIMMER_PLUS.id, () => {});
+      assert.equal(await runtime.installed(GLIMMER_PLUS.id), true);
+
+      await runtime.remove(GLIMMER.id);
+      assert.equal(await runtime.installed(GLIMMER.id), false);
+      assert.equal(await runtime.installed(GLIMMER_PLUS.id), true, "Plus keeps the shared files");
+      assert.deepEqual(
+        (await readdir(models)).sort(),
+        [GLIMMER_PLUS.file.name, GLIMMER_PROJECTOR.name, GLIMMER_DRAFTER.name].sort(),
+      );
+
+      await runtime.remove(GLIMMER_PLUS.id);
+      assert.deepEqual(
+        await filesUnder(path.join(root, "runtime")),
+        ["runtime.log"],
+        "nothing of Muse Glimmer is left",
+      );
+    } finally {
+      await runtime.dispose();
+      await rm(root, { recursive: true, force: true });
+    }
+  },
+);
+
+it("Muse Glimmer 1.5 is not installed while its drafter is missing or short", POSIX_ONLY, async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "glimmer-short-"));
+  const archive = await tarball(path.join(root, "src"), { "build/bin/llama-server": FAKE_SERVER });
+  const runtime = new BonsaiRuntime(path.join(root, "runtime"), {
+    machine: MAC_32,
+    download: stagedDownload(archive, []),
+  });
+  try {
+    await runtime.install(GLIMMER.id, () => {});
+    await truncate(path.join(root, "runtime", "models", GLIMMER_DRAFTER.name), 1);
+    assert.equal(await runtime.installed(GLIMMER.id), false);
+  } finally {
+    await runtime.dispose();
     await rm(root, { recursive: true, force: true });
   }
 });

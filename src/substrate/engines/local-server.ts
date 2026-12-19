@@ -248,6 +248,7 @@ export class LocalServerEngine implements Engine {
       protectedPaths: options.protectedPaths ?? [options.root],
       complete: (r) => this.complete(r),
       contextWindow: (model) => this.#row(model)?.contextWindow ?? 0,
+      seesImages: (model) => this.#row(model)?.supportsVision !== false,
       toolPath: options.toolPath,
     });
   }

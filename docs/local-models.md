@@ -108,8 +108,9 @@ A new upstream release is a deliberate manifest update, never a floating downloa
 
 Under More models (no tier until a machine measures it), Apple Silicon Macs and x64 Windows and
 Linux PCs get Qwen 4 35B (`qwen4:gguf-iq4_xs`, engine `bonsai`) on Studio's own mainline
-llama.cpp b13016: the Metal build on a Mac (Qwen 4 is not in PrismML's fork), the Vulkan build on a
-PC. It is its own pin, so an Inkling a PC installed on b12631 keeps the build its receipt names.
+llama.cpp b13511: the Metal build on a Mac (Qwen 4 is not in PrismML's fork), the Vulkan build on a
+PC. It is its own pin, shared with Muse Glimmer, so an Inkling a PC installed on b12631 keeps the
+build its receipt names.
 Download fetches Unsloth's UD-IQ4_XS in two shards, the weights with the multi-token-prediction
 head (20.5 GB) and the n-gram (Engram) table (11.5 GB, passed with `--shard`), plus the BF16
 projector. The server keeps the table on the CPU side and reads its rows from disk
@@ -120,6 +121,21 @@ the 30.7 GB download; on a 32 GB Mac that is an estimate, since Inkling ran out 
 budget. Effort is the template's `reasoning_effort` (low; medium and high are high; max is
 xhigh), sampling top_p 0.95, top_k 20, min_p 0. A Mac with only Qwen 4 installed names it in the
 engine's status instead of Bonsai.
+
+### Muse Glimmer 1.5 on Studio's llama.cpp
+
+Meta's dense 30B Muse Glimmer 1.5 (Apache 2.0) runs on the same b13511 pin on Apple Silicon and
+x64 Windows and Linux PCs, in two versions that share one projector and one drafter: Muse Glimmer
+1.5 (`muse-glimmer-1.5:gguf-q4_k_xl`, Unsloth's UD-Q4_K_XL, 15.7 GB) ranked from 32 GB, and Muse
+Glimmer 1.5 Plus (`muse-glimmer-1.5:gguf-q6_k_xl`, UD-Q6_K_XL, 26.2 GB) ranked from 48 GB, both
+after the tier's Best fit. Download adds the Q8_0 projector and ggml-org's Q4_0 DFlash-2 drafter,
+which llama-server loads with `--spec-draft-model` and `--spec-type draft-dflash2`; deleting one
+version keeps the shared files while the other is installed. The window is 65,536 tokens, effort
+is the template's `reasoning_effort` (max is xhigh), sampling top_p 0.95, top_k 64, min_p 0. The
+catalog's `memoryGb` comes from a 32 GB M2 Max: the version held about 21 GB with projector and
+drafter, the Mac peaked at 25.8 GB with a few GB swapped, a 15K-token first prompt took about two
+minutes and replies ran 14 tokens/s (26 on code with the drafter). Plus's figure is that one plus
+its larger weights, an estimate.
 
 Downloads retain partial files for resume, check available space and verify the full SHA-256
 before publishing. A dropped, refused or silent (60 s) connection reconnects from the saved bytes
@@ -184,7 +200,9 @@ at screenshots, so an Ollama model without vision is listed but disabled in thei
 that cannot see leaves reviewing to the first installed model that can (or to itself when none
 can). A
 build turn on a model that cannot see receives a note instead of the turn's pictures
-(`unseen-pictures-prompts.ts`). A send carries its roles as they are: a role whose model is
+(`unseen-pictures-prompts.ts`). A session Genex runs on a local server or OpenRouter does the same
+with a tool's screenshots and the person's pictures (`seesImages` in `local-session.ts`): the model
+hears which pictures were left out, and the round goes on instead of the server refusing it. A send carries its roles as they are: a role whose model is
 missing never blocks the chat's message. The chat's own workers take the Workers pick, and a
 Loop's workers and reviewers take both.
 

@@ -1,6 +1,6 @@
 {
   "$comment": "Curated local-model picks. Data, not code. `models` holds one entry per model; `about` is the one line the user reads (60 characters at most) and `notes` is evidence that is never displayed. `tiers` rank model ids for a RAM class: the first that fits the machine is Best fit. Sizes are download sizes of the pinned tag, read from registry.ollama.ai manifests on 22 Sep 2026 for the models added then. The 32 GB Qwen MLX figures were measured on a real M2 Max, 21 Aug 2026; the large-Mac models added 22 Sep 2026 have not been measured in Studio.",
-  "updated": "2026-12-05",
+  "updated": "2026-12-19",
   "models": {
     "bonsai-2:27b-pq2_0": {
       "engine": "bonsai",
@@ -144,7 +144,27 @@
       "tools": true,
       "vision": true,
       "about": "Runs without Ollama; reads part of itself from disk.",
-      "notes": "Studio's own mainline llama.cpp b13016 (Metal on Apple Silicon, Vulkan on x64 PCs) with Unsloth's UD-IQ4_XS: shard 1 holds the weights and MTP head (20,516,282,464 bytes), shard 2 the n-gram (Engram) table (11,520,258,240 bytes), plus the BF16 projector (902,822,144 bytes); download 30.7 GiB. llama-server keeps the table on the CPU side and reads its rows from disk (--load-mode mmap --lazy-mode on -ot per_layer_token_embd=CPU), so the model budget holds shard 1, the projector and a 64K cache (10 of 40 layers keep KV, 2 heads): about 20.6 GiB, an estimate. Unsloth names this quant for 24 GB GPUs and Macs. Not measured in Studio, so in no tier: a 32 GB Mac's Metal budget (~24.5 GiB measured) leaves little room, the way Inkling 2 Mini ran out of it."
+      "notes": "Studio's own mainline llama.cpp b13511 (Metal on Apple Silicon, Vulkan on x64 PCs) with Unsloth's UD-IQ4_XS: shard 1 holds the weights and MTP head (20,516,282,464 bytes), shard 2 the n-gram (Engram) table (11,520,258,240 bytes), plus the BF16 projector (902,822,144 bytes); download 30.7 GiB. llama-server keeps the table on the CPU side and reads its rows from disk (--load-mode mmap --lazy-mode on -ot per_layer_token_embd=CPU), so the model budget holds shard 1, the projector and a 64K cache (10 of 40 layers keep KV, 2 heads): about 20.6 GiB, an estimate. Unsloth names this quant for 24 GB GPUs and Macs. Not measured in Studio, so in no tier: a 32 GB Mac's Metal budget (~24.5 GiB measured) leaves little room, the way Inkling 2 Mini ran out of it."
+    },
+    "muse-glimmer-1.5:gguf-q4_k_xl": {
+      "engine": "bonsai",
+      "name": "Muse Glimmer 1.5",
+      "sizeGb": 19.3,
+      "memoryGb": 19.5,
+      "tools": true,
+      "vision": true,
+      "about": "Strong at building games. Slow to start.",
+      "notes": "Meta's dense 30B (Apache 2.0, 18 Dec 2026) on Studio's own mainline llama.cpp b13511 (Metal on Apple Silicon, Vulkan on x64 PCs) with Unsloth's UD-Q4_K_XL (15,686,273,120 bytes), the Q8_0 projector (2,055,298,080 bytes) and ggml-org's Q4_0 DFlash-2 drafter (1,573,620,736 bytes). Measured 19 Dec 2026 on an M2 Max with 32 GB, llama.cpp b13511, the same three files at 64K: the server held about 21 GB, the Mac peaked at 25.8 of 32 GB with 4-5 GB swapped and never ran out of Metal memory; a 15K-token first prompt took 110 s (~135 tokens/s), a 58K one 8 min; replies 14 tokens/s, 26 on code with the drafter (79% of drafted tokens kept); tool calls well formed; a Genex build of a Three.js jumper game worked in 30 minutes. memoryGb 19.5 is that 21 GB less the fit rule's overhead."
+    },
+    "muse-glimmer-1.5:gguf-q6_k_xl": {
+      "engine": "bonsai",
+      "name": "Muse Glimmer 1.5 Plus",
+      "sizeGb": 29.9,
+      "memoryGb": 30.1,
+      "tools": true,
+      "vision": true,
+      "about": "Sharper Muse Glimmer 1.5 for big machines.",
+      "notes": "The same model, runtime, projector and drafter with Unsloth's UD-Q6_K_XL (26,245,435,936 bytes): download 29.9 GB. memoryGb is the measured UD-Q4_K_XL figure plus the 10.6 GB larger weights, an estimate: no team machine has 48 GB. Fits a 48 GB Mac's budget (34.6 GB) and runs split on a 32 GB card."
     },
     "flint-1.1:40b-a2b": {
       "name": "Flint 1.1",
@@ -232,7 +252,8 @@
         "qwen3.8:27b",
         "gemma4:26b",
         "gpt-oss:20b",
-        "bonsai-2:27b-ptq1_0"
+        "bonsai-2:27b-ptq1_0",
+        "muse-glimmer-1.5:gguf-q4_k_xl"
       ]
     },
     {
@@ -246,7 +267,9 @@
         "qwen3.8:27b",
         "gemma4:26b",
         "gpt-oss:20b",
-        "bonsai-2:27b-ptq1_0"
+        "bonsai-2:27b-ptq1_0",
+        "muse-glimmer-1.5:gguf-q6_k_xl",
+        "muse-glimmer-1.5:gguf-q4_k_xl"
       ]
     },
     {
@@ -261,7 +284,9 @@
         "qwen3.8:27b",
         "qwen3.6:35b",
         "gemma4:31b",
-        "nemotron-3.5-lightning:30b"
+        "nemotron-3.5-lightning:30b",
+        "muse-glimmer-1.5:gguf-q6_k_xl",
+        "muse-glimmer-1.5:gguf-q4_k_xl"
       ]
     },
     {
@@ -276,7 +301,9 @@
         "qwen3-coder-next",
         "qwen3.8:27b-mlx",
         "qwen3.8:27b",
-        "qwen3.6:35b"
+        "qwen3.6:35b",
+        "muse-glimmer-1.5:gguf-q6_k_xl",
+        "muse-glimmer-1.5:gguf-q4_k_xl"
       ]
     },
     {
@@ -292,7 +319,9 @@
         "qwen3-coder-next",
         "qwen3.8:27b-mlx",
         "qwen3.8:27b",
-        "bonsai-2:27b-pq2_0"
+        "bonsai-2:27b-pq2_0",
+        "muse-glimmer-1.5:gguf-q6_k_xl",
+        "muse-glimmer-1.5:gguf-q4_k_xl"
       ]
     },
     {
@@ -308,7 +337,9 @@
         "gpt-oss:120b",
         "qwen3-coder-next",
         "qwen3.8:27b-mlx",
-        "bonsai-2:27b-pq2_0"
+        "bonsai-2:27b-pq2_0",
+        "muse-glimmer-1.5:gguf-q6_k_xl",
+        "muse-glimmer-1.5:gguf-q4_k_xl"
       ]
     }
   ],

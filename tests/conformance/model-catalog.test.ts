@@ -214,6 +214,28 @@ describe("model catalog", () => {
     }
   });
 
+  it("ranks Muse Glimmer 1.5 from a 32 GB Mac and its Plus version from 48 GB, after the Best fit", async () => {
+    const glimmer = "muse-glimmer-1.5:gguf-q4_k_xl";
+    const plus = "muse-glimmer-1.5:gguf-q6_k_xl";
+    const ranked = (rec: { picks: Array<{ model: string }> }) => rec.picks.map((p) => p.model);
+    const mac32 = await recommendModels(machine(32, true));
+    assert.ok(ranked(mac32).includes(glimmer));
+    assert.notEqual(mac32.defaultModel, glimmer, "not the Best fit until the owner says so");
+    assert.equal(mac32.more.find((p) => p.model === plus)?.needsRamGb, 48);
+    const mac48 = await recommendModels(machine(48, true));
+    assert.ok(ranked(mac48).indexOf(plus) < ranked(mac48).indexOf(glimmer), "Plus ahead where it fits");
+    const mac24 = await recommendModels(machine(24, true));
+    assert.equal(mac24.more.find((p) => p.model === glimmer)?.needsRamGb, 32, "a 24 GB Mac is told the Mac it needs");
+    // A 24 GB card holds the measured version whole; Plus runs split with RAM, so it ranks after it.
+    const card = await recommendModels(pc(48, [RTX_24]));
+    assert.equal(card.picks.find((p) => p.model === glimmer)?.split, false);
+    assert.equal(card.picks.find((p) => p.model === plus)?.split, true);
+    assert.ok(ranked(card).indexOf(glimmer) < ranked(card).indexOf(plus), "on the card ranks ahead of split");
+    const intelMac = hardwareOf({ cpu: "Intel", ramBytes: 64 * 1024 ** 3, platform: "darwin", arch: "x64", gpus: [] });
+    const { picks, more } = await recommendModels(intelMac);
+    assert.ok(![...picks, ...more].some((p) => p.model === glimmer || p.model === plus), "no build for an Intel Mac");
+  });
+
   it("lists Flint 1.1 and Nemotron 3.5 Bolt under More models only, until a machine measures them", async () => {
     for (const hw of [machine(48, true), machine(128, true), pc(32, [RTX_24])]) {
       const { picks, more } = await recommendModels(hw);
