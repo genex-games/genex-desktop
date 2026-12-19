@@ -67,27 +67,30 @@ describe("model catalog", () => {
     }
   });
 
-  it("recommends Bonsai PQ2_0 by default on a 32 GB Apple Silicon Mac", async () => {
+  it("recommends Muse Glimmer 1.5 by default on a 32 GB Apple Silicon Mac, Bonsai PQ2_0 next", async () => {
+    // The owner's pick (19 Dec 2026): a slower first answer, but better games than Bonsai.
     const { defaultModel, hardware, picks } = await recommendModels(machine(32, true));
-    assert.equal(defaultModel, "bonsai-2:27b-pq2_0");
+    assert.equal(defaultModel, "muse-glimmer-1.5:gguf-q4_k_xl");
+    assert.equal(picks[1]?.model, "bonsai-2:27b-pq2_0");
     assert.equal(picks[0]?.model, defaultModel);
     assert.ok(hardware.usableModelGb >= 23, `Metal is handed ~76% of unified memory, got ${hardware.usableModelGb}`);
   });
 
-  it("makes Inkling 2 Mini the Best fit on Apple Silicon Macs from 48 GB, Bonsai PQ2_0 next", async () => {
+  it("makes Inkling 2 Mini the Best fit on Apple Silicon Macs from 48 GB, Muse Glimmer 1.5 Plus next", async () => {
     for (const ram of [48, 64, 96, 128, 192]) {
       const { defaultModel, picks } = await recommendModels(machine(ram, true));
       assert.equal(defaultModel, "inkling-2-mini:26b-a5b", `${ram} GB`);
       assert.ok(picks[0]?.vision && picks[0].tools, "the Best fit must build and see the game");
     }
-    assert.equal((await recommendModels(machine(48, true))).picks[1]?.model, "bonsai-2:27b-pq2_0");
+    assert.equal((await recommendModels(machine(48, true))).picks[1]?.model, "muse-glimmer-1.5:gguf-q6_k_xl");
   });
 
   it("never offers Inkling 2 Mini below 48 GB, where it ran out of memory on Genex's first prompt", async () => {
     // Measured on a 32 GB M2 Max: the fit estimate said it fits, Metal failed at ~12K prompt tokens.
-    for (const ram of [16, 24, 32, 36]) {
+    const bestFit = { 16: "bonsai-2:27b-pq2_0", 24: "bonsai-2:27b-pq2_0", 32: "muse-glimmer-1.5:gguf-q4_k_xl" };
+    for (const ram of [16, 24, 32, 36] as const) {
       const { defaultModel, picks, more } = await recommendModels(machine(ram, true));
-      assert.equal(defaultModel, "bonsai-2:27b-pq2_0", `${ram} GB`);
+      assert.equal(defaultModel, bestFit[ram === 36 ? 32 : ram], `${ram} GB`);
       assert.ok(![...picks, ...more].some((p) => p.model.startsWith("inkling-2-mini")), `${ram} GB offers Inkling`);
     }
   });
@@ -95,7 +98,7 @@ describe("model catalog", () => {
   it("never makes a model the running Ollama is too old to pull the Best fit", async () => {
     // Ollama 0.32.14 refuses Inkling's pull (HTTP 412): Download would fail where Bonsai installs.
     const old = await recommendModels(machine(64, true), "0.32.14");
-    assert.equal(old.defaultModel, "bonsai-2:27b-pq2_0");
+    assert.equal(old.defaultModel, "muse-glimmer-1.5:gguf-q6_k_xl", "Studio runs it on its own llama.cpp");
     assert.ok(!old.picks.some((p) => p.model === "inkling-2-mini:26b-a5b"));
     assert.ok(
       old.more.some((p) => p.model === "inkling-2-mini:26b-a5b"),
@@ -214,23 +217,29 @@ describe("model catalog", () => {
     }
   });
 
-  it("ranks Muse Glimmer 1.5 from a 32 GB Mac and its Plus version from 48 GB, after the Best fit", async () => {
+  it("ranks Muse Glimmer 1.5 on Macs, its Plus version from 48 GB, and lists both under More models on a PC", async () => {
     const glimmer = "muse-glimmer-1.5:gguf-q4_k_xl";
     const plus = "muse-glimmer-1.5:gguf-q6_k_xl";
     const ranked = (rec: { picks: Array<{ model: string }> }) => rec.picks.map((p) => p.model);
     const mac32 = await recommendModels(machine(32, true));
-    assert.ok(ranked(mac32).includes(glimmer));
-    assert.notEqual(mac32.defaultModel, glimmer, "not the Best fit until the owner says so");
     assert.equal(mac32.more.find((p) => p.model === plus)?.needsRamGb, 48);
     const mac48 = await recommendModels(machine(48, true));
-    assert.ok(ranked(mac48).indexOf(plus) < ranked(mac48).indexOf(glimmer), "Plus ahead where it fits");
+    assert.deepEqual(ranked(mac48).slice(0, 3), ["inkling-2-mini:26b-a5b", plus, glimmer], "Plus ahead where it fits");
     const mac24 = await recommendModels(machine(24, true));
     assert.equal(mac24.more.find((p) => p.model === glimmer)?.needsRamGb, 32, "a 24 GB Mac is told the Mac it needs");
-    // A 24 GB card holds the measured version whole; Plus runs split with RAM, so it ranks after it.
+    // Measured only on a Mac: a PC keeps its Best fit and finds both under More models.
+    for (const hw of [pc(32, []), pc(32, [RTX_24]), pc(48, [RTX_24]), pc(192, [RTX_24, RTX_24])]) {
+      const { picks, more } = await recommendModels(hw);
+      assert.ok(!picks.some((p) => p.model === glimmer || p.model === plus), `${hw.ramGb} GB PC ranks Glimmer`);
+      assert.ok(
+        more.some((p) => p.model === glimmer),
+        `${hw.ramGb} GB PC lists it`,
+      );
+    }
+    // A 24 GB card holds the measured version whole; Plus runs split with RAM.
     const card = await recommendModels(pc(48, [RTX_24]));
-    assert.equal(card.picks.find((p) => p.model === glimmer)?.split, false);
-    assert.equal(card.picks.find((p) => p.model === plus)?.split, true);
-    assert.ok(ranked(card).indexOf(glimmer) < ranked(card).indexOf(plus), "on the card ranks ahead of split");
+    assert.equal(card.more.find((p) => p.model === glimmer)?.split, false);
+    assert.equal(card.more.find((p) => p.model === plus)?.split, true);
     const intelMac = hardwareOf({ cpu: "Intel", ramBytes: 64 * 1024 ** 3, platform: "darwin", arch: "x64", gpus: [] });
     const { picks, more } = await recommendModels(intelMac);
     assert.ok(![...picks, ...more].some((p) => p.model === glimmer || p.model === plus), "no build for an Intel Mac");

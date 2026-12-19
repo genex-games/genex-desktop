@@ -1,10 +1,11 @@
 # Managed local models
 
 Studio offers Bonsai 2 27B on Apple Silicon Macs with at least 16 GiB RAM. PQ2_0 is the Best fit on
-Macs up to 47 GB; PTQ1_0 is the smaller alternative. From 48 GB, Best fit on Apple Silicon is
+16 and 24 GB Macs; PTQ1_0 is the smaller alternative. On 32 to 47 GB Macs Best fit is Muse Glimmer
+1.5, Bonsai PQ2_0 next. From 48 GB, Best fit on Apple Silicon is
 Inkling 2 Mini (`inkling-2-mini:26b-a5b`, through Ollama 0.40.17 or later, vision and tools), with
-Bonsai PQ2_0 next at 48 GB and Qwen 4 35B next from 64 GB. While Ollama does not answer, the welcome's local screen offers the
-first pick that installs without it (Bonsai), since that screen cannot install Ollama; Settings
+Muse Glimmer 1.5 Plus next at 48 GB and Qwen 4 35B next from 64 GB. While Ollama does not answer, the welcome's local screen offers the
+first pick that installs without it (a model Studio runs itself), since that screen cannot install Ollama; Settings
 keeps the ranking. A model the running Ollama is too old to pull (the catalog's `requiresOllama`,
 such as Inkling before 0.40.17) is never a pick there or in Settings; it stays under More models.
 Both read the version again when Ollama starts answering. The welcome screen keeps a model that is
@@ -126,12 +127,17 @@ engine's status instead of Bonsai.
 
 Meta's dense 30B Muse Glimmer 1.5 (Apache 2.0) runs on the same b13511 pin on Apple Silicon and
 x64 Windows and Linux PCs, in two versions that share one projector and one drafter: Muse Glimmer
-1.5 (`muse-glimmer-1.5:gguf-q4_k_xl`, Unsloth's UD-Q4_K_XL, 15.7 GB) ranked from 32 GB, and Muse
-Glimmer 1.5 Plus (`muse-glimmer-1.5:gguf-q6_k_xl`, UD-Q6_K_XL, 26.2 GB) ranked from 48 GB, both
-after the tier's Best fit. Download adds the Q8_0 projector and ggml-org's Q4_0 DFlash-2 drafter,
+1.5 (`muse-glimmer-1.5:gguf-q4_k_xl`, Unsloth's UD-Q4_K_XL, 15.7 GB), Best fit on 32 to 47 GB
+Macs, and Muse Glimmer 1.5 Plus (`muse-glimmer-1.5:gguf-q6_k_xl`, UD-Q6_K_XL, 26.2 GB) ranked from
+48 GB right after Inkling (after Qwen 4 from 64 GB). Their catalog entries carry `rankedOnMacOnly`:
+measured only on a Mac, so a PC lists them under More models and keeps its Best fit. Download adds the Q8_0 projector and ggml-org's Q4_0 DFlash-2 drafter,
 which llama-server loads with `--spec-draft-model` and `--spec-type draft-dflash2`; deleting one
 version keeps the shared files while the other is installed. The window is 65,536 tokens, effort
-is the template's `reasoning_effort` (max is xhigh), sampling top_p 0.95, top_k 64, min_p 0. The
+is the template's `reasoning_effort` (max is xhigh), sampling top_p 0.95, top_k 64, min_p 0. Unlike
+Inkling's `--cache-ram 0`, it keeps a 1 GiB prompt cache in RAM (`--cache-ram 1024`): its one slot
+serves the lead, workers and short side calls in turn, and without the cache each switch made the
+next turn read its whole 16-25K-token prompt again (five times, about 2.5 minutes each, in one
+village build on a 32 GB Mac). The
 catalog's `memoryGb` comes from a 32 GB M2 Max: the version held about 21 GB with projector and
 drafter, the Mac peaked at 25.8 GB with a few GB swapped, a 15K-token first prompt took about two
 minutes and replies ran 14 tokens/s (26 on code with the drafter). Plus's figure is that one plus

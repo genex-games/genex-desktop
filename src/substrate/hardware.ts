@@ -100,6 +100,8 @@ export interface CatalogModel {
   pc?: boolean;
   /** The Apple-Silicon build of the same weights; on Apple Silicon only that build is shown. */
   mlx?: string;
+  /** Measured only on a Mac: a PC lists it under More models, never ranked, until one measures it. */
+  rankedOnMacOnly?: boolean;
   about: string;
   notes?: string;
 }
@@ -113,7 +115,8 @@ export interface CatalogTier {
 }
 
 /** A catalog model judged against one machine. */
-export interface CatalogChoice extends Omit<CatalogModel, "notes" | "mlx" | "minRamGb" | "pc" | "memoryGb"> {
+export interface CatalogChoice
+  extends Omit<CatalogModel, "notes" | "mlx" | "minRamGb" | "pc" | "memoryGb" | "rankedOnMacOnly"> {
   model: string;
   fits: boolean;
   /** Weights + context + overhead, the figure compared with the machine's model budget. */
@@ -291,7 +294,7 @@ function offered(id: string, model: CatalogModel, hw: HardwareInfo): boolean {
 }
 
 function choice(id: string, model: CatalogModel, hw: HardwareInfo): CatalogChoice {
-  const { notes: _notes, mlx: _mlx, minRamGb: _min, pc: _pc, memoryGb, ...shown } = model;
+  const { notes: _notes, mlx: _mlx, minRamGb: _min, pc: _pc, memoryGb, rankedOnMacOnly: _macOnly, ...shown } = model;
   return { ...shown, model: id, ...fitFor(model.sizeGb, hw, memoryGb) };
 }
 
@@ -313,7 +316,8 @@ export async function recommendModels(
   const tier = tierFor(tierRamGb(hw));
   const models = catalogModels();
   const available = Object.entries(models).filter(([id, model]) => offered(id, model, hw));
-  const offeredById = new Map(available);
+  const rankable = available.filter(([, model]) => hw.appleSilicon || !model.rankedOnMacOnly);
+  const offeredById = new Map(rankable);
   const ranked = tier.picks
     .flatMap((id) => {
       const model = offeredById.get(id);

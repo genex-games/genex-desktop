@@ -441,6 +441,10 @@ it(
       assert.equal(flag("--spec-draft-model"), path.join(models, GLIMMER_DRAFTER.name));
       assert.equal(flag("--spec-type"), "draft-dflash2");
       assert.equal(flag("--ctx-size"), "65536");
+      // A short side call (a command check, a title) or the other session takes the one slot: the
+      // prompt it pushed out waits in RAM instead of being read again from scratch.
+      assert.equal(flag("--cache-ram"), "1024");
+      assert.equal(argv.filter((arg) => arg === "--cache-ram").length, 1);
       assert.ok(!argv.includes("--reasoning-budget"), "Muse Glimmer's effort is its chat template's");
 
       const requests = (await readFile(path.join(path.dirname(binary), "requests.jsonl"), "utf8"))

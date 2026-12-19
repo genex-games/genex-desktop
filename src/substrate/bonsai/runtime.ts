@@ -176,11 +176,29 @@ const QWEN4_SERVER_TUNING = [
 ] as const;
 
 /**
- * Muse Glimmer 1.5's: Inkling's (`--fit` splits a card too small for it with RAM), plus its
- * DFlash-2 drafter (`--spec-draft-model`, passed with the files) proposing tokens the weights check.
- * Effort travels in `chat_template_kwargs`.
+ * Muse Glimmer 1.5's prompt cache in RAM, in MiB. Its one slot serves the lead, its workers and
+ * short side calls (a command check, a title) in turn, and each turn pushed the last prompt out:
+ * on a 32 GB Mac a village build read its whole 16-25K-token prompt again five times, about two
+ * and a half minutes each. Its cache is small (~0.5 GB at 32K), so this holds two big prompts.
  */
-const GLIMMER_SERVER_TUNING = [...INKLING_SERVER_TUNING, "--spec-type", "draft-dflash2"] as const;
+const GLIMMER_PROMPT_CACHE_MIB = 1024;
+/**
+ * Muse Glimmer 1.5's: Inkling's (`--fit` splits a card too small for it with RAM) with that prompt
+ * cache, plus its DFlash-2 drafter (`--spec-draft-model`, passed with the files) proposing tokens
+ * the weights check. Effort travels in `chat_template_kwargs`.
+ */
+const GLIMMER_SERVER_TUNING = [
+  "--parallel",
+  "1",
+  "--cache-ram",
+  String(GLIMMER_PROMPT_CACHE_MIB),
+  "--jinja",
+  "--no-webui",
+  "--cors-origins",
+  `http://${LOOPBACK_HOST}`,
+  "--spec-type",
+  "draft-dflash2",
+] as const;
 
 const SERVER_TUNING: Record<ManagedFamily, readonly string[]> = {
   [ManagedFamily.Bonsai]: BONSAI_SERVER_TUNING,
