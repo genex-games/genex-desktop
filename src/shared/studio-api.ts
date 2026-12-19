@@ -103,6 +103,7 @@ import type { DesignBoard } from "./design-board.ts";
 import type { DesignMarks } from "./design-marks.ts";
 import type { ProjectAsset, ProjectAssetRead, ProjectAssets } from "./game-assets.ts";
 import type { ModelRig } from "./model-rig.ts";
+import type { RaisedContextSize } from "./ollama-context.ts";
 import type { UiEvent } from "./ui-events.ts";
 import type { GameFile } from "./game-file.ts";
 import type { ChatFileLink, ChatFileOpenOutside, ChatFileRef } from "./chat-files.ts";
@@ -1016,8 +1017,8 @@ export interface StudioApi {
   cancelModelDownload(): Promise<boolean>;
   /** Delete a downloaded local model (Bonsai or Ollama) from this Mac. */
   removeModel(model: string): Promise<boolean>;
-  /** "Raise context to 32K": a copy of an Ollama model that runs with a 32K context; its model id. */
-  raiseModelContext(model: string): Promise<string>;
+  /** "Raise context": a copy of an Ollama model that runs with `tokens` of context (32K by default); its model id. */
+  raiseModelContext(model: string, tokens?: RaisedContextSize): Promise<string>;
   revealProject(project: string, file?: string): Promise<boolean>;
   /** A file the chat names, from that chat's game folder or its run's unlanded build. */
   readGameFile(threadId: string, path: string): Promise<GameFile>;

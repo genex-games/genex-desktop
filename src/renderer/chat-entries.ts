@@ -2,7 +2,7 @@ import type { GenexReviewFixPayload, GenexReviewPayload } from "../shared/genex-
 import { t, tc } from "../shared/i18n.ts";
 import { EngineId, providerInfo } from "../shared/providers.ts";
 import { harnessTurnFailure, TurnFailureCode } from "../shared/engine-requests.ts";
-import { isRaisedContextName } from "../shared/ollama-context.ts";
+import { type RaisedContextSize, raisedContextOf, raiseSizeFor } from "../shared/ollama-context.ts";
 import type { ExportReview } from "../shared/plugins.ts";
 import { type DesignShownPayload, readDesignShown } from "../shared/design-board.ts";
 import type { PluginSuggestedPayload } from "../shared/project-tools.ts";
@@ -183,6 +183,13 @@ export function stopWhyLine(why: StopWhy, hours: number | null, listed = true): 
 /** What a run that ended without the reviewer's yes leaves for the person: its last no's lists, why it stopped, its hours. */
 export type StillToFix = ClosedStillToFix;
 
+/** Raise context's offer: the Ollama model to copy, the copy's context, and the model's own if it is a copy already. */
+export interface ContextRaise {
+  model: string;
+  tokens: RaisedContextSize;
+  copiedAt: number | null;
+}
+
 export type Entry =
   | {
       kind: typeof EntryKind.User | typeof EntryKind.Assistant;
@@ -301,8 +308,8 @@ export type Entry =
       judge?: ChatJudgeResultPayload;
       /** action "went-ahead": the plugin whose settings the line opens, and the app it names. */
       wentAhead?: { pluginId: string; label: string };
-      /** action "raise-context": the Ollama model Raise context to 32K copies. */
-      raiseContext?: string;
+      /** action "raise-context": the Ollama model Raise context copies, and the context its copy gets. */
+      raiseContext?: ContextRaise;
     }
   /**
    * The morning: what the run amounts to, in one card. It replaces the line that read
@@ -1548,28 +1555,35 @@ function narrateAppAccess(chat: ChatDraft, event: EventEnvelope): void {
   });
 }
 
-/** The Ollama model a turn ran on, when its context refused the turn and a 32K copy could help. */
-function raisableModel(chat: ChatDraft, event: EventEnvelope): string | null {
+/**
+ * The copy a turn's context refusal calls for: the Ollama model it ran on and the smallest copy that
+ * holds what the refusal says the turn needs. A refusal that names no need (an earlier seed's) asks
+ * for one size up from the context the model has: 32K for an original, the next size for a copy.
+ * Null when no copy Raise context makes would hold it.
+ */
+function contextRaise(chat: ChatDraft, event: EventEnvelope): ContextRaise | null {
   const { data } = event;
   if (data.type !== EventKind.TurnEnded || !event.turn_id) return null;
   const failure = harnessTurnFailure(data.metadata?.harnessFailure, () => false);
   if (failure?.code !== TurnFailureCode.ContextTooSmall) return null;
   const turn = chat.turnModels.get(event.turn_id);
   if (turn?.engine !== EngineId.Ollama || !turn.model) return null;
-  return isRaisedContextName(turn.model) ? null : turn.model;
+  const copiedAt = raisedContextOf(turn.model);
+  const tokens = raiseSizeFor(Math.max(failure.contextNeeded ?? 0, (copiedAt ?? 0) + 1));
+  return tokens === null ? null : { model: turn.model, tokens, copiedAt };
 }
 
-/** Ollama's default context refused a turn: one line under the error, with Raise context to 32K. */
+/** A model's context refused a turn: one line under the error, with Raise context to the size it needs. */
 function narrateRaiseContext(chat: ChatDraft, event: EventEnvelope): void {
-  const model = raisableModel(chat, event);
-  if (!model) return;
+  const raise = contextRaise(chat, event);
+  if (!raise) return;
   chat.entries.push({
     id: event.id,
     kind: EntryKind.Action,
     tag: SystemTag.Engine,
     action: EntryAction.RaiseContext,
-    text: raiseContextOffer(model),
-    raiseContext: model,
+    text: raiseContextOffer(raise),
+    raiseContext: raise,
   });
 }
 

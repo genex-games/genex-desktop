@@ -818,15 +818,22 @@ Resetting policy also refreshes the displayed threshold to its effective inherit
   nothing does the turn go to Ollama unchecked. A measured window too small for the instructions
   and tools alone (Ollama's 4,096-token default) fails at once with a `context_too_small`
   failure. It compacts nothing, and its message names a context length that fits and where Ollama
-  sets it. Under it the chat offers Raise context to 32K (`chat/RaiseContextLine.tsx`): Ollama
-  copies the model with `num_ctx` 32768 (`/api/create`, weights shared, `shared/ollama-context.ts`)
-  and the chat switches to the copy, whose Modelfile context counts as measured before it loads.
-  32K is the size the refusal itself advises: the instructions and tools alone take about 16K
-  tokens, so the 16K copies earlier releases made were refused again on every turn. Such a `-16k`
-  copy gets the offer again, and its copy is named after its original (`qwen3:8b-32k`).
+  sets it; the failure carries that length as `contextNeeded`. Under it the chat offers Raise
+  context (`chat/RaiseContextLine.tsx`) at the smallest of 32K, 64K and 128K that holds
+  `contextNeeded` (32K when the failure names none): Ollama copies the model with that `num_ctx`
+  (`/api/create`, weights shared, `shared/ollama-context.ts`) and the chat switches to the copy,
+  whose Modelfile context counts as measured before it loads. Above 32K the offer warns that the
+  copy takes more memory. The instructions and tools alone take about 16K tokens (21-22K in an
+  Unreal or Roblox project), so 32K holds most turns and the 16K copies earlier releases made were
+  refused on every turn. A copy's Modelfile fixes its context, so Ollama's own context setting does
+  not reach it: a copy that is still too small (`-16k`, `-32k`, `-64k`) is offered the next size
+  that holds the turn, saying so, and every copy is named after its original (`qwen3:8b-64k`).
+  A copy's context counts as no more than its model's own maximum (qwen3's 40,960 tokens), so a
+  model whose Modelfile already sets that much is refused a larger copy with a message naming it.
   The engines' list is read again first (`chat/raise-context.ts`), so the pick is never taken for a
-  dropped model; `context_raise_finished` counts the presses and `chat_turn_ended`'s
-  `raised_context` marks turns on a copy (either size), so a copy that is still too small shows up.
+  dropped model; `context_raise_finished` counts the presses with the copy's `tokens`,
+  `chat_turn_ended`'s `raised_context` marks turns on a copy (any size) and its `context_needed`
+  says how much context a refused turn needed.
 
 ### Compact now
 

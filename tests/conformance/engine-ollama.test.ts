@@ -255,6 +255,42 @@ describe("raising an Ollama model's context", () => {
     assert.equal(copy?.supportsTools, true, "the copy keeps the original's tools");
   });
 
+  // Field, 12-19: turns on a 32K copy in an engine project were refused again (its instructions and
+  // tools take more than 70% of 32K), and nothing offered a larger one.
+  it("makes a larger copy of a copy that is still too small, named after the original", async () => {
+    const server = await fake({ models: [QWEN, { ...QWEN, name: "qwen3:8b-32k", numCtx: 32768 }] });
+    const engine = new OllamaEngine({ host: server.host });
+    assert.equal(await engine.raiseContext("qwen3:8b-32k", 65_536), "qwen3:8b-64k");
+    const creates = server.requests.filter((request) => request.path === "/api/create").map((r) => r.body);
+    assert.deepEqual(creates, [
+      { model: "qwen3:8b-64k", from: "qwen3:8b-32k", parameters: { num_ctx: 65536 }, stream: false },
+    ]);
+    // Ollama holds it to the 40,960 tokens qwen3 was trained for: still more than the 32K copy has.
+    assert.equal((await engine.models()).find((model) => model.id === "qwen3:8b-64k")?.contextWindow, 40960);
+  });
+
+  it("refuses a copy of a model that already runs with all the context it holds", async () => {
+    const server = await fake({ models: [{ ...QWEN, name: "qwen3:8b-64k", numCtx: 65536 }] });
+    const engine = new OllamaEngine({ host: server.host });
+    await assert.rejects(engine.raiseContext("qwen3:8b-64k", 131_072), /all the context it holds \(40,960 tokens\)/);
+    assert.deepEqual(
+      server.requests.filter((request) => request.path === "/api/create"),
+      [],
+    );
+  });
+
+  it("asks Ollama for no context Raise context does not make", async () => {
+    const server = await fake({ models: [QWEN] });
+    const engine = new OllamaEngine({ host: server.host });
+    for (const tokens of [0, -1, 4096, 16_384, 40_000, 262_144, Number.NaN, Number.POSITIVE_INFINITY]) {
+      await assert.rejects(engine.raiseContext("qwen3:8b", tokens as 32_768), /no .*-token copy/, String(tokens));
+    }
+    assert.deepEqual(
+      server.requests.filter((request) => request.path === "/api/create"),
+      [],
+    );
+  });
+
   it("measures a model Ollama has not loaded by loading it, and reads a loaded or configured one as it is", async () => {
     const server = await fake({
       models: [QWEN, { ...QWEN, name: "qwen3:8b-32k", numCtx: 32768 }, { ...QWEN, name: "qwen3:4b" }],

@@ -6314,7 +6314,13 @@ export default {
   "Genex can copy {model} to run with a 32K context. The copy shares its files, so nothing is downloaded.":
     "Genex peut copier {model} pour qu'il tourne avec un contexte de 32K. La copie partage ses fichiers, donc rien n'est téléchargé.",
   "Ollama is unavailable": "Ollama est indisponible",
-  "Raise context to 32K": "Passer le contexte à 32K",
+  "Raise context to {size}K": "Passer le contexte à {size}K",
+  "Genex can copy {model} to run with a {size}K context. The copy shares its files, so nothing is downloaded, but a context this large takes more memory and can run slower.":
+    "Genex peut copier {model} pour qu’il fonctionne avec un contexte de {size}K. La copie partage ses fichiers, donc rien n’est téléchargé, mais un contexte aussi grand demande plus de mémoire et peut être plus lent.",
+  "{model} keeps the {current}K context it was copied with, so Ollama's own context setting does not change it. Genex can copy it to run with {size}K instead. Nothing is downloaded, but a larger context takes more memory and can run slower.":
+    "{model} garde le contexte de {current}K avec lequel il a été copié : le réglage de contexte d’Ollama ne le change donc pas. Genex peut le copier avec {size}K à la place. Rien n’est téléchargé, mais un contexte plus grand demande plus de mémoire et peut être plus lent.",
+  "{model} already runs with all the context it holds ({tokens, number} tokens). Pick a model with a larger context.":
+    "{model} utilise déjà tout le contexte qu’il peut contenir ({tokens, number} tokens). Choisissez un modèle avec un contexte plus grand.",
   "Raising…": "En cours…",
   "The chat now uses {model}. Send your message again.": "Le chat utilise maintenant {model}. Renvoie ton message.",
   "Couldn’t send the project to Genex: {error}": "Impossible d’envoyer le projet à Genex : {error}",

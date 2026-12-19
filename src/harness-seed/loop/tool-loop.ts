@@ -235,8 +235,10 @@ async function promptThatFits(
   if (prompt.tokens.full + fixedTokens <= budget) return prompt;
   // No compaction makes room the instructions and tools alone already take: say so, and how to fix it.
   if (fixedTokens > budget) {
-    const words = MESSAGE.contextTooSmall(engine, contextWindow, fixedTokens, advisedContext(fixedTokens, percent));
-    throw withTurnFailure(new Error(words), TurnFailureCode.ContextTooSmall);
+    const advised = advisedContext(fixedTokens, percent);
+    const words = MESSAGE.contextTooSmall(engine, contextWindow, fixedTokens, advised);
+    // The chat offers a copy of an Ollama model at this size (Raise context), so it is told the number too.
+    throw withTurnFailure(new Error(words), TurnFailureCode.ContextTooSmall, { contextNeeded: advised });
   }
 
   ctx.setStatus?.("compacting the conversation");

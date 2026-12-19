@@ -30,6 +30,7 @@ import type { StatsPeriod } from "./play-stats.ts";
 import type { CampaignTags, EventFunnelDraft, EventOrigin, GenexSurface } from "./game-analytics.ts";
 import type { ItemReportReason } from "./store-items.ts";
 import type { MentionRef, MentionRetry } from "./prompt-mention.ts";
+import type { RaisedContextSize } from "./ollama-context.ts";
 
 type Arg<M extends keyof StudioApi, I extends number> = Parameters<StudioApi[M]>[I];
 
@@ -689,7 +690,7 @@ export interface StudioInvokePayloads {
   "studio:pull-model": { model: string };
   "studio:models.lookup": { model: string };
   "studio:models.remove": { model: string };
-  "studio:models.raise-context": { model: string };
+  "studio:models.raise-context": { model: string; tokens?: RaisedContextSize };
   "studio:reveal-project": { project: string; file?: string };
   "studio:game-file.read": { threadId: string; path: string };
   "studio:game-file.reveal": { threadId: string; path: string };

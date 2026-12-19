@@ -40,7 +40,12 @@ import { EngineKind, EngineStatusCode } from "../../shared/engine-descriptor.ts"
 import { EngineFailureKind } from "../../shared/engine-requests.ts";
 import { ModelPullStatus } from "../../shared/model-install.ts";
 import { ReasoningEffort } from "../../shared/model-preferences.ts";
-import { RAISED_CONTEXT_TOKENS, raisedContextName } from "../../shared/ollama-context.ts";
+import {
+  isRaisedContextSize,
+  RAISED_CONTEXT_TOKENS,
+  type RaisedContextSize,
+  raisedContextName,
+} from "../../shared/ollama-context.ts";
 import { EngineId } from "../../shared/providers.ts";
 import { t } from "../../shared/i18n.ts";
 import { CompletionStop, STOPPED_BY_USER } from "./common.ts";
@@ -101,6 +106,15 @@ const MESSAGE = {
     t("Ollama is not running at {host}. Install or start Ollama, then download again.", { host }),
   ModelMissing: (model: string) =>
     `the model ${model} is not installed in Ollama — pull it from the Models tab or pick another`,
+  UnknownContextSize: (tokens: number) => `Raise context makes no ${tokens}-token copy`,
+  ContextAtMaximum: (model: string, tokens: number) =>
+    t(
+      "{model} already runs with all the context it holds ({tokens, number} tokens). Pick a model with a larger context.",
+      {
+        model,
+        tokens,
+      },
+    ),
   NotInstalled: (model: string) =>
     model ? t("{model} is not installed in Ollama.", { model }) : t("This model is not installed in Ollama."),
   MalformedToolCall: (model: string) =>
@@ -503,14 +517,21 @@ export class OllamaEngine implements Engine {
   }
 
   /**
-   * "Raise context to 32K": a copy of a model Ollama lists that runs with a 32K context, and its
-   * name (`ollama-context.ts`); any other name is refused before Ollama is asked to create.
+   * "Raise context": a copy of a model Ollama lists that runs with `tokens` of context (32K unless
+   * the refusal asked for more), and its name (`ollama-context.ts`). Any other name, or a size
+   * Raise context does not make, is refused before Ollama is asked to create. Ollama holds a copy
+   * to the context its model was trained for, so a model whose Modelfile already sets that much is
+   * refused too: a larger copy would run with the same context.
    */
-  async raiseContext(id: string): Promise<string> {
+  async raiseContext(id: string, tokens: RaisedContextSize = RAISED_CONTEXT_TOKENS): Promise<string> {
+    if (!isRaisedContextSize(tokens)) throw new Error(MESSAGE.UnknownContextSize(tokens));
     const tags = await this.client.tags();
     if (!tags.some((tag) => tag.name === id)) throw new Error(MESSAGE.NotInstalled(id));
-    const copy = raisedContextName(id);
-    await this.client.createWithContext(copy, id, RAISED_CONTEXT_TOKENS);
+    const shown = await this.client.show(id);
+    const configured = shown.configuredContext ?? 0;
+    if (configured >= shown.contextLength) throw new Error(MESSAGE.ContextAtMaximum(id, shown.contextLength));
+    const copy = raisedContextName(id, tokens);
+    await this.client.createWithContext(copy, id, tokens);
     // A copy that replaced one of the same name is read again, with its new context.
     this.#providerModels.delete(copy);
     return copy;

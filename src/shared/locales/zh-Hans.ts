@@ -5862,7 +5862,13 @@ export default {
   "Genex can copy {model} to run with a 32K context. The copy shares its files, so nothing is downloaded.":
     "Genex 可以复制 {model}，让它以 32K 上下文运行。副本共用同一份文件，不会下载任何内容。",
   "Ollama is unavailable": "Ollama 不可用",
-  "Raise context to 32K": "将上下文提升到 32K",
+  "Raise context to {size}K": "将上下文提升到 {size}K",
+  "Genex can copy {model} to run with a {size}K context. The copy shares its files, so nothing is downloaded, but a context this large takes more memory and can run slower.":
+    "Genex 可以复制 {model}，让它以 {size}K 上下文运行。副本共用同样的文件，因此无需下载，但这么大的上下文会占用更多内存，运行可能更慢。",
+  "{model} keeps the {current}K context it was copied with, so Ollama's own context setting does not change it. Genex can copy it to run with {size}K instead. Nothing is downloaded, but a larger context takes more memory and can run slower.":
+    "{model} 保留复制时的 {current}K 上下文，因此 Ollama 自身的上下文设置不会改变它。Genex 可以改为以 {size}K 复制它。无需下载，但上下文越大占用内存越多，运行可能更慢。",
+  "{model} already runs with all the context it holds ({tokens, number} tokens). Pick a model with a larger context.":
+    "{model} 已在使用它能容纳的全部上下文（{tokens, number} 个 token）。请选择上下文更大的模型。",
   "Raising…": "正在提升…",
   "The chat now uses {model}. Send your message again.": "对话现在使用 {model}。请再发送一次消息。",
   "Couldn’t send the project to Genex: {error}": "无法把项目发送到 Genex：{error}",

@@ -1493,8 +1493,8 @@ it("deleting a model asks the local engine that owns it and announces the change
 it("raising a model's context asks Ollama for the copy, announces it and answers its id", async () => {
   const asked: string[] = [];
   const events: UiEvent[] = [];
-  const engines: Record<string, { raiseContext?(id: string): Promise<string> }> = {
-    ollama: { raiseContext: async (id) => (asked.push(id), `${id}-16k`) },
+  const engines: Record<string, { raiseContext?(id: string, tokens?: number): Promise<string> }> = {
+    ollama: { raiseContext: async (id, tokens) => (asked.push(`${id} ${tokens}`), `${id}-${Number(tokens) / 1024}k`) },
   };
   const core = {
     engines: { has: (id: string) => id in engines, get: (id: string) => engines[id] },
@@ -1509,16 +1509,36 @@ it("raising a model's context asks Ollama for the copy, announces it and answers
   });
   assert.deepEqual(await invoke("studio:models.raise-context", { model: "qwen3:8b" }), {
     ok: true,
-    value: "qwen3:8b-16k",
+    value: "qwen3:8b-32k",
   });
-  assert.deepEqual(events, [{ type: "engines.changed", payload: { engine: "ollama" } }]);
-  for (const payload of [undefined, null, {}, { model: 7 }, { model: "" }, { model: ["qwen3:8b"] }]) {
+  assert.deepEqual(await invoke("studio:models.raise-context", { model: "qwen3:8b-32k", tokens: 65_536 }), {
+    ok: true,
+    value: "qwen3:8b-32k-64k",
+  });
+  assert.deepEqual(events, [
+    { type: "engines.changed", payload: { engine: "ollama" } },
+    { type: "engines.changed", payload: { engine: "ollama" } },
+  ]);
+  const refused = [
+    undefined,
+    null,
+    {},
+    { model: 7 },
+    { model: "" },
+    { model: ["qwen3:8b"] },
+    // Only the sizes Raise context makes: anything else would ask Ollama for an arbitrary context.
+    ...[0, -32_768, 16_384, 32_769, 262_144, 1e9, Number.NaN, "65536", null].map((tokens) => ({
+      model: "qwen3:8b",
+      tokens,
+    })),
+  ];
+  for (const payload of refused) {
     assert.equal((await invoke("studio:models.raise-context", payload)).ok, false, JSON.stringify(payload));
   }
   delete engines.ollama;
   assert.equal((await invoke("studio:models.raise-context", { model: "qwen3:8b" })).ok, false, "no Ollama, no copy");
-  assert.deepEqual(asked, ["qwen3:8b"], "a refused call asks no engine");
-  assert.equal(events.length, 1, "and announces nothing");
+  assert.deepEqual(asked, ["qwen3:8b 32768", "qwen3:8b-32k 65536"], "a refused call asks no engine");
+  assert.equal(events.length, 2, "and announces nothing");
 });
 
 describe("the in-window update prompt", () => {

@@ -19,6 +19,7 @@ import { EngineFailureKind } from "../../shared/engine-requests.ts";
 import { EngineError } from "../../substrate/engines/types.ts";
 import { t } from "../../shared/i18n.ts";
 import { EngineId } from "../../shared/providers.ts";
+import { isRaisedContextSize, RAISED_CONTEXT_TOKENS } from "../../shared/ollama-context.ts";
 import type { EngineStatus } from "../../shared/engine-descriptor.ts";
 
 /** The engines whose model list Settings may ask to refresh. */
@@ -70,6 +71,7 @@ const MESSAGE = {
   noModel: "Name the model",
   cannotRemove: () => t("This model cannot be deleted here"),
   cannotRaise: () => t("Ollama is unavailable"),
+  unknownSize: "Name a context Raise context makes",
 } as const;
 
 export interface ModelsIpcDeps {
@@ -198,8 +200,10 @@ function registerLocalModelIpc(
     const model = payload?.model;
     if (typeof model !== "string" || !model) throw new Error(MESSAGE.noModel);
     const engine = core.engines.has(EngineId.Ollama) ? core.engines.get(EngineId.Ollama) : null;
+    const tokens = payload?.tokens === undefined ? RAISED_CONTEXT_TOKENS : payload.tokens;
+    if (!isRaisedContextSize(tokens)) throw new Error(MESSAGE.unknownSize);
     if (!engine?.raiseContext) throw new Error(MESSAGE.cannotRaise());
-    const copy = await engine.raiseContext(model);
+    const copy = await engine.raiseContext(model, tokens);
     pushUiEvent({ type: UiEvent.EnginesChanged, payload: { engine: EngineId.Ollama } });
     return copy;
   });
