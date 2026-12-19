@@ -242,8 +242,9 @@ function macNeeded(needed: number, hw: HardwareInfo): number | null {
 }
 
 /** Why a model fits or not, in the words the harness reads (never shown to the person). */
-function fitReason(sizeGb: number, needed: number, hw: HardwareInfo, split: boolean): string {
-  const weights = `${sizeGb} GB weights + ~${kvCacheGb(sizeGb)} GB context`;
+function fitReason(sizeGb: number, needed: number, hw: HardwareInfo, split: boolean, memoryGb?: number): string {
+  const weights =
+    memoryGb === undefined ? `${sizeGb} GB weights + ~${kvCacheGb(sizeGb)} GB context` : `~${memoryGb} GB in memory`;
   if (needed > hw.usableModelGb)
     return `needs ~${Math.round(needed)} GB, this machine has ~${hw.usableModelGb} GB usable`;
   if (split) return `${weights} fits in ~${hw.usableModelGb} GB usable, split between the GPU and RAM (slower)`;
@@ -268,7 +269,7 @@ export function fitFor(
     needGb: oneDecimal(needed),
     needsRamGb: macNeeded(needed, hw),
     split,
-    reason: fitReason(sizeGb, needed, hw, split),
+    reason: fitReason(sizeGb, needed, hw, split, memoryGb),
   };
 }
 

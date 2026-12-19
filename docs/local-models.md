@@ -4,7 +4,7 @@ Studio offers Bonsai 2 27B on Apple Silicon Macs with at least 16 GiB RAM. PQ2_0
 16 and 24 GB Macs; PTQ1_0 is the smaller alternative. On 32 to 47 GB Macs Best fit is Muse Glimmer
 1.5, Bonsai PQ2_0 next. From 48 GB, Best fit on Apple Silicon is
 Inkling 2 Mini (`inkling-2-mini:26b-a5b`, through Ollama 0.40.17 or later, vision and tools), with
-Muse Glimmer 1.5 Plus next at 48 GB and Qwen 4 35B next from 64 GB. While Ollama does not answer, the welcome's local screen offers the
+Muse Glimmer 1.5 next at 48 GB and Qwen 4 35B next from 64 GB. While Ollama does not answer, the welcome's local screen offers the
 first pick that installs without it (a model Studio runs itself), since that screen cannot install Ollama; Settings
 keeps the ranking. A model the running Ollama is too old to pull (the catalog's `requiresOllama`,
 such as Inkling before 0.40.17) is never a pick there or in Settings; it stays under More models.
@@ -129,7 +129,8 @@ Meta's dense 30B Muse Glimmer 1.5 (Apache 2.0) runs on the same b13511 pin on Ap
 x64 Windows and Linux PCs, in two versions that share one projector and one drafter: Muse Glimmer
 1.5 (`muse-glimmer-1.5:gguf-q4_k_xl`, Unsloth's UD-Q4_K_XL, 15.7 GB), Best fit on 32 to 47 GB
 Macs, and Muse Glimmer 1.5 Plus (`muse-glimmer-1.5:gguf-q6_k_xl`, UD-Q6_K_XL, 26.2 GB) ranked from
-48 GB right after Inkling (after Qwen 4 from 64 GB). Their catalog entries carry `rankedOnMacOnly`:
+48 GB right after the plain version, which follows Inkling (and Qwen 4 from 64 GB): Plus is
+unmeasured, so a Mac without Ollama is not handed its 29.9 GB download first. Their catalog entries carry `rankedOnMacOnly`:
 measured only on a Mac, so a PC lists them under More models and keeps its Best fit. Download adds the Q8_0 projector and ggml-org's Q4_0 DFlash-2 drafter,
 which llama-server loads with `--spec-draft-model` and `--spec-type draft-dflash2`; deleting one
 version keeps the shared files while the other is installed. The window is 65,536 tokens, effort

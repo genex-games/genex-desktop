@@ -76,13 +76,13 @@ describe("model catalog", () => {
     assert.ok(hardware.usableModelGb >= 23, `Metal is handed ~76% of unified memory, got ${hardware.usableModelGb}`);
   });
 
-  it("makes Inkling 2 Mini the Best fit on Apple Silicon Macs from 48 GB, Muse Glimmer 1.5 Plus next", async () => {
+  it("makes Inkling 2 Mini the Best fit on Apple Silicon Macs from 48 GB, Muse Glimmer 1.5 next", async () => {
     for (const ram of [48, 64, 96, 128, 192]) {
       const { defaultModel, picks } = await recommendModels(machine(ram, true));
       assert.equal(defaultModel, "inkling-2-mini:26b-a5b", `${ram} GB`);
       assert.ok(picks[0]?.vision && picks[0].tools, "the Best fit must build and see the game");
     }
-    assert.equal((await recommendModels(machine(48, true))).picks[1]?.model, "muse-glimmer-1.5:gguf-q6_k_xl");
+    assert.equal((await recommendModels(machine(48, true))).picks[1]?.model, "muse-glimmer-1.5:gguf-q4_k_xl");
   });
 
   it("never offers Inkling 2 Mini below 48 GB, where it ran out of memory on Genex's first prompt", async () => {
@@ -98,7 +98,7 @@ describe("model catalog", () => {
   it("never makes a model the running Ollama is too old to pull the Best fit", async () => {
     // Ollama 0.32.14 refuses Inkling's pull (HTTP 412): Download would fail where Bonsai installs.
     const old = await recommendModels(machine(64, true), "0.32.14");
-    assert.equal(old.defaultModel, "muse-glimmer-1.5:gguf-q6_k_xl", "Studio runs it on its own llama.cpp");
+    assert.equal(old.defaultModel, "muse-glimmer-1.5:gguf-q4_k_xl", "Studio runs it on its own llama.cpp");
     assert.ok(!old.picks.some((p) => p.model === "inkling-2-mini:26b-a5b"));
     assert.ok(
       old.more.some((p) => p.model === "inkling-2-mini:26b-a5b"),
@@ -217,14 +217,16 @@ describe("model catalog", () => {
     }
   });
 
-  it("ranks Muse Glimmer 1.5 on Macs, its Plus version from 48 GB, and lists both under More models on a PC", async () => {
+  it("ranks Muse Glimmer 1.5 on Macs, its unmeasured Plus version after it from 48 GB, and neither on a PC", async () => {
     const glimmer = "muse-glimmer-1.5:gguf-q4_k_xl";
     const plus = "muse-glimmer-1.5:gguf-q6_k_xl";
     const ranked = (rec: { picks: Array<{ model: string }> }) => rec.picks.map((p) => p.model);
     const mac32 = await recommendModels(machine(32, true));
     assert.equal(mac32.more.find((p) => p.model === plus)?.needsRamGb, 48);
     const mac48 = await recommendModels(machine(48, true));
-    assert.deepEqual(ranked(mac48).slice(0, 3), ["inkling-2-mini:26b-a5b", plus, glimmer], "Plus ahead where it fits");
+    assert.deepEqual(ranked(mac48).slice(0, 3), ["inkling-2-mini:26b-a5b", glimmer, plus], "the measured one first");
+    // The fit line the harness reads names what the model holds in memory, not the download.
+    assert.match(mac48.picks[1]?.reason ?? "", /^~19\.5 GB in memory fits/);
     const mac24 = await recommendModels(machine(24, true));
     assert.equal(mac24.more.find((p) => p.model === glimmer)?.needsRamGb, 32, "a 24 GB Mac is told the Mac it needs");
     // Measured only on a Mac: a PC keeps its Best fit and finds both under More models.
