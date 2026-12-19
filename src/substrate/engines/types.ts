@@ -5,6 +5,7 @@ import type { ModelPreferences } from "../../shared/model-preferences.ts";
 import type { EngineAccount, EngineKind, EngineStatus } from "../../shared/engine-descriptor.ts";
 import type { ChatActivityPhase } from "../../shared/chat-activity.ts";
 import type { ContextMeasurement } from "../../shared/context.ts";
+import type { RaisedContextSize } from "../../shared/ollama-context.ts";
 import { EngineFailureKind } from "../../shared/engine-requests.ts";
 import { SECOND_MS } from "../../shared/duration.ts";
 import type {
@@ -532,8 +533,8 @@ export interface Engine {
   refreshModels?(force?: boolean): Promise<void>;
   /** Local engines: delete an installed model from this Mac. */
   removeModel?(id: string): Promise<void>;
-  /** A copy of a local model that runs with a larger context, and the copy's id (Ollama). */
-  raiseContext?(id: string): Promise<string>;
+  /** A copy of a local model that runs with a larger context (`tokens`, 32K by default), and the copy's id (Ollama). */
+  raiseContext?(id: string, tokens?: RaisedContextSize): Promise<string>;
   /**
    * The context a local model runs with, read after loading it when the server has not reported
    * one (Ollama); null when it still says none. Null `id` is the engine's default model.

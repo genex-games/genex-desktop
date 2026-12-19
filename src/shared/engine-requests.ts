@@ -243,7 +243,12 @@ export interface HarnessTurnFailure {
   /** The host method whose call failed (`HostMethod`'s wire name). */
   method?: string;
   name?: TurnErrorName;
+  /** A `context_too_small` refusal's advice: the context length, in tokens, that holds the turn. */
+  contextNeeded?: number;
 }
+
+/** The largest context a refusal may say it needs: anything above is no model's, so it is dropped. */
+const MAX_CONTEXT_NEEDED = 16_777_216;
 
 const TURN_FAILURE_CODES: ReadonlySet<string> = new Set(Object.values(TurnFailureCode));
 const TURN_ERROR_NAMES: ReadonlySet<string> = new Set(Object.values(TurnErrorName));
@@ -258,17 +263,30 @@ export function turnErrorName(value: unknown): TurnErrorName | undefined {
   return TURN_ERROR_NAMES.has(value) ? (value as TurnErrorName) : TurnErrorName.Other;
 }
 
+/** A context length a refusal may name: a whole number of tokens no larger than any model's; else null. */
+function contextLength(value: unknown): number | null {
+  if (typeof value !== "number" || !Number.isSafeInteger(value)) return null;
+  return value > 0 && value <= MAX_CONTEXT_NEEDED ? value : null;
+}
+
 /**
  * A turn failure from what the harness sent or the log kept, every field checked: a code of the
- * app's, a method `isMethod` knows and a known error type. Null when there is no usable code.
+ * app's, a method `isMethod` knows, a known error type and, for a context too small, a plausible
+ * context length. Null when there is no usable code.
  */
 export function harnessTurnFailure(value: unknown, isMethod: (method: string) => boolean): HarnessTurnFailure | null {
   if (value === null || typeof value !== "object") return null;
-  const { code, method, name } = value as Record<string, unknown>;
+  const { code, method, name, contextNeeded } = value as Record<string, unknown>;
   if (!isTurnFailureCode(code)) return null;
   const errorName = turnErrorName(name);
   const knownMethod = typeof method === "string" && isMethod(method);
-  return { code, ...(knownMethod ? { method } : {}), ...(errorName ? { name: errorName } : {}) };
+  const needed = code === TurnFailureCode.ContextTooSmall ? contextLength(contextNeeded) : null;
+  return {
+    code,
+    ...(knownMethod ? { method } : {}),
+    ...(errorName ? { name: errorName } : {}),
+    ...(needed === null ? {} : { contextNeeded: needed }),
+  };
 }
 
 /** Is `kind` a provider's limit? */

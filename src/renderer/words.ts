@@ -30,6 +30,7 @@ import { sizeWords, speedWords } from "../shared/byte-size.ts";
 import { homePath, pathLeaf } from "../shared/path-label.ts";
 import { freeableBytes, StorageKind, type StorageFreed, type StorageSpace } from "../shared/storage-space.ts";
 import { DataFolderProblem } from "../shared/data-folder.ts";
+import { RAISED_CONTEXT_TOKENS } from "../shared/ollama-context.ts";
 import { SkippedBy, type SkippedFile } from "../shared/chat-rewind.ts";
 import { LiveBehindReason } from "../shared/live-behind.ts";
 import { PlayCardAction, PlayChangeOutcome, PlayCoverRefusal, PlayMobileSupport } from "../shared/play-manage.ts";
@@ -2257,8 +2258,6 @@ export const TRANSCRIPT_WORDS = {
   jobStopTitle: t("Stop this background work"),
   /** A missing macOS permission (`app_look_access`): the button opens System Settings, not Genex's own Settings. */
   openPrivacySettings: t("Open Privacy settings"),
-  /** An Ollama turn its small context refused: the button makes a 32K copy of the model and picks it. */
-  raiseContext: t("Raise context to 32K"),
   raisingContext: t("Raising…"),
 } as const;
 
@@ -2602,8 +2601,31 @@ export function appAccessMissing(missing: readonly AppLookAccessKind[]): string 
   return t("Genex can't see app windows yet: allow {panes} for Genex in System Settings.", { panes });
 }
 
-/** Under an Ollama turn its context refused: what Raise context to 32K does. */
-export function raiseContextOffer(model: string): string {
+/** An Ollama turn its small context refused: the button makes a copy of the model at `tokens` and picks it. */
+export function raiseContextButton(tokens: number): string {
+  return t("Raise context to {size}K", { size: tokens / 1024 });
+}
+
+/**
+ * Under an Ollama turn its context refused: what Raise context does. A copy larger than 32K takes
+ * more memory, and a copy keeps the context it was made with whatever Ollama is set to, so the
+ * offer says each when it applies.
+ */
+export function raiseContextOffer(raise: { model: string; tokens: number; copiedAt: number | null }): string {
+  const { model, tokens, copiedAt } = raise;
+  const size = tokens / 1024;
+  if (copiedAt !== null) {
+    return t(
+      "{model} keeps the {current}K context it was copied with, so Ollama's own context setting does not change it. Genex can copy it to run with {size}K instead. Nothing is downloaded, but a larger context takes more memory and can run slower.",
+      { model, current: copiedAt / 1024, size },
+    );
+  }
+  if (tokens > RAISED_CONTEXT_TOKENS) {
+    return t(
+      "Genex can copy {model} to run with a {size}K context. The copy shares its files, so nothing is downloaded, but a context this large takes more memory and can run slower.",
+      { model, size },
+    );
+  }
   return t("Genex can copy {model} to run with a 32K context. The copy shares its files, so nothing is downloaded.", {
     model,
   });

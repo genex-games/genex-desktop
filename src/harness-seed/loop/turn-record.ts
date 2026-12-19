@@ -66,12 +66,25 @@ export interface TurnFailureRecord {
   code: TurnFailureCode;
   method?: string;
   name?: string;
+  /** A `context_too_small` refusal's advice: the context length, in tokens, that holds the turn. */
+  contextNeeded?: number;
 }
 
-/** An error that says why its turn failed: the harness's own throw names its code (`turnFailure`). */
-export function withTurnFailure<E extends Error>(error: E, code: TurnFailureCode): E {
-  return Object.assign(error, { turnFailure: code });
+/** What a failure may say beside its code. */
+export interface TurnFailureFacts {
+  contextNeeded?: number;
 }
+
+/**
+ * An error that says why its turn failed: the harness's own throw names its code (`turnFailure`)
+ * and any facts the chat can act on (`contextNeeded`).
+ */
+export function withTurnFailure<E extends Error>(error: E, code: TurnFailureCode, facts: TurnFailureFacts = {}): E {
+  return Object.assign(error, { turnFailure: code }, facts);
+}
+
+/** A context length worth reporting: a positive whole number of tokens. */
+const isTokenCount = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) > 0;
 
 /** The code a thrown value is read as: its own, a host call's (by `hostMethod`), an engine's (by `kind`), else the harness's. */
 function failureCode(err: {
@@ -90,11 +103,15 @@ function failureCode(err: {
 /** Why a turn that threw `err` failed, for `turn.end`: its code, the host call and the error's type. */
 export function turnFailureOf(err: unknown): TurnFailureRecord {
   const thrown = (err !== null && typeof err === "object" ? err : {}) as Record<string, unknown>;
-  const { hostMethod, name } = thrown;
+  const { hostMethod, name, contextNeeded } = thrown;
+  const code = failureCode(thrown);
+  // Only a refusal for a small context says how much it needs; any other error's field is noise.
+  const needed = code === TurnFailureCode.ContextTooSmall && isTokenCount(contextNeeded) ? contextNeeded : null;
   return {
-    code: failureCode(thrown),
+    code,
     ...(typeof hostMethod === "string" ? { method: hostMethod } : {}),
     ...(typeof name === "string" ? { name } : {}),
+    ...(needed === null ? {} : { contextNeeded: needed }),
   };
 }
 

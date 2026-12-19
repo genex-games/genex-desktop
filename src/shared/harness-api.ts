@@ -308,14 +308,15 @@ export interface HarnessHostApi {
   "turn.append": { params: { turnId: string; batch: EventData[] }; result: string };
   /**
    * End a turn; `outcome` is how the loop ended it (a TurnStop code), and `failure` why a turn that
-   * threw failed (a `TurnFailureCode`, the host call and the error's type), both kept on its `turn_ended`.
+   * threw failed (a `TurnFailureCode`, the host call, the error's type and, for a context too small, the
+   * context the turn needs), both kept on its `turn_ended`.
    */
   "turn.end": {
     params: {
       turnId: string;
       status?: "ok" | "error" | "cancelled";
       outcome?: string;
-      failure?: { code: string; method?: string; name?: string };
+      failure?: { code: string; method?: string; name?: string; contextNeeded?: number };
     };
     result: string | null;
   };

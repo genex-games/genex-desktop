@@ -70,9 +70,9 @@ stops recording, opts out and resets the id.
   failure it was; a Node `ENOENT`, words or a path read as none. An error toast the window raises on
   its own (a Play or account action that failed) names itself with a `ToastFailure`. A direct engine's chat turn that
   threw (Ollama, a local server) ends with `turn.end`'s `failure`: a `TurnFailureCode`, the host
-  call that failed and the error's type (`loop/turn-record.ts`). Main re-checks it into the turn's
-  `harnessFailure`, and `chat_turn_ended` says it as `failure_code`, `failure_method` and
-  `error_name`. Other failures ride their own records:
+  call that failed, the error's type and, for `context_too_small`, the context the turn needs
+  (`loop/turn-record.ts`). Main re-checks it into the turn's `harnessFailure`, and `chat_turn_ended`
+  says it as `failure_code`, `failure_method`, `error_name` and `context_needed`. Other failures ride their own records:
   the sign-in states' `problem` (`ClaudeLoginProblem`, `CodexLoginProblem`), OpenRouter's
   `OpenRouterSignInProblem`, a model install job's `problem` and `failedPhase`, `EngineStatus.reason`,
   `chat.error`'s `failure` or `refusal`, `PlanReview.failure`, `compaction_failed`'s `failure`, and

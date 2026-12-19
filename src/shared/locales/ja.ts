@@ -6207,7 +6207,13 @@ export default {
   "Genex can copy {model} to run with a 32K context. The copy shares its files, so nothing is downloaded.":
     "Genex は {model} をコンテキスト 32K で動くようにコピーできます。コピーは同じファイルを使うので、何もダウンロードしません。",
   "Ollama is unavailable": "Ollama を利用できません",
-  "Raise context to 32K": "コンテキストを 32K に上げる",
+  "Raise context to {size}K": "コンテキストを {size}K に上げる",
+  "Genex can copy {model} to run with a {size}K context. The copy shares its files, so nothing is downloaded, but a context this large takes more memory and can run slower.":
+    "Genex は {model} をコピーして {size}K のコンテキストで動かせます。コピーは同じファイルを使うのでダウンロードはありませんが、これほど大きなコンテキストはメモリを多く使い、動作が遅くなることがあります。",
+  "{model} keeps the {current}K context it was copied with, so Ollama's own context setting does not change it. Genex can copy it to run with {size}K instead. Nothing is downloaded, but a larger context takes more memory and can run slower.":
+    "{model} はコピー時の {current}K のコンテキストを保つため、Ollama 自体のコンテキスト設定は反映されません。Genex は代わりに {size}K でコピーできます。ダウンロードはありませんが、コンテキストが大きいほどメモリを多く使い、動作が遅くなることがあります。",
+  "{model} already runs with all the context it holds ({tokens, number} tokens). Pick a model with a larger context.":
+    "{model} はすでに扱える最大のコンテキスト（{tokens, number} トークン）で動いています。より大きなコンテキストのモデルを選んでください。",
   "Raising…": "上げています…",
   "The chat now uses {model}. Send your message again.":
     "チャットは {model} を使うようになりました。メッセージをもう一度送ってください。",

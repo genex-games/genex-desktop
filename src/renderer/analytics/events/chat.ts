@@ -59,6 +59,7 @@ import type {
   WaitingCardKind,
 } from "../chat-vocabulary.ts";
 import type { CharsBucket, CountBucket } from "../properties.ts";
+import type { RaisedContextSize } from "../../../shared/ollama-context.ts";
 
 export const ChatEvent = {
   MessageSent: "message_sent",
@@ -165,11 +166,13 @@ export type ChatTurnEndedProperties = {
   failure_code?: TurnFailureCode;
   failure_method?: string;
   error_name?: TurnErrorName;
+  /** A `context_too_small` refusal's advice: the context length, in tokens, the turn needed. */
+  context_needed?: number;
   /** The provider's limit it ended on, and how long the provider said to wait. */
   limit_kind?: LimitKind;
   retry_after_bucket?: RetryAfterBucket;
   launched_build: boolean;
-  /** The turn ran on an Ollama copy raised to 32K (`ollama-context.ts`); absent otherwise. */
+  /** The turn ran on an Ollama copy Raise context made, of any size (`ollama-context.ts`); absent otherwise. */
   raised_context?: true;
 };
 
@@ -303,8 +306,8 @@ export type ChatEventProperties = {
   [ChatEvent.ModelPickReplaced]: { engine: EngineRef; reason: ModelReplaced; listed_again: boolean };
   /** A provider's list left out a chat's saved pick, so its models are listed again before the pick counts as gone. */
   [ChatEvent.ModelListReread]: { engine: EngineRef };
-  /** A Raise context to 32K press under an Ollama turn its context refused: whether the copy was made, and how long it took. */
-  [ChatEvent.ContextRaiseFinished]: { outcome: ContextRaiseOutcome; duration_ms: number };
+  /** A Raise context press under an Ollama turn its context refused: whether the copy was made, how long it took, and its context in tokens. */
+  [ChatEvent.ContextRaiseFinished]: { outcome: ContextRaiseOutcome; duration_ms: number; tokens: RaisedContextSize };
   [ChatEvent.ChatSignInNeeded]: { engine: EngineRef; from: SignInFrom };
   [ChatEvent.SignInCardAction]: { action: SignInAction; engine: EngineRef };
   /** The blue Genex notice came up: what Genex needs, the engine it offered instead (null: none) and how many plans are connected. */

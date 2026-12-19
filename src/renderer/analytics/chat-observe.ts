@@ -178,6 +178,7 @@ function harnessFailureProperties(recorded: unknown) {
     failure_code: failure.code,
     ...(failure.method ? { failure_method: failure.method } : {}),
     ...(failure.name ? { error_name: failure.name } : {}),
+    ...(failure.contextNeeded ? { context_needed: failure.contextNeeded } : {}),
   };
 }
 
