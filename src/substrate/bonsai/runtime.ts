@@ -179,9 +179,11 @@ const QWEN4_SERVER_TUNING = [
  * Muse Glimmer 1.5's prompt cache in RAM, in MiB. Its one slot serves the lead, its workers and
  * short side calls (a command check, a title) in turn, and each turn pushed the last prompt out:
  * on a 32 GB Mac a village build read its whole 16-25K-token prompt again five times, about two
- * and a half minutes each. Its cache is small (~0.5 GB at 32K), so this holds two big prompts.
+ * and a half minutes each. A saved prompt takes ~64 KiB a token (16K tokens measured 1,032 MiB,
+ * just over a 1,024 MiB cache, which then skipped it), so 2 GiB keeps one 25K-token prompt beside
+ * the short calls; two big prompts would need 4 GiB more than a 32 GB Mac has to spare.
  */
-const GLIMMER_PROMPT_CACHE_MIB = 1024;
+const GLIMMER_PROMPT_CACHE_MIB = 2048;
 /**
  * Muse Glimmer 1.5's: Inkling's (`--fit` splits a card too small for it with RAM) with that prompt
  * cache, plus its DFlash-2 drafter (`--spec-draft-model`, passed with the files) proposing tokens

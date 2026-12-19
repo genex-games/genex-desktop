@@ -134,10 +134,11 @@ measured only on a Mac, so a PC lists them under More models and keeps its Best 
 which llama-server loads with `--spec-draft-model` and `--spec-type draft-dflash2`; deleting one
 version keeps the shared files while the other is installed. The window is 65,536 tokens, effort
 is the template's `reasoning_effort` (max is xhigh), sampling top_p 0.95, top_k 64, min_p 0. Unlike
-Inkling's `--cache-ram 0`, it keeps a 1 GiB prompt cache in RAM (`--cache-ram 1024`): its one slot
+Inkling's `--cache-ram 0`, it keeps a 2 GiB prompt cache in RAM (`--cache-ram 2048`): its one slot
 serves the lead, workers and short side calls in turn, and without the cache each switch made the
 next turn read its whole 16-25K-token prompt again (five times, about 2.5 minutes each, in one
-village build on a 32 GB Mac). The
+village build on a 32 GB Mac). A saved prompt takes about 64 KiB a token, so the cache keeps one
+25K-token prompt beside the short calls, not two big ones. The
 catalog's `memoryGb` comes from a 32 GB M2 Max: the version held about 21 GB with projector and
 drafter, the Mac peaked at 25.8 GB with a few GB swapped, a 15K-token first prompt took about two
 minutes and replies ran 14 tokens/s (26 on code with the drafter). Plus's figure is that one plus

@@ -443,7 +443,7 @@ it(
       assert.equal(flag("--ctx-size"), "65536");
       // A short side call (a command check, a title) or the other session takes the one slot: the
       // prompt it pushed out waits in RAM instead of being read again from scratch.
-      assert.equal(flag("--cache-ram"), "1024");
+      assert.equal(flag("--cache-ram"), "2048");
       assert.equal(argv.filter((arg) => arg === "--cache-ram").length, 1);
       assert.ok(!argv.includes("--reasoning-budget"), "Muse Glimmer's effort is its chat template's");
 
