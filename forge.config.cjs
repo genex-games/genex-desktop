@@ -56,6 +56,11 @@ const DMG_APPLICATIONS_X = 495;
 const DMG_ICON_SIZE = 128;
 /** What the app refuses to start without on Linux: the process sandbox and code search. */
 const LINUX_DEPENDS = ["bubblewrap", "socat", "ripgrep"];
+/**
+ * What a web game's build runs: npm, which brings Node with it. Recommended rather than required,
+ * so a Node from nvm, Volta or NodeSource is enough; apt and dnf still install it by default.
+ */
+const LINUX_RECOMMENDS = ["npm"];
 const LINUX_CATEGORIES = ["Development", "Game"];
 /**
  * The deb's maintainer scripts: install and remove the AppArmor profile that lets the sandbox
@@ -235,6 +240,7 @@ module.exports = {
           homepage: HOMEPAGE,
           icon: `${ICON}.png`,
           depends: LINUX_DEPENDS,
+          recommends: LINUX_RECOMMENDS,
           scripts: DEB_SCRIPTS,
           mimeType: [`x-scheme-handler/${GAME_LINK_SCHEME}`],
         },
@@ -259,7 +265,7 @@ module.exports = {
           license: "MIT",
           scripts: RPM_SCRIPTS,
           // No strip step: it fails on the Windows library the app ships (scripts/package-rpm-spec.cjs).
-          specTemplate: rpmSpecTemplate(),
+          specTemplate: rpmSpecTemplate(LINUX_RECOMMENDS),
           mimeType: [`x-scheme-handler/${GAME_LINK_SCHEME}`],
         },
       },

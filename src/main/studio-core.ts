@@ -154,14 +154,14 @@ import { DEFAULT_POOL_MAX, LIVE_HANDLE } from "../substrate/preview-pool.ts";
 import { type UnrealFilesSeen, unrealGameCallsPlayTimeModels } from "../substrate/project-shape.ts";
 import type { PreviewConsoleEntry, PreviewPixelStats, PreviewPort } from "../substrate/preview-port.ts";
 import { SnapshotEngine, SnapshotIndex, HARNESS_WORKSPACE } from "../substrate/snapshots.ts";
-import { gitMissingProblem, SandboxUnavailableError } from "../substrate/sandbox-unavailable.ts";
+import { gitMissingProblem, onPath, SandboxUnavailableError } from "../substrate/sandbox-unavailable.ts";
 import { claudeFolderDenyWrites, ProcessSandbox } from "../substrate/spawn.ts";
 import { ensureHostGit, leftOutFolder } from "../substrate/windows-sandbox.ts";
 import { ensureMacGit } from "../substrate/git-policy.ts";
 import { type JobProbe, JobService, type JobSpawn } from "../substrate/jobs.ts";
 import { type AppLookPort, type ScreenAccess, unsupportedAppLook } from "../substrate/app-look.ts";
 import { checkLinuxIsolation } from "../substrate/linux-isolation.ts";
-import { toolchain } from "../substrate/toolchain.ts";
+import { linuxPackageManagers, missingBuildTool, resetToolchain, toolchain } from "../substrate/toolchain.ts";
 import { TurnFactory } from "../substrate/turns.ts";
 import type { EventData, EventEnvelope } from "../substrate/types.ts";
 import { AssetCheckpoints } from "./asset-checkpoints.ts";
@@ -1738,6 +1738,14 @@ export class StudioCore {
       // A worktree the app made is already ours: it is built where it stands. Anything else is
       // a folder the user owns, and the studio does not write build output into those.
       ours: (dir) => isInside(this.layout.scratch, dir),
+      // A build whose command was not found: the PATH is read afresh, since installing what was
+      // missing is exactly what the person may have just done.
+      missingTool: async (needed) => {
+        resetToolchain();
+        const { found } = await toolchain();
+        const managers = process.platform === StudioPlatform.Linux ? linuxPackageManagers((name) => onPath(name)) : [];
+        return missingBuildTool(needed, found, process.platform, managers);
+      },
     });
   }
 

@@ -10,9 +10,12 @@
 import { accessSync, constants, statSync } from "node:fs";
 import path from "node:path";
 import { errorMessage } from "../shared/errors.ts";
+import { BuildTool } from "../shared/build-problem.ts";
 import {
   type BootFailureCode,
+  type InstallCommand,
   LINUX_SANDBOX_TOOLS,
+  PackageManager,
   SandboxLaunchCode,
   SandboxProblemCode,
   SandboxSetupFailure,
@@ -280,6 +283,11 @@ export interface SandboxCheck {
   dependencyErrors: string[];
   /** Linux tools not found on PATH ({@link missingLinuxTools}). */
   missingTools: SandboxTool[];
+  /**
+   * Linux packages a game's build needs that are missing too ({@link missingBuildPackages}): put in
+   * the pacman command, so one paste sets up both on Arch and Omarchy. Never a reason to stop on its own.
+   */
+  buildPackages?: string[];
   /** Windows: what Set up does about the dependency errors, when the check says. */
   windowsNeeds?: WindowsSetupNeed[];
 }
@@ -298,8 +306,22 @@ export function sandboxProblem(check: SandboxCheck): SandboxProblem | null {
     ...base,
     code: SandboxProblemCode.MissingTools,
     missingTools: check.missingTools,
-    installCommands: linuxInstallCommands(check.missingTools),
+    installCommands: withBuildPackages(linuxInstallCommands(check.missingTools), check.buildPackages ?? []),
   };
+}
+
+/**
+ * The pacman command with `packages` added. Only pacman's: this check reads the app's own PATH, not
+ * the login shell's, so a Node from nvm reads missing, and on Debian or Fedora a NodeSource Node
+ * conflicts with the distribution's npm, failing the whole command. On Arch a second npm is harmless.
+ */
+function withBuildPackages(commands: InstallCommand[], packages: readonly string[]): InstallCommand[] {
+  if (!packages.length) return commands;
+  return commands.map((install) =>
+    install.manager === PackageManager.Pacman
+      ? { ...install, command: `${install.command} ${packages.join(" ")}` }
+      : install,
+  );
 }
 
 /** The setup problem a Windows `initialize` error stands for, by its `code`; null for any other error. */
@@ -354,6 +376,14 @@ export function onPath(command: string, searchPath = process.env.PATH ?? ""): bo
         return false;
       }
     });
+}
+
+/**
+ * The Linux packages a game's build needs that `found` cannot find: npm, which Arch and Omarchy
+ * ship apart from Node (and which brings Node with it where Node is missing too).
+ */
+export function missingBuildPackages(found: (command: string) => boolean = (command) => onPath(command)): string[] {
+  return found(BuildTool.Npm) ? [] : [BuildTool.Npm];
 }
 
 /** The Linux sandbox tools `found` cannot find, in install order. */

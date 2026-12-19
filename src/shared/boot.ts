@@ -333,9 +333,16 @@ const INSTALL_VERB = {
 
 /** Each package manager's command that installs `tools` (all of them when none is named). */
 export function linuxInstallCommands(tools: readonly SandboxTool[]): InstallCommand[] {
-  const packages = (tools.length ? tools : LINUX_SANDBOX_TOOLS).map(toolPackage).join(" ");
-  return Object.values(PackageManager).map((manager) => ({
+  return linuxPackageCommands((tools.length ? tools : LINUX_SANDBOX_TOOLS).map(toolPackage));
+}
+
+/** The command that installs `packages`, for each of `managers` (every one Genex knows by default). */
+export function linuxPackageCommands(
+  packages: readonly string[],
+  managers: readonly PackageManager[] = Object.values(PackageManager),
+): InstallCommand[] {
+  return managers.map((manager) => ({
     manager,
-    command: `sudo ${manager} ${INSTALL_VERB[manager]} ${packages}`,
+    command: `sudo ${manager} ${INSTALL_VERB[manager]} ${packages.join(" ")}`,
   }));
 }

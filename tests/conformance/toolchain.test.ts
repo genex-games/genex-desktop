@@ -13,15 +13,19 @@ import {
   envPath,
   executableNames,
   expandWindowsVariables,
+  linuxPackageManagers,
   mergePathsFor,
+  missingBuildTool,
   parseRegistryPath,
   parseRegistryValue,
   readLoginPath,
   readLoginVariable,
   readRegistryPath,
   resolveToolchain,
+  toolsFor,
   withEnvPath,
 } from "../../src/substrate/toolchain.ts";
+import { PackageManager } from "../../src/shared/boot.ts";
 
 const WINDOWS_ENV = {
   APPDATA: "C:\\Users\\Ada\\AppData\\Roaming",
@@ -179,5 +183,68 @@ describe("the toolchain's git on a Mac", () => {
     const files = ["/opt/homebrew/bin/git", "/usr/bin/git", `${OWN}/git`];
     const tools = await resolveWith("/opt/homebrew/bin:/usr/bin:/bin", files);
     assert.equal(tools.path, `/opt/homebrew/bin:/usr/bin:/bin:${OWN}:/usr/sbin:/sbin`);
+  });
+});
+
+describe("a program a game's build lacks", () => {
+  it("reads the tools a command runs on: its package manager, and Node under all but Bun", () => {
+    assert.deepEqual(toolsFor("npm run build"), ["node", "npm"]);
+    assert.deepEqual(toolsFor("  pnpm install"), ["node", "pnpm"]);
+    assert.deepEqual(toolsFor("yarn build"), ["node", "yarn"]);
+    assert.deepEqual(toolsFor("bun run build"), ["bun"]);
+    assert.deepEqual(toolsFor("node build.mjs"), ["node"]);
+    for (const other of ["vite build", "make", "", null, undefined, "npmx run build"])
+      assert.deepEqual(toolsFor(other), [], String(other));
+  });
+
+  it("on Arch with Node but no npm, names npm and the one pacman command that installs it", () => {
+    const missing = missingBuildTool(["node", "npm"], { node: "/usr/bin/node" }, "linux", [PackageManager.Pacman]);
+    assert.deepEqual(missing, {
+      tool: "npm",
+      installCommands: [{ manager: PackageManager.Pacman, command: "sudo pacman -S npm" }],
+      page: null,
+    });
+  });
+
+  it("on Linux with no Node at all, installs npm, which brings Node, for every manager when none was found", () => {
+    const missing = missingBuildTool(["node", "npm"], {}, "linux");
+    assert.equal(missing?.tool, "node");
+    assert.deepEqual(
+      missing?.installCommands.map((install) => install.command),
+      ["sudo apt install npm", "sudo dnf install npm", "sudo pacman -S npm"],
+    );
+  });
+
+  it("on macOS and Windows, and for a tool no distribution packages, points to its download page", () => {
+    assert.deepEqual(missingBuildTool(["node", "npm"], {}, "darwin"), {
+      tool: "node",
+      installCommands: [],
+      page: "https://nodejs.org/en/download",
+    });
+    assert.equal(
+      missingBuildTool(["node", "npm"], { node: "C:\\node\\node.exe" }, "win32")?.page,
+      "https://nodejs.org/en/download",
+    );
+    assert.deepEqual(missingBuildTool(["node", "pnpm"], { node: "/usr/bin/node" }, "linux", [PackageManager.Apt]), {
+      tool: "pnpm",
+      installCommands: [],
+      page: "https://pnpm.io/installation",
+    });
+  });
+
+  it("names nothing when every tool is there", () => {
+    assert.equal(missingBuildTool(["node", "npm"], { node: "/usr/bin/node", npm: "/usr/bin/npm" }, "linux"), null);
+    assert.equal(missingBuildTool([], {}, "linux"), null);
+  });
+
+  it("offers the command only for the package managers this system has", () => {
+    assert.deepEqual(
+      linuxPackageManagers((command) => command === "pacman"),
+      [PackageManager.Pacman],
+    );
+    assert.deepEqual(
+      linuxPackageManagers(() => false),
+      [],
+    );
   });
 });

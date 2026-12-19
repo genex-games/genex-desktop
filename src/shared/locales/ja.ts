@@ -2039,6 +2039,8 @@ export default {
   "Its own scene": "独自のシーン",
   "Its packages aren’t installed yet — “{install}” runs on one press.":
     "パッケージがまだインストールされていません。「{install}」はワンクリックで実行できます。",
+  "Get {name}": "{name}を入手",
+  "{tool} isn’t installed on this computer.": "{tool}がこのコンピューターにインストールされていません。",
   "Its packages aren’t installed yet.": "パッケージがまだインストールされていません。",
   "Its project didn’t go, so no one can remix it yet.":
     "プロジェクトが送れなかったので、まだ誰もリミックスできません。",
