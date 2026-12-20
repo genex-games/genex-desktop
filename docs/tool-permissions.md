@@ -544,8 +544,9 @@ nothing while that chat is in Plan (a harness that names no chat is not checked,
 switches a running session (`onControl`): the next call is decided in the new mode, and the model
 reads of it at its next round. In Auto, which has no classifier of its own, each `run_command` is
 first checked by the same engine and model in a call of its own with a clean context and no tools
-([`auto-approver.ts`](../src/substrate/engines/auto-approver.ts)): allowed, it runs; refused, the
-model reads why (`AUTO_REFUSED`); an answer it cannot read, a failed call or a timeout asks the
+([`auto-approver.ts`](../src/substrate/engines/auto-approver.ts)), with room for a thinking model
+to think before its one line (1,024 tokens): allowed, it runs; refused, the model reads why
+(`AUTO_REFUSED`); an answer it cannot read, a failed call or a timeout asks the
 person, never allows by itself. Edits stay unasked in the sandbox. A worker of the chat's lead on a
 local session runs in its seat's mode, asking through its seat (`seatAsks`), writing its write roots
 and never reaching its never-touch list, as on Claude Code and Codex.

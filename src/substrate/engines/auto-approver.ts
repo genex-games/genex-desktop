@@ -13,8 +13,12 @@ import type { CompleteRequest, CompleteResponse, PermissionAsk } from "./types.t
 
 /** How long the check may take before the person is asked instead. */
 const AUTO_CHECK_TIMEOUT_MS = 60 * SECOND_MS;
-/** The check answers one short line. */
-const AUTO_CHECK_TOKENS = 200;
+/**
+ * The check answers one short line, but a thinking model thinks first: with 200 tokens a local
+ * server's thinking model ran out while still thinking and gave no answer, so every command went to
+ * the person. A model that does not think stops after its line, well short of this.
+ */
+const AUTO_CHECK_TOKENS = 1024;
 /** At most this much of the action's input is shown to the check. */
 const ACTION_INPUT_CHARS = 4_000;
 
