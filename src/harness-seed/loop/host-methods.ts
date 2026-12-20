@@ -62,6 +62,7 @@ export const HostMethod = {
   GameRecents: "game.recents",
   GameScaffold: "game.scaffold",
   GameStart: "game.start",
+  GameShowDesign: "game.showDesign",
   GameValidate: "game.validate",
   GameRead: "game.read",
   GameWrite: "game.write",

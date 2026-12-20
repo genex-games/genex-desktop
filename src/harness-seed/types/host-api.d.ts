@@ -2043,6 +2043,25 @@ export interface HarnessHostApi {
     params: { project: string; starter: ProjectStarter; threadId?: string };
     result: GameProject | StartHeldInPlan;
   };
+  /**
+   * A local model's `show_design`, as the chat's own session of a coding CLI gets it
+   * (`main/core/project-tools.ts`): with no `page`, how to design on the game's Design tab and what
+   * its board holds; with one, the Design tab opened on that artboard and, when `threadId` is a chat
+   * of `project`, the artboard's card in it. `making` and `choose` are told to the canvas. It writes
+   * none of the game's files.
+   */
+  "game.showDesign": {
+    params: {
+      project: string;
+      threadId: string;
+      page?: string;
+      spot?: string;
+      making?: string;
+      choose?: string;
+      note?: string;
+    };
+    result: string;
+  };
   "game.validate": {
     params: { project: string };
     /** `missing`: the files a web page needs that are not there, by name (`problems` says it in sentences). */

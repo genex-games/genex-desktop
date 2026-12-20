@@ -94,6 +94,7 @@ export const RPC_CLASSES = {
   "game.recents": RpcClass.Record,
   "game.scaffold": RpcClass.Work,
   "game.start": RpcClass.Work,
+  "game.showDesign": RpcClass.Record,
   "game.validate": RpcClass.Work,
   "game.read": RpcClass.Record,
   "game.write": RpcClass.Record,
