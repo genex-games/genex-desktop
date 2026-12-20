@@ -256,6 +256,8 @@ const MESSAGE = {
   BannedFolder: () => t("pick a project folder, not your home directory or the whole library"),
   AppFolder: () => t("that folder belongs to the app itself — pick a game folder you own"),
   BuildBeforeExport: () => t("Build the current game successfully before exporting"),
+  NothingBuilt: () =>
+    t("There's nothing to export yet. Describe your game in the chat, and export it once it's built."),
   DeclareExportFiles: () =>
     t("Declare the public files/directories in studio.json exportFiles before exporting this custom project"),
   BadExportFiles: () => t("exportFiles must be a nonempty list of public paths"),
@@ -1747,6 +1749,9 @@ export class GameWorkspaces {
     if (shape?.build) throw new CodedError(ExportRefusal.NeedsBuild, MESSAGE.BuildBeforeExport());
     if (shape && !config?.exportFiles)
       throw new CodedError(ExportRefusal.FilesUndeclared, MESSAGE.DeclareExportFiles());
+    // A game New game just made is an empty folder until its first build: no page to export.
+    const noPage = !config?.exportFiles && !(await pathExists(path.join(dir, "index.html")));
+    if (!shape && noPage) throw new CodedError(ExportRefusal.NothingBuilt, MESSAGE.NothingBuilt());
     const roots = config?.exportFiles ?? (await defaultExportRoots(dir));
     if (!isExportList(roots)) throw new CodedError(ExportRefusal.FilesInvalid, MESSAGE.BadExportFiles());
     return { dir, roots, vendor: shape ? undefined : this.vendorDir };

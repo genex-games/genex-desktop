@@ -4167,6 +4167,7 @@ export const MESSAGES = [
   "There's no Unreal project file at that path.",
   "There's no place file at {file}.",
   "There's nothing to ask about right now.",
+  "There's nothing to export yet. Describe your game in the chat, and export it once it's built.",
   "There’s no plugin here: this repository has no plugin.json.",
   "There’s no version of this game for this Mac.",
   "There’s no version of this game for this computer.",

@@ -194,6 +194,8 @@ export class BonsaiEngine implements Engine {
       protectedPaths: options.protectedPaths ?? [options.root],
       complete: (r) => this.complete(r),
       contextWindow: (model) => this.runtime.contextWindowFor(model),
+      // Its server keeps one prompt in its cache: Auto's check continues the session's prompt.
+      autoCheckOnSessionPrompt: true,
       toolPath: options.toolPath,
     });
   }

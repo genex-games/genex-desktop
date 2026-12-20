@@ -3262,6 +3262,8 @@ export default {
   "Select and copy the theme below.": "아래 테마를 선택해서 복사하세요.",
   "Select {name}": "{name} 선택",
   "Selected part": "선택한 파트",
+  "There's nothing to export yet. Describe your game in the chat, and export it once it's built.":
+    "아직 내보낼 게 없어요. 채팅에서 게임을 설명하고, 만들어지면 내보내세요.",
   "Selected public path is missing or unreadable: {path}": "선택한 공개 경로가 없거나 읽을 수 없어요: {path}",
   "Selected step": "선택한 단계",
   "Self-improvement": "자기 개선",

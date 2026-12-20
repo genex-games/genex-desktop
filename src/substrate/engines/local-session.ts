@@ -25,7 +25,7 @@ import {
   progressCheckNote,
 } from "./local-session-prompts.ts";
 import { type AutoCheck, changesSomething, permitCall, seatAsks, sessionMode } from "./local-session-permissions.ts";
-import { autoApprove } from "./auto-approver.ts";
+import { autoApprove, type SessionPrompt } from "./auto-approver.ts";
 import { type LocalInbox, localInbox, steerUserMessage, takesSteer } from "./local-session-steer.ts";
 import { textsAsSent } from "./genex-mark-prompts.ts";
 import {
@@ -116,6 +116,12 @@ export interface LocalSessionOptions {
    * getting them, since its server refuses a request that carries any. Unset: every model does.
    */
   seesImages?: (model: string) => boolean;
+  /**
+   * The server keeps one prompt in its cache (a local runtime's one slot): Auto's check asks as the
+   * next message of the session's own prompt, so it does not push that prompt out (auto-approver.ts).
+   * Unset: a clean context, as an API that bills each token wants.
+   */
+  autoCheckOnSessionPrompt?: boolean;
   toolPath?: () => Promise<string>;
 }
 
@@ -344,7 +350,8 @@ export class LocalSessions {
       addUsage(usage, answer.usage);
       return answer;
     };
-    return {
+    const onSessionPrompt = this.options.autoCheckOnSessionPrompt === true;
+    const run: LocalRun = {
       engine: this.engine,
       request,
       model,
@@ -380,10 +387,19 @@ export class LocalSessions {
       outputRepairs: 0,
       workspaceStamp: "",
       mode: seatAsks(this.engine, request).mode,
-      autoCheck: (ask, asked) => autoApprove({ complete: counted, model, cwd, ask, signal: asked }),
+      autoCheck: (ask, asked) =>
+        autoApprove({
+          complete: counted,
+          model,
+          cwd,
+          ask,
+          signal: asked,
+          ...(onSessionPrompt ? { session: sessionPrompt(run, this.options.seesImages?.(run.model) ?? true) } : {}),
+        }),
       inbox: localInbox(signal),
       steer,
     };
+    return run;
   }
 
   /**
@@ -680,6 +696,12 @@ function completionRequest(run: LocalRun, seesImages: boolean): CompleteRequest 
       }),
     onDelta: (delta) => request.onEvent?.({ type: DelegateEventType.TextDelta, payload: { streamId, delta } }),
   };
+}
+
+/** The session's prompt as its next turn sends it, for Auto's check to continue (`autoCheckOnSessionPrompt`). */
+function sessionPrompt(run: LocalRun, seesImages: boolean): SessionPrompt {
+  const { systemPrompt, messages, tools, effort } = completionRequest(run, seesImages);
+  return { systemPrompt, messages, tools, effort };
 }
 
 /** The message that stands for everything a compaction cut. */

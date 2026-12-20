@@ -249,6 +249,8 @@ export class LocalServerEngine implements Engine {
       complete: (r) => this.complete(r),
       contextWindow: (model) => this.#row(model)?.contextWindow ?? 0,
       seesImages: (model) => this.#row(model)?.supportsVision !== false,
+      // Its server keeps one prompt in its cache: Auto's check continues the session's prompt.
+      autoCheckOnSessionPrompt: true,
       toolPath: options.toolPath,
     });
   }

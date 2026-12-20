@@ -3340,6 +3340,8 @@ export default {
   "Select and copy the theme below.": "下のテーマを選択してコピーしてください。",
   "Select {name}": "{name}を選択",
   "Selected part": "選択中のパート",
+  "There's nothing to export yet. Describe your game in the chat, and export it once it's built.":
+    "まだエクスポートするものがありません。チャットでゲームを説明して、できあがったらエクスポートしてね。",
   "Selected public path is missing or unreadable: {path}": "選んだ公開パスが見つからないか、読み取れません：{path}",
   "Selected step": "選択中のステップ",
   "Self-improvement": "自己改善",

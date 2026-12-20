@@ -3327,6 +3327,8 @@ export default {
   "Select and copy the theme below.": "Выдели и скопируй тему ниже.",
   "Select {name}": "Выбрать «{name}»",
   "Selected part": "Выбранная часть",
+  "There's nothing to export yet. Describe your game in the chat, and export it once it's built.":
+    "Экспортировать пока нечего. Опиши игру в чате и экспортируй её, когда она будет собрана.",
   "Selected public path is missing or unreadable: {path}": "Выбранный публичный путь не найден или не читается: {path}",
   "Selected step": "Выбранный шаг",
   "Self-improvement": "Самоулучшение",
@@ -6250,7 +6252,7 @@ export default {
   "{model} keeps the {current}K context it was copied with, so Ollama's own context setting does not change it. Genex can copy it to run with {size}K instead. Nothing is downloaded, but a larger context takes more memory and can run slower.":
     "У {model} остаётся контекст {current}K, с которым её скопировали, поэтому собственная настройка контекста Ollama на неё не действует. Genex может скопировать её с контекстом {size}K. Ничего не скачивается, но больший контекст занимает больше памяти и может работать медленнее.",
   "{model} already runs with all the context it holds ({tokens, number} tokens). Pick a model with a larger context.":
-    "{model} уже работает со всем контекстом, который вмещает ({tokens, number} токенов). Выберите модель с большим контекстом.",
+    "{model} уже работает со всем контекстом, который вмещает ({tokens, number} токенов). Выбери модель с большим контекстом.",
   "Raising…": "Поднимаю…",
   "The chat now uses {model}. Send your message again.": "Теперь чат работает на {model}. Отправь сообщение ещё раз.",
   "Couldn’t send the project to Genex: {error}": "Не получилось отправить проект в Genex: {error}",

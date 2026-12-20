@@ -3390,6 +3390,8 @@ export default {
   "Select and copy the theme below.": "Selecciona y copia el tema de abajo.",
   "Select {name}": "Seleccionar {name}",
   "Selected part": "Parte seleccionada",
+  "There's nothing to export yet. Describe your game in the chat, and export it once it's built.":
+    "Todavía no hay nada que exportar. Describe tu juego en el chat y expórtalo cuando esté hecho.",
   "Selected public path is missing or unreadable: {path}":
     "La ruta pública elegida no existe o no se puede leer: {path}",
   "Selected step": "Paso seleccionado",

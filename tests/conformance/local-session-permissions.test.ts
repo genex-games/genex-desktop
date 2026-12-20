@@ -14,9 +14,11 @@ import { LocalSessions } from "../../src/substrate/engines/local-session.ts";
 import { deniedWithWords, LOCAL_NOTE, localSystemPrompt } from "../../src/substrate/engines/local-session-prompts.ts";
 import { AUTO_APPROVER_SYSTEM, AUTO_REFUSED } from "../../src/substrate/engines/auto-approver-prompts.ts";
 import type { PermissionMode } from "../../src/shared/permissions.ts";
+import { EngineFailureKind } from "../../src/shared/engine-requests.ts";
 import {
   type CompleteRequest,
   type CompleteResponse,
+  EngineError,
   type DelegateEvent,
   DelegateEventType,
   type DelegatePermissions,
@@ -267,6 +269,110 @@ describe("a Bonsai chat session in the chat's mode", () => {
       if (round === 1) void control?.setMode("bypassPermissions");
     });
     assert.equal(bypass.asked.length, 1, "asked before the switch only");
+  });
+});
+
+/**
+ * A local runtime's server keeps one prompt in its cache. Auto's check there asks as the next
+ * message of the session's own prompt, so the server reads only the new tail and the session's next
+ * turn finds its prompt still cached; a clean check pushed it out (feedback report, 12-20: a local
+ * server read ~99K tokens again after every command). The check still decides alone, by its rules.
+ */
+describe("Auto's check on a server that keeps one prompt", () => {
+  /** A session in Auto whose model runs one command, then replies "Done"; `check` answers each check. */
+  async function autoSession(check: (request: CompleteRequest) => CompleteResponse) {
+    const root = await mkdtemp(path.join(os.tmpdir(), "local-auto-cache-"));
+    const cwd = path.join(root, "game");
+    await mkdir(cwd, { recursive: true });
+    const requests: CompleteRequest[] = [];
+    const checks: CompleteRequest[] = [];
+    let round = 0;
+    const sessions = new LocalSessions({
+      root: path.join(root, "sessions"),
+      scratchRoot: path.join(root, "scratch"),
+      protectedPaths: [path.join(root, "sessions")],
+      contextWindow: 16384,
+      autoCheckOnSessionPrompt: true,
+      complete: async (request) => {
+        const asksTheCheck =
+          request.systemPrompt === AUTO_APPROVER_SYSTEM ||
+          String(request.messages.at(-1)?.content ?? "").includes(AUTO_APPROVER_SYSTEM);
+        if (asksTheCheck) {
+          checks.push(request);
+          return check(request);
+        }
+        requests.push(request);
+        round++;
+        return round === 1 ? reply("", [{ id: "c1", ...COMMAND }]) : reply("Done");
+      },
+    });
+    const asked: PermissionAsk[] = [];
+    const permissions: DelegatePermissions = {
+      mode: "auto",
+      allow: [],
+      directories: [],
+      protectWrites: [],
+      ask: async (ask) => {
+        asked.push(ask);
+        return { decision: "allow" };
+      },
+    };
+    const result = await sessions.run({ cwd, prompt: "Make it jump", permissions, effort: "medium" }, model);
+    const ran = await readFile(path.join(cwd, "ran.txt"), "utf8").then(
+      () => true,
+      () => false,
+    );
+    await rm(root, { recursive: true, force: true });
+    return { result, requests, checks, asked, ran };
+  }
+
+  it("asks as the next message of the session's own prompt, and runs what it allows", async () => {
+    const run = await autoSession(() => reply(AUTO_ALLOWS));
+    assert.equal(run.result.ok, true);
+    assert.deepEqual(run.asked, [], "nobody is asked");
+    assert.equal(run.ran, true, "allowed, it ran");
+    assert.equal(run.checks.length, 1);
+    const [check] = run.checks;
+    const [first, next] = run.requests;
+    assert.equal(check!.model, first!.model);
+    assert.equal(check!.systemPrompt, first!.systemPrompt, "the session's own system prompt");
+    assert.deepEqual(check!.tools, first!.tools, "and its own tools");
+    assert.equal(check!.effort, first!.effort, "at its own effort, which a template reads");
+    // Everything the session's next turn sends up to its model's call is the check's start, unchanged.
+    const asked = next!.messages.findIndex((message) => message.tool_calls?.length);
+    assert.ok(asked > 0);
+    assert.deepEqual(check!.messages.slice(0, asked + 1), next!.messages.slice(0, asked + 1));
+    const tail = check!.messages.slice(asked + 1);
+    assert.deepEqual(
+      tail.map((message) => [message.role, message.tool_call_id ?? null]),
+      [
+        ["tool", "c1"],
+        ["user", null],
+      ],
+      "the call has its reply, then the check's question",
+    );
+    assert.match(tail[1]!.content, /Input: echo ran > ran\.txt/);
+  });
+
+  it("asks with a clean context when the session's prompt has no room for the question", async () => {
+    const run = await autoSession((request) => {
+      if (request.systemPrompt !== AUTO_APPROVER_SYSTEM)
+        throw new EngineError(EngineFailureKind.ContextOverflow, "bonsai", "prompt too long");
+      return reply(AUTO_ALLOWS);
+    });
+    assert.equal(run.checks.length, 2, "the session's prompt, then a clean one");
+    assert.equal(run.checks[1]!.messages.length, 1, "the action alone");
+    assert.deepEqual(run.asked, [], "the clean check decided");
+    assert.equal(run.ran, true);
+  });
+
+  it("still asks the person when it cannot decide, and never allows by itself", async () => {
+    const run = await autoSession(() => reply("", [{ id: "x1", ...COMMAND }]));
+    assert.deepEqual(
+      run.asked.map((ask) => ask.tool),
+      ["Bash"],
+      "a tool call is no answer: the person decides",
+    );
   });
 });
 
