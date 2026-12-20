@@ -65,7 +65,7 @@ describe("a Bonsai chat session in the chat's mode", () => {
     replies: PermissionReply[] = [],
     onRound: (round: number, control: PermissionControl | null) => void = () => {},
     engine?: "openrouter",
-    check = AUTO_ALLOWS,
+    check: string | ((request: CompleteRequest) => string) = AUTO_ALLOWS,
   ) {
     cwd = await mkdtemp(path.join(root, "game-"));
     await mkdir(cwd, { recursive: true });
@@ -86,7 +86,7 @@ describe("a Bonsai chat session in the chat's mode", () => {
         // Auto's check: the same model, asked in a call of its own.
         if (request.systemPrompt === AUTO_APPROVER_SYSTEM) {
           checks.push(request);
-          return reply(check);
+          return reply(typeof check === "string" ? check : check(request));
         }
         requests.push(request);
         const last = request.messages.findLast((message) => message.role === "tool");
@@ -228,6 +228,16 @@ describe("a Bonsai chat session in the chat's mode", () => {
     );
     assert.match(String(run.asked[0]!.reason), /could not be read/);
     assert.equal(await exists("ran.txt"), true, "and runs on their yes");
+  });
+
+  // Feedback, 12-20: a thinking model on a local server spent the check's 200 tokens thinking and
+  // never answered, so Auto asked the person before every command.
+  it("in Auto gives a thinking model's check room to think and still answer", async () => {
+    const THINKING_TOKENS = 600;
+    const thinker = (request: CompleteRequest) => ((request.maxTokens ?? 0) > THINKING_TOKENS ? AUTO_ALLOWS : "");
+    const run = await session("auto", [COMMAND], [], () => {}, undefined, thinker);
+    assert.deepEqual(run.asked, [], "the check answered, so nobody is asked");
+    assert.equal(await exists("ran.txt"), true);
   });
 
   it("reads the host's own words when the work ended around its question", async () => {

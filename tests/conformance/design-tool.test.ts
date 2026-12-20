@@ -17,6 +17,9 @@ import { CoreFact, type GameKind } from "../../src/shared/project-facts.ts";
 import { ProjectTool } from "../../src/shared/project-tools.ts";
 import { UiEvent, type UiEvent as UiEventRecord } from "../../src/shared/ui-events.ts";
 import { coreLite } from "../helpers/core-lite.ts";
+import { SHOW_DESIGN_TOOL } from "../../src/main/core/design-board-prompts.ts";
+import { tools as designTools } from "../../src/harness-seed/tools/design-tools.ts";
+import type { ToolCtx } from "../../src/harness-seed/types/harness.d.ts";
 
 const PAGE = "<!doctype html><title>Concept</title><h1>Bee siege</h1>";
 
@@ -390,5 +393,66 @@ describe("a game's design board as the app serves it", () => {
     } finally {
       await close();
     }
+  });
+});
+
+// Feedback, 12-19: a person asked their local model (Ollama) for a design from the Design tab's own
+// button, and it answered in the chat or wrote design.md: only a coding CLI's chat had show_design.
+describe("show_design in a local model's chat", () => {
+  const [tool] = designTools;
+
+  it("is the same tool, by the same name and words, as a coding CLI's chat is handed", () => {
+    assert.equal(designTools.length, 1);
+    assert.equal(tool?.name, SHOW_DESIGN_TOOL.name);
+    assert.equal(tool?.description, SHOW_DESIGN_TOOL.description);
+    assert.deepEqual(tool?.parameters, SHOW_DESIGN_TOOL.parameters);
+  });
+
+  it("opens the Design tab on a page and leaves its card in the chat, through the host", async () => {
+    const { core, api: hostApi, shown, cards, write, close } = await studio();
+    try {
+      write("docs/design/01-concept.html");
+      const chat = await core.threadForGame("bees");
+      const api = hostApi() as unknown as Record<string, (params: unknown) => Promise<unknown>>;
+      const asked: unknown[] = [];
+      const ctx = {
+        project: "bees",
+        threadId: chat,
+        call: async (method: string, params: unknown) => {
+          asked.push(params);
+          return api[method]?.(params);
+        },
+      } as unknown as ToolCtx;
+      assert.match(String(await tool?.execute({}, ctx)), /Files in docs\/design\//, "with no page, the guide");
+      const answer = await tool?.execute({ page: "01-concept.html", note: "Three directions", spot: 7 }, ctx);
+      assert.match(String(answer), /Design tab is open on docs\/design\/01-concept\.html/);
+      assert.deepEqual(asked.at(-1), {
+        project: "bees",
+        threadId: chat,
+        page: "01-concept.html",
+        note: "Three directions",
+      });
+      assert.deepEqual(shown(), [{ project: "bees", file: "docs/design/01-concept.html", note: "Three directions" }]);
+      assert.deepEqual(await cards(chat), [
+        { project: "bees", file: "docs/design/01-concept.html", title: "Concept", note: "Three directions" },
+      ]);
+    } finally {
+      await close();
+    }
+  });
+
+  it("asks the host nothing with no game or no chat open", async () => {
+    let asked = 0;
+    const call = async () => {
+      asked += 1;
+    };
+    for (const ctx of [
+      { project: null, threadId: "t1", call },
+      { project: "bees", call },
+    ]) {
+      const said = await tool?.execute({ page: "01-concept.html" }, ctx as unknown as ToolCtx);
+      assert.deepEqual(said, { ok: false, content: "Open a project first." });
+    }
+    assert.equal(asked, 0);
   });
 });

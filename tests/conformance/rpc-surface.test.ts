@@ -43,6 +43,7 @@ const API_KEYS = [
   "game.scaffold",
   "game.setCover",
   "game.setCoverShader",
+  "game.showDesign",
   "game.start",
   "game.tree",
   "game.validate",

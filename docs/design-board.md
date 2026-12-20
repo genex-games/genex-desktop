@@ -127,7 +127,9 @@ session saves beside the board (research, data, the scripts that drew a map), so
 takes its kind when its first build begins. A `docs/` holding more than `design/` counts as notes.
 
 `show_design` (`main/core/design-board-prompts.ts`) is handed to the chat's own session on every
-turn. Beside the artboard to show (`page`, with a `note` for its block in the chat) it takes `spot`
+turn. A local model's chat has the same tool, by the same name and words
+(`harness-seed/tools/design-tools.ts`, held to the host's by `design-tool.test.ts`), which calls the
+host's `game.showDesign` and gets the same answer and block. Beside the artboard to show (`page`, with a `note` for its block in the chat) it takes `spot`
 (where on that artboard to point, as percent across and down), `making` (the artboards it is about
 to make, in order) and `choose` (the artboards the person is to pick among; a new list replaces
 the last and an empty one ends the choosing). A call that only announces answers in a line; the
@@ -142,8 +144,8 @@ records `design_shown` (`{project, file, title, note}`, host-written only): the 
 file, so Plan mode lets it run.
 
 Not yet: a build's lead has
-no `show_design` (it works in its build's own folder, which the board does not read); a local
-model's turn has none either; a chat in Plan mode cannot write an artboard before its plan is
+no `show_design` (it works in its build's own folder, which the board does not read); a chat in
+Plan mode cannot write an artboard before its plan is
 approved.
 
 ## What the person did
