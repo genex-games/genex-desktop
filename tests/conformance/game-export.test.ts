@@ -11,6 +11,7 @@ import {
   exportPublicGame,
   listPublicGame,
 } from "../../src/substrate/game-export.ts";
+import { GameWorkspaces } from "../../src/substrate/game-workspace.ts";
 
 it("exports public runtime files without nested credentials or private directories; fails safely on symlinks", async () => {
   const temp = await mkdtemp(path.join(os.tmpdir(), "studio-export-"));
@@ -419,3 +420,35 @@ for (const hostile of HOSTILE_LISTINGS) {
     }
   });
 }
+
+// PostHog, 12-19: Export on a game New game had just made (nothing built yet) said "Selected public
+// path is missing or unreadable: index.html", a path the person never chose.
+it("an export of a game with nothing built yet says so, and writes nothing", async () => {
+  const temp = await mkdtemp(path.join(os.tmpdir(), "studio-export-empty-"));
+  try {
+    const games = new GameWorkspaces({
+      root: path.join(temp, "library"),
+      templateDir: path.resolve(import.meta.dirname, "../../src/game-template"),
+      vendorDir: path.join(temp, "vendor"),
+      indexFile: path.join(temp, "projects.json"),
+      userData: path.join(temp, "userData"),
+      homeDir: temp,
+    });
+    await mkdir(path.join(temp, "userData"), { recursive: true });
+    const game = await games.create("Space Pong", { provisional: true });
+    const target = path.join(temp, "public");
+    const refused = await games.export(game.name, target).then(
+      () => null,
+      (err: unknown) => err,
+    );
+    assert.equal(errorCode(refused), ExportRefusal.NothingBuilt);
+    assert.match(errorMessage(refused), /nothing to export yet/i);
+    assert.equal(await readdir(target).catch(() => null), null, "no export folder was made");
+    await assert.rejects(
+      games.exportListing(game.name),
+      (err: unknown) => errorCode(err) === ExportRefusal.NothingBuilt,
+    );
+  } finally {
+    await rm(temp, { recursive: true, force: true });
+  }
+});

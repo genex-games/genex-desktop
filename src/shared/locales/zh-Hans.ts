@@ -3161,6 +3161,8 @@ export default {
   "Select and copy the theme below.": "请选中并复制下方的主题。",
   "Select {name}": "选择 {name}",
   "Selected part": "选中的部分",
+  "There's nothing to export yet. Describe your game in the chat, and export it once it's built.":
+    "还没有可以导出的内容。先在聊天里描述你的游戏，做好后再导出。",
   "Selected public path is missing or unreadable: {path}": "所选公开路径不存在或无法读取：{path}",
   "Selected step": "选中的步骤",
   "Self-improvement": "自我改进",

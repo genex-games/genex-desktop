@@ -3401,6 +3401,8 @@ export default {
   "Select and copy the theme below.": "Sélectionne et copie le thème ci-dessous.",
   "Select {name}": "Sélectionner {name}",
   "Selected part": "Partie sélectionnée",
+  "There's nothing to export yet. Describe your game in the chat, and export it once it's built.":
+    "Il n’y a encore rien à exporter. Décris ton jeu dans le chat, puis exporte-le une fois qu’il est construit.",
   "Selected public path is missing or unreadable: {path}": "Le chemin public choisi est manquant ou illisible : {path}",
   "Selected step": "Étape sélectionnée",
   "Self-improvement": "Auto-amélioration",
@@ -6320,7 +6322,7 @@ export default {
   "{model} keeps the {current}K context it was copied with, so Ollama's own context setting does not change it. Genex can copy it to run with {size}K instead. Nothing is downloaded, but a larger context takes more memory and can run slower.":
     "{model} garde le contexte de {current}K avec lequel il a été copié : le réglage de contexte d’Ollama ne le change donc pas. Genex peut le copier avec {size}K à la place. Rien n’est téléchargé, mais un contexte plus grand demande plus de mémoire et peut être plus lent.",
   "{model} already runs with all the context it holds ({tokens, number} tokens). Pick a model with a larger context.":
-    "{model} utilise déjà tout le contexte qu’il peut contenir ({tokens, number} tokens). Choisissez un modèle avec un contexte plus grand.",
+    "{model} utilise déjà tout le contexte qu’il peut contenir ({tokens, number} tokens). Choisis un modèle avec un contexte plus grand.",
   "Raising…": "En cours…",
   "The chat now uses {model}. Send your message again.": "Le chat utilise maintenant {model}. Renvoie ton message.",
   "Couldn’t send the project to Genex: {error}": "Impossible d’envoyer le projet à Genex : {error}",
