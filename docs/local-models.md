@@ -74,6 +74,8 @@ Every Ollama download goes through the person's own Ollama at its host; Studio n
 nor starts one. A pull that finds nothing answering there fails as `Unavailable` with that host
 named, not as the fetch's bare error, and its row then offers Install Ollama beside Download: the
 platform's page on ollama.com. The person installs and starts Ollama, then downloads again.
+A download Ollama refuses shows Ollama's own words, and crosses IPC as an `OllamaPullRefusal` code
+read from them (`substrate/engines/ollama.ts`), which analytics reports in their place.
 Ollama keeps its models in its own folder; Local Models says to move them in Ollama → Settings →
 Model location.
 

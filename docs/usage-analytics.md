@@ -144,7 +144,10 @@ stops recording, opts out and resets the id.
   failed or timed-out Claude Code installer carries what its download host answered the same
   way, and every failed installer its `exit_code`, `output_lines` and `last_output_ms` (whole
   numbers only, never its words), so a hang after its download reads apart from one that never
-  printed.
+  printed. A local model's download Ollama refused says why (`local_model_download_finished`'s
+  `refusal`, an `OllamaPullRefusal` main reads from Ollama's answer: an unknown tag, an Ollama too
+  old for the model, a full disk, a digest mismatch, its own files denied or held, an untrusted
+  certificate, the network, the registry refusing, a bad name), never Ollama's words.
 - **Long tasks**: `ui_stall_summarized` sums each five minutes of the window's long tasks per
   screen, with `chat_log_events`, the size of the open chat's log then, so a stall that grows
   with a long Loop reads apart from one that does not, and `held_records`, every record the window

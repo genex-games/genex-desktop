@@ -6,6 +6,7 @@ import type { ProviderUsageService } from "../core/provider-usage.ts";
 import { isManagedModelId } from "../../substrate/bonsai/manifest.ts";
 import { BonsaiEngine } from "../../substrate/engines/bonsai.ts";
 import { LocalServerEngine } from "../../substrate/engines/local-server.ts";
+import { pullRefusalOf } from "../../substrate/engines/ollama.ts";
 import { sanitizeModelOverride } from "../../substrate/local-server/settings.ts";
 import { detectHardware, fitFor } from "../../substrate/hardware.ts";
 import { lookupOllamaModel } from "../../substrate/ollama-registry.ts";
@@ -14,7 +15,12 @@ import type { SubscriptionEngine } from "../login-controllers.ts";
 import type { OpenRouterLogin } from "../openrouter-login.ts";
 import type { IpcHandle } from "./registrar.ts";
 import { CodedError, errorCodeIn, errorMessage } from "../../shared/errors.ts";
-import { ModelInstallProblem, ModelPullProblem, ModelPullStatus } from "../../shared/model-install.ts";
+import {
+  ModelInstallProblem,
+  ModelPullProblem,
+  ModelPullStatus,
+  OllamaPullRefusal,
+} from "../../shared/model-install.ts";
 import { EngineFailureKind } from "../../shared/engine-requests.ts";
 import { EngineError } from "../../substrate/engines/types.ts";
 import { t } from "../../shared/i18n.ts";
@@ -57,10 +63,14 @@ const isApiKeyEngine = (engine: unknown): engine is ApiKeyEngine =>
  * Why a local model request from the renderer is refused. The functions are words the person reads
  * in Settings; `unknownProvider` and `noModel` answer only a malformed call from our own renderer.
  */
-/** Why an Ollama pull failed: the server gone or unable, a refusal it answered, or a stream cut short. */
-function pullProblem(err: unknown): ModelPullProblem {
+/**
+ * Why an Ollama pull failed: the server gone or unable, a stream cut short, or a refusal it
+ * answered, named by why it refused (`OllamaPullRefusal`).
+ */
+function pullProblem(err: unknown): ModelPullProblem | OllamaPullRefusal {
   if (!(err instanceof EngineError)) return ModelPullProblem.Interrupted;
-  return err.kind === EngineFailureKind.Unavailable ? ModelPullProblem.Unavailable : ModelPullProblem.Refused;
+  if (err.kind === EngineFailureKind.Unavailable) return ModelPullProblem.Unavailable;
+  return pullRefusalOf(err) ?? OllamaPullRefusal.Other;
 }
 
 const MESSAGE = {

@@ -36,7 +36,8 @@ import { FastDecisions } from "../../src/main/core/fast-decisions.ts";
 import { memoryKeyStore } from "../../src/substrate/provider-keys.ts";
 import { CodexLoginProblem, type CodexLoginState } from "../../src/shared/codex-login.ts";
 import { OpenRouterSignInProblem } from "../../src/shared/openrouter-login.ts";
-import { ModelPullProblem } from "../../src/shared/model-install.ts";
+import { ModelPullProblem, OllamaPullRefusal } from "../../src/shared/model-install.ts";
+import { refusedPull } from "../../src/substrate/engines/ollama.ts";
 import { EngineFailureKind } from "../../src/shared/engine-requests.ts";
 import { EngineError } from "../../src/substrate/engines/types.ts";
 import type { UiEvent } from "../../src/shared/ui-events.ts";
@@ -1434,14 +1435,17 @@ it("an Ollama download that fails rejects with why, as a code, never with the se
     pushUiEvent: () => undefined,
     openRouterLogin: noSignIn,
   });
-  const failures: ReadonlyArray<[unknown, ModelPullProblem]> = [
+  const failures: ReadonlyArray<[unknown, ModelPullProblem | OllamaPullRefusal]> = [
     [
       new EngineError(EngineFailureKind.Unavailable, "ollama", "Ollama isn't running at http://10.0.0.7:11434"),
       ModelPullProblem.Unavailable,
     ],
+    [refusedPull("pull model manifest: file does not exist"), OllamaPullRefusal.UnknownModel],
+    [refusedPull("dial tcp: lookup registry.ollama.ai: no such host"), OllamaPullRefusal.Network],
+    // A refusal the client did not name still reads as one, by the catch-all code.
     [
       new EngineError(EngineFailureKind.Other, "ollama", "pull model manifest: file does not exist"),
-      ModelPullProblem.Refused,
+      OllamaPullRefusal.Other,
     ],
     [Object.assign(new TypeError("terminated"), { code: "ECONNRESET" }), ModelPullProblem.Interrupted],
   ];
