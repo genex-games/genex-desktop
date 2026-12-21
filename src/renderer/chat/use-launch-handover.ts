@@ -88,6 +88,19 @@ export function heldAfterSend(
   return chat.needsSignIn ? HeldState.SignedOut : "composer";
 }
 
+/**
+ * Whether the held block asks for the sign-in with its own button, so the composer's card stays
+ * hidden: only while its subscription is signed out and a sign-in can start. Once the sign-in is
+ * under way the card shows its steps, and a CLI that is not installed gets the card's install.
+ */
+export function heldAsksSignIn(
+  state: HeldState | undefined,
+  card: { waiting: boolean; missingCli?: boolean } | null,
+): boolean {
+  if (state !== HeldState.SignedOut) return false;
+  return !card?.waiting && !card?.missingCli;
+}
+
 export interface LaunchHandover {
   held: HeldFirstSend | null;
   /** The held block's one action: Sign in again, or Try again. */

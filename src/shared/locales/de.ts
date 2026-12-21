@@ -5400,6 +5400,9 @@ export default {
   "{amount} more needed": "Noch {amount} nötig",
   "{app} settings": "{app}-Einstellungen",
   "{brand} doesn’t share limits for this plan": "{brand} zeigt für diesen Plan keine Limits",
+  "{brand} isn’t installed yet": "{brand} ist noch nicht installiert",
+  "Install it below. Your message sends as soon as you’re signed in.":
+    "Installier es unten. Deine Nachricht geht raus, sobald du angemeldet bist.",
   "{brand} is signed out": "{brand} ist abgemeldet",
   "{brand} plan": "{brand}-Abo",
   "{brand} {plan} plan": "{brand}-{plan}-Abo",

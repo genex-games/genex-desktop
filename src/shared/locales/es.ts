@@ -5346,6 +5346,9 @@ export default {
   "{amount} more needed": "Te faltan {amount}",
   "{app} settings": "Ajustes de {app}",
   "{brand} doesn’t share limits for this plan": "{brand} no comparte los límites de este plan",
+  "{brand} isn’t installed yet": "{brand} aún no está instalado",
+  "Install it below. Your message sends as soon as you’re signed in.":
+    "Instálalo abajo. Tu mensaje se enviará en cuanto inicies sesión.",
   "{brand} is signed out": "{brand} cerró sesión",
   "{brand} plan": "Plan {brand}",
   "{brand} {plan} plan": "Plan {brand} {plan}",

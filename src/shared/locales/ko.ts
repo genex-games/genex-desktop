@@ -5163,6 +5163,9 @@ export default {
   "{amount} more needed": "{amount} 더 필요해요",
   "{app} settings": "{app} 설정",
   "{brand} doesn’t share limits for this plan": "{brand}은(는) 이 요금제의 한도를 알려주지 않아요",
+  "{brand} isn’t installed yet": "{brand}이(가) 아직 설치되지 않았어요",
+  "Install it below. Your message sends as soon as you’re signed in.":
+    "아래에서 설치하세요. 로그인하면 바로 메시지를 보내요.",
   "{brand} is signed out": "{brand}에서 로그아웃됐어요",
   "{brand} plan": "{brand} 요금제",
   "{brand} {plan} plan": "{brand} {plan} 요금제",

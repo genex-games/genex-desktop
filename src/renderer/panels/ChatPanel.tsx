@@ -27,7 +27,7 @@ import { stepsOffer } from "../chat/engine-steps.ts";
 import { EngineStepsCard } from "../chat/EngineStepsCard.tsx";
 import { RewindDialog } from "../chat/RewindDialog.tsx";
 import { type ChatParts, useChatPanel } from "../chat/use-chat-panel.ts";
-import { HeldState } from "../chat/use-launch-handover.ts";
+import { heldAsksSignIn } from "../chat/use-launch-handover.ts";
 import { chatPlaceholder } from "../composer-placeholder.ts";
 import { notifyProblem } from "../state/toasts.ts";
 import { isLocalDraft } from "../../shared/item-draft.ts";
@@ -95,10 +95,10 @@ export function ChatPanel(props: ChatPanelProps): JSX.Element {
 
 /**
  * A new game's held first message already asks for the sign-in, with its own button: the composer's
- * card shows only once that sign-in is under way, for its steps.
+ * card shows only once that sign-in is under way, for its steps, or to install a missing CLI.
  */
-function heldAsksSignIn({ handover, composer }: ChatParts): boolean {
-  return handover.held?.state === HeldState.SignedOut && !composer.gate.card?.waiting;
+function heldHidesCard({ handover, composer }: ChatParts): boolean {
+  return heldAsksSignIn(handover.held?.state, composer.gate.card);
 }
 
 /** A send while an agent's question waits: the person's own words are its answer, counted once it went. */
@@ -174,8 +174,8 @@ function ChatComposer(parts: ChatParts & { composerRef: RefObject<PromptBarHandl
       {...(threadId ? { conversationKey: threadId } : {})}
       loading={parts.props.loading}
       connectModel={chat.isStudioThread && !gate.needsSignIn && composer.noModel}
-      signIn={heldAsksSignIn(parts) ? null : gate.card}
-      genex={heldAsksSignIn(parts) ? null : gate.genex}
+      signIn={heldHidesCard(parts) ? null : gate.card}
+      genex={heldHidesCard(parts) ? null : gate.genex}
       questions={transcript.interviewQuestions.filter((entry) => entry.kind === EntryKind.Question)}
       questionsDisabled={busy || working}
       onAnswerQuestion={(answer) => sendAnswered(answer, undefined, true, SendSource.QuestionCard)}

@@ -6,6 +6,7 @@ import {
   HeldState,
   handoverStep,
   heldAfterSend,
+  heldAsksSignIn,
   SendOutcome,
 } from "../../src/renderer/chat/use-launch-handover.ts";
 
@@ -49,5 +50,24 @@ describe("a held message after its send ends", () => {
   it("waits in its own chat when the person moved on, never deciding by another chat's sign-in or composer", () => {
     assert.equal(heldAfterSend(SendOutcome.NotSent, { here: false, needsSignIn: false }), HeldState.Waiting);
     assert.equal(heldAfterSend(SendOutcome.NotSent, { here: false, needsSignIn: true }), HeldState.Waiting);
+  });
+});
+
+// PostHog, 12-21: a new install's held message said "Codex is signed out" and its Sign in again
+// failed at once four times, because Codex was not installed; the composer's card, which offers
+// the install, was hidden behind it.
+describe("who asks for a held message's sign-in", () => {
+  it("the held block, while it is signed out and its sign-in can start", () => {
+    assert.equal(heldAsksSignIn(HeldState.SignedOut, { waiting: false, missingCli: false }), true);
+  });
+
+  it("the composer's card once the sign-in is under way, or when the CLI is not installed", () => {
+    assert.equal(heldAsksSignIn(HeldState.SignedOut, { waiting: true, missingCli: false }), false);
+    assert.equal(heldAsksSignIn(HeldState.SignedOut, { waiting: false, missingCli: true }), false);
+  });
+
+  it("nobody for a message that waits or failed", () => {
+    assert.equal(heldAsksSignIn(HeldState.Waiting, { waiting: false, missingCli: false }), false);
+    assert.equal(heldAsksSignIn(HeldState.Failed, null), false);
   });
 });

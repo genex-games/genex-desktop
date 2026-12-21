@@ -4990,6 +4990,8 @@ export default {
   "{amount} more needed": "还需 {amount}",
   "{app} settings": "{app} 设置",
   "{brand} doesn’t share limits for this plan": "{brand} 不提供此方案的额度",
+  "{brand} isn’t installed yet": "{brand} 还没有安装",
+  "Install it below. Your message sends as soon as you’re signed in.": "在下方安装。你登录后消息会立刻发送。",
   "{brand} is signed out": "{brand} 已退出登录",
   "{brand} plan": "{brand} 套餐",
   "{brand} {plan} plan": "{brand} {plan} 套餐",
