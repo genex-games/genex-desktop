@@ -100,6 +100,13 @@ const ACCESS_DENIED_HRESULT = 0x80070005;
 const LOGON_REFUSAL = /CreateProcessWithLogonW\(srt-sandbox\):.*?\((0x[0-9A-Fa-f]{8})\)/s;
 /** sandbox-runtime's code for an srt-win call that ran out of time. */
 const SRT_WIN_TIMEOUT = "srt_win_timeout";
+/**
+ * sandbox-runtime's error for a start whose dependency check (`srt-win user status`, `wfp status`)
+ * ran out of time. It joins the check's findings into a plain error and drops srt-win's code, so its
+ * words are all there is: the prefix sandbox-runtime gives it, then srt-win's own timeout line.
+ */
+const DEPENDENCY_PROBE_TIMEOUT =
+  /^Sandbox dependencies not available: .*srt-win (?:user|wfp) status timed out after \d+ms/s;
 /** sandbox-runtime's code for an `srt-win acl grant` that failed (its words name the step and the path). */
 const ACL_GRANT_FAILED = "acl_grant_failed";
 /**
@@ -1720,6 +1727,11 @@ function srtWinTimedOut(error: unknown): boolean {
   return typeof error === "object" && error !== null && "code" in error && error.code === SRT_WIN_TIMEOUT;
 }
 
+/** Whether sandbox-runtime's dependency check failed because srt-win's status call ran out of time. */
+function dependencyCheckTimedOut(error: unknown): boolean {
+  return error instanceof Error && !("code" in error) && DEPENDENCY_PROBE_TIMEOUT.test(error.message);
+}
+
 /** Whether sandbox-runtime failed because srt-win's egress check (`wfp`) ran out of time. */
 function egressCheckTimedOut(error: unknown): boolean {
   if (!srtWinTimedOut(error) || typeof error !== "object" || error === null) return false;
@@ -1969,9 +1981,13 @@ export class WindowsSandboxSession {
     };
   }
 
-  /** What a failed start reports: plain words for a refusal that outlasted the pauses (the log keeps srt-win's), else the runtime's own error. */
+  /**
+   * What a failed start reports: plain words for an srt-win call that ran out of time (the
+   * dependency check's too, which sandbox-runtime throws without srt-win's code) and for a refusal
+   * that outlasted the pauses (the log keeps srt-win's), else the runtime's own error.
+   */
   #startFailure(error: unknown): unknown {
-    if (srtWinTimedOut(error)) {
+    if (srtWinTimedOut(error) || dependencyCheckTimedOut(error)) {
       return new SandboxLaunchError(SandboxLaunchCode.SrtWinTimeout, errorMessage(error), { cause: error });
     }
     if (sandboxLogonTypeRefused(error)) return this.#logonTypeFailure(error);

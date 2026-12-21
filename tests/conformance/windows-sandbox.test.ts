@@ -1975,7 +1975,7 @@ function withDomains(domains: string[]): SandboxRuntimeConfig {
 }
 
 /** A sandbox-runtime error as srt-win's spawn chokepoint raises it: its code and first CLI arg. */
-type InitializeFailure = { code: string; subcommand: string; message?: string };
+type InitializeFailure = { code?: string; subcommand?: string; message?: string };
 
 /**
  * sandbox-runtime's error for an egress check srt-win could not start as the sandbox user, in
@@ -2398,6 +2398,40 @@ describe("the grant session", () => {
       /srt_win_timeout/,
     );
     assert.equal(stuck.runtime.calls.length, 2);
+  });
+
+  // Feedback cmxwkeqa, 12-21: on a slow Windows PC, srt-win's `wfp status` ran past its deadline
+  // at the start's dependency check, and the agents did not start with only srt-win's words to go
+  // on. sandbox-runtime throws that check's failure as a plain error, without srt-win's code.
+  it("a dependency check that ran out of time says an antivirus can cause it", async () => {
+    const s = session();
+    s.runtime.failInitializeWith({
+      message:
+        "Sandbox dependencies not available: srt-win wfp status failed: srt-win wfp status timed out after 120000ms (killed by SIGTERM)",
+    });
+    await assert.rejects(
+      s.session.join({}, { grants: { write: [GAMES], read: [] }, config: BASE_CONFIG }),
+      (error: unknown) => {
+        assert.ok(error instanceof SandboxLaunchError, String(error));
+        assert.equal(error.code, SandboxLaunchCode.SrtWinTimeout);
+        assert.match(error.message, /antivirus/i);
+        assert.match(error.message, /wfp status timed out after 120000ms/, "srt-win's words stay for the report");
+        return true;
+      },
+    );
+    assert.deepEqual(s.runtime.calls, ["initialize"], "it already had two minutes");
+  });
+
+  it("a dependency that is truly missing keeps sandbox-runtime's words", async () => {
+    const s = session();
+    s.runtime.failInitializeWith({
+      message: "Sandbox dependencies not available: Sandbox user is not provisioned (user=false, cred=false).",
+    });
+    await assert.rejects(
+      s.session.join({}, { grants: { write: [GAMES], read: [] }, config: BASE_CONFIG }),
+      /not provisioned/,
+    );
+    assert.deepEqual(s.runtime.calls, ["initialize"]);
   });
 
   it("starts again after a pause when Windows refused srt-win's start as the sandbox user", async () => {
