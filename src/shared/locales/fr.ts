@@ -5360,6 +5360,9 @@ export default {
   "{amount} more needed": "Il manque {amount}",
   "{app} settings": "Réglages de {app}",
   "{brand} doesn’t share limits for this plan": "{brand} ne partage pas les limites de ce forfait",
+  "{brand} isn’t installed yet": "{brand} n’est pas encore installé",
+  "Install it below. Your message sends as soon as you’re signed in.":
+    "Installe-le ci-dessous. Ton message part dès que tu es connecté.",
   "{brand} is signed out": "{brand} est déconnecté",
   "{brand} plan": "Forfait {brand}",
   "{brand} {plan} plan": "Forfait {brand} {plan}",

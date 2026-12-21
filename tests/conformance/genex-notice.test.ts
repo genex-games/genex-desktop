@@ -219,7 +219,7 @@ async function views() {
     stdin: {
       contents: [
         'export { GenexNotice } from "./src/renderer/ui/GenexNotice.tsx";',
-        'export { HeldFirstMessage } from "./src/renderer/chat/HeldFirstMessage.tsx";',
+        'export { HeldFirstMessage, HeldWaitsFor } from "./src/renderer/chat/HeldFirstMessage.tsx";',
         'export { createElement } from "react";',
         'export { renderToStaticMarkup } from "react-dom/server.edge";',
       ].join("\n"),
@@ -310,5 +310,26 @@ describe("the Genex notice in the chat", () => {
     assert.match(html, /data-genex-action="claude-code"[^>]*>Continue on Claude plan</);
     assert.doesNotMatch(html, /Connect Codex/);
     assert.match(html, /role="alert"[^>]*>The browser didn’t open\.</);
+  });
+});
+
+describe("a held first message whose subscription cannot sign in yet", () => {
+  const held = { text: "Make a racing game", state: "signed_out" as const };
+  const props = { held, engine: EngineId.Codex, brand: "Codex", genex: null, onAct: () => {} };
+
+  it("asks for the sign-in with its own button", async () => {
+    const { HeldWaitsFor, createElement, renderToStaticMarkup } = await views();
+    const html: string = renderToStaticMarkup(createElement(HeldWaitsFor, { ...props, missingCli: false }));
+    assert.match(html, /Codex is signed out/);
+    assert.match(html, /data-held-action="sign-in"[^>]*>Sign in again</);
+  });
+
+  // PostHog, 12-21: Sign in again on a Codex that was never installed failed at once, four times.
+  it("says the CLI is not installed and offers no sign-in that cannot start", async () => {
+    const { HeldWaitsFor, createElement, renderToStaticMarkup } = await views();
+    const html: string = renderToStaticMarkup(createElement(HeldWaitsFor, { ...props, missingCli: true }));
+    assert.match(html, /Codex isn’t installed yet/);
+    assert.doesNotMatch(html, /Sign in again/);
+    assert.doesNotMatch(html, /data-held-action/);
   });
 });

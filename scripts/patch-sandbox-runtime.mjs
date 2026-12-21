@@ -22,6 +22,9 @@
  *    `srt-win install`) names Genex's Set up instead: a player has no Node and no terminal, and Set
  *    up runs that install. The messages reach the setup screen's details and the sidebar's line
  *    (feedback 12-04); what SRT checks and installs is unchanged.
+ * 8. The start's dependency check (`srt-win user status`, `wfp status`) waits
+ *    {@link SRT_WIN_TIMEOUT_MS} instead of SRT's 15 seconds: a slow PC's `wfp status` ran past it,
+ *    and the agents did not start (feedback 12-21).
  *
  * SRT 0.0.81 starts a Windows session off the event loop itself (its one `acl grant --persistent`
  * and the egress check are async, with ten minutes for a root's first walk), so 0.0.73's async
@@ -59,6 +62,7 @@ const DEADLINE_MARKER = "// Studio: srt-win deadlines";
 const PORT_MARKER = "// Studio: refused proxy ports";
 const FENCE_MARKER = "// Studio: a lost fence Genex waives";
 const ADVICE_MARKER = "// Studio: install advice names Set up";
+const PROBE_DEADLINE_MARKER = "// Studio: dependency check deadline";
 
 /**
  * How long srt-win may take over releasing a session's grants and denies or the egress check. A
@@ -209,6 +213,25 @@ function patchDeadlines(original) {
   return `${fixed}\n${DEADLINE_MARKER}: ${SRT_WIN_TIMEOUT_MS} ms for the session release and the egress check.\n`;
 }
 
+/** The async status calls of the start's dependency check, which SRT leaves on srt-win's default deadline. */
+const DEPENDENCY_PROBES = ["getWindowsSandboxUserStatusAsync", "getWindowsWfpStatusAsync"];
+
+/** `original` with each of {@link DEPENDENCY_PROBES} given {@link SRT_WIN_TIMEOUT_MS}; a call found other than once means SRT changed. */
+function patchProbeDeadlines(original) {
+  let fixed = original;
+  for (const name of DEPENDENCY_PROBES) {
+    const source = functionSource(fixed, name, "dependency check deadline");
+    const start = fixed.indexOf(source);
+    const body = replaceOnce(
+      source,
+      [["srtWin: opts.srtWin,\n", `srtWin: opts.srtWin,\n        timeoutMs: ${SRT_WIN_TIMEOUT_MS},\n`]],
+      name,
+    );
+    fixed = fixed.slice(0, start) + body + fixed.slice(start + source.length);
+  }
+  return `${fixed}\n${PROBE_DEADLINE_MARKER}: ${SRT_WIN_TIMEOUT_MS} ms for srt-win's user and wfp status.\n`;
+}
+
 /** The waiver the egress check hands a lost fence to. */
 const FENCE_WAIVER = `
 ${FENCE_MARKER}: the egress check hands a lost fence here before it rejects.
@@ -351,6 +374,7 @@ export async function patchSandboxRuntime() {
   await patchFile(dist, "sandbox/sandbox-manager.js", ADVICE_MARKER, patchProvisionAdvice);
   await patchCleanup(dist);
   await patchFile(dist, "sandbox/listen-in-range.js", PORT_MARKER, patchProxyPorts);
+  await patchFile(dist, "sandbox/windows-sandbox-utils.js", PROBE_DEADLINE_MARKER, patchProbeDeadlines);
   // Last, so the async twins above carry the deadline too.
   await patchFile(dist, "sandbox/windows-sandbox-utils.js", DEADLINE_MARKER, patchDeadlines);
 }

@@ -5288,6 +5288,9 @@ export default {
   "{amount} more needed": "あと{amount}必要",
   "{app} settings": "{app}の設定",
   "{brand} doesn’t share limits for this plan": "{brand} はこのプランの上限を公開していません",
+  "{brand} isn’t installed yet": "{brand} はまだインストールされていません",
+  "Install it below. Your message sends as soon as you’re signed in.":
+    "下でインストールしてね。サインインしたらすぐにメッセージを送ります。",
   "{brand} is signed out": "{brand} からサインアウトしています",
   "{brand} plan": "{brand}プラン",
   "{brand} {plan} plan": "{brand} {plan}プラン",

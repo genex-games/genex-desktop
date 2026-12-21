@@ -31,8 +31,19 @@ function MarkGlyph({ mark }: { mark: ProviderMark }): JSX.Element {
   );
 }
 
-/** The block's title, its one line and its one action, by where the message stands. */
-function heldWords(state: HeldState, brand: string): { title: string; line: string; action: string } | null {
+/** The block's title, its one line and its one action (none while the CLI is missing), by where the message stands. */
+function heldWords(
+  state: HeldState,
+  brand: string,
+  missingCli: boolean,
+): { title: string; line: string; action: string | null } | null {
+  // A sign-in cannot start without the CLI: the composer's card below offers its install.
+  if (state === HeldState.SignedOut && missingCli)
+    return {
+      title: t("{brand} isn’t installed yet", { brand }),
+      line: t("Install it below. Your message sends as soon as you’re signed in."),
+      action: null,
+    };
   if (state === HeldState.SignedOut)
     return {
       title: t("{brand} is signed out", { brand }),
@@ -50,6 +61,8 @@ interface HeldProps {
   engine: string | undefined;
   brand: string;
   genex: GenexNoticeProps | null;
+  /** The subscription's CLI is not installed, so no sign-in can start yet. */
+  missingCli: boolean;
   onAct: () => void;
 }
 
@@ -57,9 +70,9 @@ interface HeldProps {
  * Under the bubble: the Genex notice (its main step is the block's action), a card with the
  * provider's mark and one action, or a soft line while the models are read.
  */
-function HeldWaitsFor({ held, engine, brand, genex, onAct }: HeldProps): JSX.Element {
+export function HeldWaitsFor({ held, engine, brand, genex, missingCli, onAct }: HeldProps): JSX.Element {
   if (genex && held.state === HeldState.SignedOut) return <GenexNotice {...genex} held onPrimary={onAct} />;
-  const words = heldWords(held.state, brand);
+  const words = heldWords(held.state, brand, missingCli);
   if (!words)
     return (
       <p role="status" className="chat-status-shimmer m-0 text-[13px] leading-[18px]">
@@ -74,15 +87,17 @@ function HeldWaitsFor({ held, engine, brand, genex, onAct }: HeldProps): JSX.Ele
         <span className="held-send-title truncate">{words.title}</span>
         <span className="held-send-line">{words.line}</span>
       </div>
-      <button
-        type="button"
-        className="held-send-action"
-        data-held-action={held.state === HeldState.SignedOut ? "sign-in" : "retry"}
-        data-primary={held.state === HeldState.SignedOut || undefined}
-        onClick={onAct}
-      >
-        {words.action}
-      </button>
+      {words.action && (
+        <button
+          type="button"
+          className="held-send-action"
+          data-held-action={held.state === HeldState.SignedOut ? "sign-in" : "retry"}
+          data-primary={held.state === HeldState.SignedOut || undefined}
+          onClick={onAct}
+        >
+          {words.action}
+        </button>
+      )}
     </div>
   );
 }

@@ -5257,6 +5257,9 @@ export default {
   "{amount} more needed": "Не хватает: {amount}",
   "{app} settings": "Настройки {app}",
   "{brand} doesn’t share limits for this plan": "{brand} не показывает лимиты для этого плана",
+  "{brand} isn’t installed yet": "{brand} ещё не установлен",
+  "Install it below. Your message sends as soon as you’re signed in.":
+    "Установи его ниже. Сообщение отправится, как только войдёшь.",
   "{brand} is signed out": "Нужно снова войти в {brand}",
   "{brand} plan": "Тариф {brand}",
   "{brand} {plan} plan": "Тариф {brand} {plan}",
