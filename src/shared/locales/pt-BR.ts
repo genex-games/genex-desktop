@@ -2088,6 +2088,8 @@ export default {
   "Its own scene": "Cena própria",
   "Its packages aren’t installed yet — “{install}” runs on one press.":
     "Os pacotes ainda não estão instalados — “{install}” roda com um clique.",
+  "Get {name}": "Baixar {name}",
+  "{tool} isn’t installed on this computer.": "{tool} não está instalado neste computador.",
   "Its packages aren’t installed yet.": "Os pacotes ainda não estão instalados.",
   "Its project didn’t go, so no one can remix it yet.":
     "O projeto não foi enviado, então ninguém pode fazer remix dele ainda.",

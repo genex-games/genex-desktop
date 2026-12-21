@@ -2046,6 +2046,8 @@ export default {
   "Its own scene": "Своя сцена",
   "Its packages aren’t installed yet — “{install}” runs on one press.":
     "Пакеты ещё не установлены — «{install}» запускается одним нажатием.",
+  "Get {name}": "Скачать {name}",
+  "{tool} isn’t installed on this computer.": "На этом компьютере нет {tool}.",
   "Its packages aren’t installed yet.": "Пакеты игры ещё не установлены.",
   "Its project didn’t go, so no one can remix it yet.": "Проект не отправился, поэтому ремиксить игру пока нельзя.",
   "Its project is too big to remix: Genex keeps up to 100 GB and 50,000 files.":

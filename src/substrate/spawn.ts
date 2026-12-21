@@ -40,6 +40,7 @@ import {
   SandboxUnavailableError,
   gitMissingProblem,
   missingLinuxTools,
+  missingBuildPackages,
   SRT_PROXY_PORT_RANGE,
   sandboxProblem,
   windowsLaunchError,
@@ -381,7 +382,9 @@ function assertSandboxReady(
   const checked = supported && platform !== StudioPlatform.Windows;
   const dependencyErrors = checked ? runtime.checkDependencies().errors : [];
   const missingTools = platform === StudioPlatform.Linux && dependencyErrors.length ? missingLinuxTools() : [];
-  const problem = sandboxProblem({ platform, supported, dependencyErrors, missingTools });
+  // The setup screen's command already asks for a terminal and sudo: npm rides along when missing.
+  const buildPackages = missingTools.length ? missingBuildPackages() : [];
+  const problem = sandboxProblem({ platform, supported, dependencyErrors, missingTools, buildPackages });
   if (problem) throw new SandboxUnavailableError(problem);
 }
 
