@@ -17,9 +17,15 @@ import type { Message, ToolCall, Usage } from "../types.ts";
 import { type SteerSession, steerSession } from "./claude-steer.ts";
 import { DEFAULT_COMPACTION_PERCENT, interruption } from "./common.ts";
 import { checkpointCut, type LocalCheckpoint, summarizeLocalCheckpoint } from "./local-checkpoint.ts";
-import { LOCAL_NOTE, localBudgetNote, localSystemPrompt, progressCheckNote } from "./local-session-prompts.ts";
+import {
+  LOCAL_NOTE,
+  localBudgetNote,
+  localSystemPrompt,
+  picturesNotShown,
+  progressCheckNote,
+} from "./local-session-prompts.ts";
 import { type AutoCheck, changesSomething, permitCall, seatAsks, sessionMode } from "./local-session-permissions.ts";
-import { autoApprove } from "./auto-approver.ts";
+import { autoApprove, type SessionPrompt } from "./auto-approver.ts";
 import { type LocalInbox, localInbox, steerUserMessage, takesSteer } from "./local-session-steer.ts";
 import { textsAsSent } from "./genex-mark-prompts.ts";
 import {
@@ -105,6 +111,17 @@ export interface LocalSessionOptions {
   complete: (r: CompleteRequest) => Promise<CompleteResponse>;
   /** The working context, the same for every model (a local runtime) or per model (an API's catalog). */
   contextWindow: number | ((model: string) => number);
+  /**
+   * Whether `model` takes images. One that does not hears which pictures were left out instead of
+   * getting them, since its server refuses a request that carries any. Unset: every model does.
+   */
+  seesImages?: (model: string) => boolean;
+  /**
+   * The server keeps one prompt in its cache (a local runtime's one slot): Auto's check asks as the
+   * next message of the session's own prompt, so it does not push that prompt out (auto-approver.ts).
+   * Unset: a clean context, as an API that bills each token wants.
+   */
+  autoCheckOnSessionPrompt?: boolean;
   toolPath?: () => Promise<string>;
 }
 
@@ -333,7 +350,8 @@ export class LocalSessions {
       addUsage(usage, answer.usage);
       return answer;
     };
-    return {
+    const onSessionPrompt = this.options.autoCheckOnSessionPrompt === true;
+    const run: LocalRun = {
       engine: this.engine,
       request,
       model,
@@ -369,10 +387,19 @@ export class LocalSessions {
       outputRepairs: 0,
       workspaceStamp: "",
       mode: seatAsks(this.engine, request).mode,
-      autoCheck: (ask, asked) => autoApprove({ complete: counted, model, cwd, ask, signal: asked }),
+      autoCheck: (ask, asked) =>
+        autoApprove({
+          complete: counted,
+          model,
+          cwd,
+          ask,
+          signal: asked,
+          ...(onSessionPrompt ? { session: sessionPrompt(run, this.options.seesImages?.(run.model) ?? true) } : {}),
+        }),
       inbox: localInbox(signal),
       steer,
     };
+    return run;
   }
 
   /**
@@ -487,7 +514,8 @@ export class LocalSessions {
   ): Promise<{ response: CompleteResponse | undefined } | { ending: DelegateResult }> {
     for (let attempt = 0; attempt < LOCAL_SESSION_LIMITS.compactionAttempts; attempt++) {
       try {
-        return { response: await this.options.complete(completionRequest(run)) };
+        const seesImages = this.options.seesImages?.(run.model) ?? true;
+        return { response: await this.options.complete(completionRequest(run, seesImages)) };
       } catch (err) {
         if (!(err instanceof EngineError) || !isContextFailure(err.kind)) throw err;
         // Reduce whole rounds progressively. Repeatedly keeping one round
@@ -646,14 +674,14 @@ function continueHistory(saved: SavedSession, messages: Message[], request: Dele
 }
 
 /** The completion one turn asks for: the whole history, the session's tools, a bounded reply. */
-function completionRequest(run: LocalRun): CompleteRequest {
+function completionRequest(run: LocalRun, seesImages: boolean): CompleteRequest {
   const { request, id } = run;
   const streamId = randomUUID();
   return {
     model: run.model,
     signal: run.signal,
     systemPrompt: run.system,
-    messages: run.messages,
+    messages: seesImages ? run.messages : run.messages.map(withoutPictures),
     // Plan offers no tool that changes anything; a call to one is refused all the same (`permitCall`).
     tools:
       run.mode === PermissionMode.Plan ? run.definitions.filter((t) => !changesSomething(t.name)) : run.definitions,
@@ -668,6 +696,12 @@ function completionRequest(run: LocalRun): CompleteRequest {
       }),
     onDelta: (delta) => request.onEvent?.({ type: DelegateEventType.TextDelta, payload: { streamId, delta } }),
   };
+}
+
+/** The session's prompt as its next turn sends it, for Auto's check to continue (`autoCheckOnSessionPrompt`). */
+function sessionPrompt(run: LocalRun, seesImages: boolean): SessionPrompt {
+  const { systemPrompt, messages, tools, effort } = completionRequest(run, seesImages);
+  return { systemPrompt, messages, tools, effort };
 }
 
 /** The message that stands for everything a compaction cut. */
@@ -789,6 +823,14 @@ function addRoundImages(messages: Message[], roundImages: NonNullable<Message["i
       m.content += LOCAL_NOTE.superseded;
     }
   messages.push({ role: "user", content: LOCAL_NOTE.roundImages, images: roundImages });
+}
+
+/** `message` as a model that cannot see images reads it: its pictures named, not attached. */
+function withoutPictures(message: Message): Message {
+  if (!message.images?.length) return message;
+  const { images, ...rest } = message;
+  const labels = images.map((image, index) => image.label || `picture ${index + 1}`).join(", ");
+  return { ...rest, content: `${message.content}\n\n${picturesNotShown(labels)}` };
 }
 
 /** A user message the studio added to carry tool screenshots. */

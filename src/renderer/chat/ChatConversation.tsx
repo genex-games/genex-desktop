@@ -171,6 +171,7 @@ export function ChatConversation(parts: ChatParts): JSX.Element {
     heldBrand: heldBrand(parts.composer.model.selectedEngine),
     // Only while a message is held: the notice is a new object on every render.
     heldGenex: parts.handover.held ? parts.composer.gate.genex : null,
+    heldMissingCli: parts.composer.gate.card?.missingCli === true,
     onActOnHeld: actions.actOnHeld,
     // A Stop already under way sends what waits once it settles: nothing more to press.
     onSendNow: parts.work.stoppable && !parts.work.stop.stopping ? actions.sendNow : null,
@@ -213,6 +214,8 @@ type ConversationView = {
   heldBrand: string;
   /** The Genex notice the held message shows in place of a sign-in, while a Genex model cannot build yet. */
   heldGenex: GenexNoticeProps | null;
+  /** The held message's subscription has no CLI installed: its block offers no sign-in. */
+  heldMissingCli: boolean;
   onActOnHeld: () => void;
   /** Stop the work a waiting message waits for, so it goes now; null when there is none to stop. */
   onSendNow: (() => void) | null;
@@ -298,6 +301,7 @@ const ConversationContent = memo(function ConversationContent({
               engine={view.heldEngine}
               brand={view.heldBrand}
               genex={view.heldGenex}
+              missingCli={view.heldMissingCli}
               onAct={view.onActOnHeld}
             />
           )}

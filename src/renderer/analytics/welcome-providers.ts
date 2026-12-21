@@ -25,6 +25,7 @@ import {
   type ModelInstallJob,
   ModelInstallProblem,
   ModelPullProblem,
+  OllamaPullRefusal,
 } from "../../shared/model-install.ts";
 import { OpenRouterSignInProblem } from "../../shared/openrouter-login.ts";
 import { EngineId } from "../../shared/providers.ts";
@@ -713,9 +714,10 @@ export function downloadPullSeen(memory: ProviderMemory, pull: { model: string; 
   attempt.problem = oneOf(ModelInstallProblem, problem) ?? oneOf(ModelPullProblem, problem) ?? attempt.problem;
 }
 
-/** Why a download's call failed, by its code: a managed install's problem or a pull's. */
+/** Why a download's call failed, by its code: a managed install's problem or a pull's; a refusal's reason counts as refused. */
 function downloadProblem(error: unknown): ModelInstallProblem | ModelPullProblem | null {
-  return errorCodeIn(ModelInstallProblem, error) ?? errorCodeIn(ModelPullProblem, error);
+  const refused = errorCodeIn(OllamaPullRefusal, error) ? ModelPullProblem.Refused : null;
+  return errorCodeIn(ModelInstallProblem, error) ?? errorCodeIn(ModelPullProblem, error) ?? refused;
 }
 
 /** The screen a download started on closed while it ran. */
@@ -746,6 +748,7 @@ export function downloadFinished(
     percent_at_end: end.ok ? 100 : attempt.percent,
     failed_phase: outcome === DownloadOutcome.Failed ? attempt.failedPhase : null,
     problem: outcome === DownloadOutcome.Failed ? (attempt.problem ?? downloadProblem(end.error)) : null,
+    refusal: outcome === DownloadOutcome.Failed ? errorCodeIn(OllamaPullRefusal, end.error) : null,
     duration_ms: elapsedMs(attempt.startedAt, now),
     needs_ollama: needsOllama,
     left_screen_while_downloading: attempt.left,

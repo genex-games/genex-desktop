@@ -7,7 +7,7 @@
  * failure's mapping are exercised for real, with no network and no model.
  */
 import assert from "node:assert/strict";
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { after, describe, it } from "node:test";
 import { LocalServerEngine } from "../../src/substrate/engines/local-server.ts";
@@ -605,6 +605,75 @@ describe("local server sessions", () => {
     assert.equal(result.summary, "Looked.");
     const activity = events.filter((event) => event.type === "activity").map((event) => event.payload);
     assert.ok(activity.every((payload) => (payload as { engine: string }).engine === "local-server"));
+  });
+
+  // Feedback, 12-20: a clean Auto check pushed the session's prompt out of a one-slot server's
+  // cache, so the server read the whole session again after every command.
+  it("asks Auto's check as the next message of the session's own prompt, on the wire", async () => {
+    const server = await fake({
+      replies: [
+        { toolCalls: [{ id: "run-1", name: "run_command", arguments: { command: "echo ran > ran.txt" } }] },
+        { text: '{"decision":"allow","reason":"ordinary game work"}' },
+        { text: "Ran." },
+      ],
+    });
+    const local = await connected(server);
+    const cwd = await tmpDir("local-server-game-");
+    const result = await local.delegate({
+      cwd,
+      model: "my-model",
+      prompt: "Run it",
+      permissions: {
+        mode: "auto",
+        allow: [],
+        directories: [],
+        protectWrites: [],
+        ask: async () => ({ decision: "deny" }),
+      },
+    });
+    assert.equal(result.ok, true, result.errorText);
+    type Body = { messages: Array<{ role: string; content?: unknown; tool_calls?: unknown[] }>; tools?: unknown };
+    const [first, check, next] = chatCalls(server).map((call) => call.body as Body);
+    assert.ok(first && check && next, "the turn, the check, the next turn");
+    assert.deepEqual(check.tools, first.tools, "the session's own tools");
+    const call = next.messages.findIndex((message) => message.tool_calls?.length);
+    assert.ok(call > 0);
+    assert.deepEqual(check.messages.slice(0, call + 1), next.messages.slice(0, call + 1), "one prompt, one prefix");
+    assert.match(String(check.messages.at(-1)?.content), /Input: echo ran > ran\.txt/);
+    assert.equal(
+      await readFile(path.join(cwd, "ran.txt"), "utf8").then(
+        () => true,
+        () => false,
+      ),
+      true,
+    );
+  });
+
+  it("goes on when a tool returns a screenshot to a model that cannot see: it hears the picture was left out", async () => {
+    const server = await fake({
+      replies: [{ toolCalls: [{ id: "look-1", name: "inspect", arguments: {} }] }, { text: "Looked." }],
+    });
+    const local = await connected(server);
+    const cwd = await tmpDir("local-server-game-");
+    const result = await local.delegate({
+      cwd,
+      model: "my-model",
+      prompt: "Inspect the game",
+      images: [{ data: "aGk=", mimeType: "image/png", label: "reference" }],
+      readOnly: true,
+      liveTools: [{ name: "inspect", description: "inspect", parameters: { type: "object", properties: {} } }],
+      onLiveTool: async () => ({ text: "observed", images: [{ data: "aGk=", mimeType: "image/png", label: "game" }] }),
+    });
+    assert.equal(result.ok, true, result.errorText);
+    assert.equal(result.summary, "Looked.");
+    const bodies = chatCalls(server).map((call) => JSON.stringify(call.body));
+    assert.equal(bodies.length, 2);
+    assert.ok(
+      bodies.every((body) => !body.includes("image_url")),
+      "no picture reaches a model that cannot see",
+    );
+    assert.match(bodies[1] ?? "", /cannot see images/);
+    assert.match(bodies[1] ?? "", /game/, "it hears which picture it was not shown");
   });
 });
 

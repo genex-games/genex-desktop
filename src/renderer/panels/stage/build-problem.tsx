@@ -6,9 +6,10 @@ import { sameSnapshot } from "../../state/snapshot-equality.ts";
  */
 import type { JSX } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { BuildProblem } from "../../../shared/build-problem.ts";
+import { type BuildProblem, BuildTool } from "../../../shared/build-problem.ts";
 import { t } from "../../../shared/i18n.ts";
 import { Button } from "../../ui/Button.tsx";
+import { InstallCommandRow } from "../../ui/CommandRow.tsx";
 import { ConfirmSheet } from "../../ui/Confirm.tsx";
 import { SETUP_SCRIPTS_WORDS, TOAST_WORDS } from "../../words.ts";
 import { type Notify, notifyProblem, ToastTone } from "../../state/toasts.ts";
@@ -108,11 +109,36 @@ export function useBuildProblem(
   return { buildProblem, buildProblemRef, installing, installLines, installPackages, runSetupScripts };
 }
 
-/** Whether the strip offers a remix's skipped setup scripts: its packages are there, their scripts are not. */
-const offersScripts = (problem: BuildProblem): boolean => !problem.needsInstall && problem.skippedScripts !== null;
+/** Whether the strip offers Install packages: they are missing, and the program that installs them is not. */
+const offersInstall = (problem: BuildProblem): boolean =>
+  !problem.missingTool && problem.needsInstall && problem.install !== null;
 
-/** What the strip says about the build: packages missing, setup scripts skipped, the last working build on show, or an error to fix. */
+/** Whether the strip offers a remix's skipped setup scripts: its packages are there, their scripts are not. */
+const offersScripts = (problem: BuildProblem): boolean =>
+  !problem.missingTool && !problem.needsInstall && problem.skippedScripts !== null;
+
+/** What each build tool is called in a sentence. */
+const TOOL_LABEL = {
+  [BuildTool.Node]: "Node.js",
+  [BuildTool.Npm]: "npm",
+  [BuildTool.Pnpm]: "pnpm",
+  [BuildTool.Yarn]: "Yarn",
+  [BuildTool.Bun]: "Bun",
+} as const satisfies Record<BuildTool, string>;
+
+/** What each build tool is called where it is downloaded: npm comes with Node.js. */
+const TOOL_NAME = {
+  [BuildTool.Node]: "Node.js",
+  [BuildTool.Npm]: "Node.js",
+  [BuildTool.Pnpm]: "pnpm",
+  [BuildTool.Yarn]: "Yarn",
+  [BuildTool.Bun]: "Bun",
+} as const satisfies Record<BuildTool, string>;
+
+/** What the strip says about the build: a program missing, packages missing, setup scripts skipped, the last working build on show, or an error to fix. */
 function troubleWords(problem: BuildProblem): string {
+  if (problem.missingTool)
+    return t("{tool} isn’t installed on this computer.", { tool: TOOL_LABEL[problem.missingTool.tool] });
   if (problem.needsInstall) return t("Its packages aren’t installed yet.");
   if (offersScripts(problem)) return SCRIPTS.trouble;
   return problem.showingLastBuild
@@ -143,12 +169,13 @@ export function BuildTrouble({
 }): JSX.Element {
   const [asking, setAsking] = useState(false);
   const skipped = problem.skippedScripts;
+  const missing = problem.missingTool;
   return (
     <div data-build-problem className="flex shrink-0 flex-col gap-1.5 border-b border-line bg-surface px-3 py-2.5">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-body-sm font-medium text-ink">{t("The game didn’t build")}</span>
         <span className="min-w-32 flex-1 text-xs leading-relaxed text-ink-3">{troubleWords(problem)}</span>
-        {problem.needsInstall && problem.install ? (
+        {offersInstall(problem) ? (
           <Button
             aria-label={t("Install packages")}
             title={t("Download the packages this game needs")}
@@ -159,6 +186,14 @@ export function BuildTrouble({
           </Button>
         ) : (
           <>
+            {missing?.page && (
+              <Button
+                data-build-tool-page={missing.tool}
+                onClick={() => void window.studio.openUrl(missing.page ?? "")}
+              >
+                {t("Get {name}", { name: TOOL_NAME[missing.tool] })}
+              </Button>
+            )}
             {offersScripts(problem) && (
               <Button
                 data-build-scripts
@@ -181,6 +216,9 @@ export function BuildTrouble({
           </>
         )}
       </div>
+      {missing?.installCommands.map((install) => (
+        <InstallCommandRow key={install.manager} install={install} />
+      ))}
       {asking && skipped && (
         <ConfirmSheet
           testId="setup-scripts"

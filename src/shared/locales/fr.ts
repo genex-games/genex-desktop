@@ -2098,6 +2098,8 @@ export default {
   "Its own scene": "Scène à part",
   "Its packages aren’t installed yet — “{install}” runs on one press.":
     "Ses paquets ne sont pas encore installés — « {install} » se lance en un clic.",
+  "Get {name}": "Installer {name}",
+  "{tool} isn’t installed on this computer.": "{tool} n’est pas installé sur cet ordinateur.",
   "Its packages aren’t installed yet.": "Ses paquets ne sont pas encore installés.",
   "Its project didn’t go, so no one can remix it yet.":
     "Son projet n’est pas parti, donc personne ne peut encore le remixer.",
@@ -3401,6 +3403,8 @@ export default {
   "Select and copy the theme below.": "Sélectionne et copie le thème ci-dessous.",
   "Select {name}": "Sélectionner {name}",
   "Selected part": "Partie sélectionnée",
+  "There's nothing to export yet. Describe your game in the chat, and export it once it's built.":
+    "Il n’y a encore rien à exporter. Décris ton jeu dans le chat, puis exporte-le une fois qu’il est construit.",
   "Selected public path is missing or unreadable: {path}": "Le chemin public choisi est manquant ou illisible : {path}",
   "Selected step": "Étape sélectionnée",
   "Self-improvement": "Auto-amélioration",
@@ -5358,6 +5362,9 @@ export default {
   "{amount} more needed": "Il manque {amount}",
   "{app} settings": "Réglages de {app}",
   "{brand} doesn’t share limits for this plan": "{brand} ne partage pas les limites de ce forfait",
+  "{brand} isn’t installed yet": "{brand} n’est pas encore installé",
+  "Install it below. Your message sends as soon as you’re signed in.":
+    "Installe-le ci-dessous. Ton message part dès que tu es connecté.",
   "{brand} is signed out": "{brand} est déconnecté",
   "{brand} plan": "Forfait {brand}",
   "{brand} {plan} plan": "Forfait {brand} {plan}",
@@ -6314,7 +6321,13 @@ export default {
   "Genex can copy {model} to run with a 32K context. The copy shares its files, so nothing is downloaded.":
     "Genex peut copier {model} pour qu'il tourne avec un contexte de 32K. La copie partage ses fichiers, donc rien n'est téléchargé.",
   "Ollama is unavailable": "Ollama est indisponible",
-  "Raise context to 32K": "Passer le contexte à 32K",
+  "Raise context to {size}K": "Passer le contexte à {size}K",
+  "Genex can copy {model} to run with a {size}K context. The copy shares its files, so nothing is downloaded, but a context this large takes more memory and can run slower.":
+    "Genex peut copier {model} pour qu’il fonctionne avec un contexte de {size}K. La copie partage ses fichiers, donc rien n’est téléchargé, mais un contexte aussi grand demande plus de mémoire et peut être plus lent.",
+  "{model} keeps the {current}K context it was copied with, so Ollama's own context setting does not change it. Genex can copy it to run with {size}K instead. Nothing is downloaded, but a larger context takes more memory and can run slower.":
+    "{model} garde le contexte de {current}K avec lequel il a été copié : le réglage de contexte d’Ollama ne le change donc pas. Genex peut le copier avec {size}K à la place. Rien n’est téléchargé, mais un contexte plus grand demande plus de mémoire et peut être plus lent.",
+  "{model} already runs with all the context it holds ({tokens, number} tokens). Pick a model with a larger context.":
+    "{model} utilise déjà tout le contexte qu’il peut contenir ({tokens, number} tokens). Choisis un modèle avec un contexte plus grand.",
   "Raising…": "En cours…",
   "The chat now uses {model}. Send your message again.": "Le chat utilise maintenant {model}. Renvoie ton message.",
   "Couldn’t send the project to Genex: {error}": "Impossible d’envoyer le projet à Genex : {error}",
@@ -7350,6 +7363,7 @@ export default {
     "Un modèle local répond dans un chat ou un build. Supprime le modèle quand il aura fini.",
   "Download Inkling 2 Mini in Settings › Local Models.": "Télécharge Inkling 2 Mini dans Réglages › Modèles locaux.",
   "Download Inkling 2 Mini to build locally": "Télécharge Inkling 2 Mini pour créer en local",
+  "{model} installed · starts on demand": "{model} installé · démarre à la demande",
   "Inkling 2 Mini installed · starts on demand": "Inkling 2 Mini installé · démarre à la demande",
   "Local models need an Apple Silicon Mac or a 64-bit Windows or Linux PC":
     "Les modèles locaux demandent un Mac avec Apple Silicon ou un PC 64 bits sous Windows ou Linux",

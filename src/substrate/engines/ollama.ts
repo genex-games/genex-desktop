@@ -38,9 +38,14 @@ import { HOUR_MS, MINUTE_MS, SECOND_MS } from "../../shared/duration.ts";
 import { StudioPlatform } from "../../shared/boot.ts";
 import { EngineKind, EngineStatusCode } from "../../shared/engine-descriptor.ts";
 import { EngineFailureKind } from "../../shared/engine-requests.ts";
-import { ModelPullStatus } from "../../shared/model-install.ts";
+import { ModelPullStatus, OllamaPullRefusal } from "../../shared/model-install.ts";
 import { ReasoningEffort } from "../../shared/model-preferences.ts";
-import { RAISED_CONTEXT_TOKENS, raisedContextName } from "../../shared/ollama-context.ts";
+import {
+  isRaisedContextSize,
+  RAISED_CONTEXT_TOKENS,
+  type RaisedContextSize,
+  raisedContextName,
+} from "../../shared/ollama-context.ts";
 import { EngineId } from "../../shared/providers.ts";
 import { t } from "../../shared/i18n.ts";
 import { CompletionStop, STOPPED_BY_USER } from "./common.ts";
@@ -71,6 +76,25 @@ const HTTP_NOT_FOUND = 404;
 const TOOL_CALL_ATTEMPTS = 3;
 /** Ollama's words (a 500) for a model that wrote prose where its template expected a tool call. */
 const TOOL_CALL_PARSE_FAILURE = /error parsing tool call/i;
+/**
+ * Why Ollama refused a download, by the words it refused with: Ollama sends no code, so its own
+ * spelling is all there is. Asked in order, the first match wins: a digest or disk failure can
+ * come wrapped in "max retries exceeded", which alone reads as the network.
+ */
+const PULL_REFUSAL_WORDS: ReadonlyArray<readonly [RegExp, OllamaPullRefusal]> = [
+  [/newer version of ollama|\b412\b/i, OllamaPullRefusal.NeedsNewerOllama],
+  [/digest mismatch/i, OllamaPullRefusal.DigestMismatch],
+  [/no space left|not enough space|disk (?:is )?full/i, OllamaPullRefusal.DiskFull],
+  [/access is denied|permission denied|used by another process|read-only file system/i, OllamaPullRefusal.FileAccess],
+  [/x509|certificate/i, OllamaPullRefusal.Certificate],
+  [
+    /dial tcp|no such host|proxyconnect|connectex|wsarecv|wsasend|i\/o timeout|timeout exceeded|deadline exceeded|connection (?:reset|refused)|forcibly closed|network is unreachable|tls handshake|unexpected eof|max retries exceeded/i,
+    OllamaPullRefusal.Network,
+  ],
+  [/\b(?:401|403|429)\b|unauthorized|forbidden|too many requests/i, OllamaPullRefusal.RegistryDenied],
+  [/file does not exist|manifest unknown|not found/i, OllamaPullRefusal.UnknownModel],
+  [/invalid model name|invalid reference/i, OllamaPullRefusal.InvalidName],
+];
 /** How long `ensureRunning` waits for a started server, and how often it asks. */
 const SIDECAR_START_TIMEOUT_MS = 15 * SECOND_MS;
 const SIDECAR_POLL_MS = 400;
@@ -101,6 +125,15 @@ const MESSAGE = {
     t("Ollama is not running at {host}. Install or start Ollama, then download again.", { host }),
   ModelMissing: (model: string) =>
     `the model ${model} is not installed in Ollama — pull it from the Models tab or pick another`,
+  UnknownContextSize: (tokens: number) => `Raise context makes no ${tokens}-token copy`,
+  ContextAtMaximum: (model: string, tokens: number) =>
+    t(
+      "{model} already runs with all the context it holds ({tokens, number} tokens). Pick a model with a larger context.",
+      {
+        model,
+        tokens,
+      },
+    ),
   NotInstalled: (model: string) =>
     model ? t("{model} is not installed in Ollama.", { model }) : t("This model is not installed in Ollama."),
   MalformedToolCall: (model: string) =>
@@ -129,6 +162,26 @@ export interface PullProgress {
   digest?: string;
   total?: number;
   completed?: number;
+}
+
+/** Refused downloads, by why Ollama refused them: the words stay in the message, the reason is a code. */
+const PULL_REFUSALS = new WeakMap<EngineError, OllamaPullRefusal>();
+
+/** Why Ollama refused a download, read from what it said. */
+function pullRefusal(words: string): OllamaPullRefusal {
+  return PULL_REFUSAL_WORDS.find(([pattern]) => pattern.test(words))?.[1] ?? OllamaPullRefusal.Other;
+}
+
+/** A download Ollama refused part way, with its words, and why in a code (`pullRefusalOf`). */
+export function refusedPull(words: string): EngineError {
+  const failure = new EngineError(EngineFailureKind.Other, EngineId.Ollama, MESSAGE.PullRefused(words));
+  PULL_REFUSALS.set(failure, pullRefusal(words));
+  return failure;
+}
+
+/** Why Ollama refused the download that threw `error`; null for any other failure. */
+export function pullRefusalOf(error: unknown): OllamaPullRefusal | null {
+  return error instanceof EngineError ? (PULL_REFUSALS.get(error) ?? null) : null;
 }
 
 export class OllamaClient {
@@ -225,11 +278,16 @@ export class OllamaClient {
       ...(signal ? { signal } : {}),
     }).catch((err: unknown) => this.#rethrowUnlessGone(err));
     if (!response.ok || !response.body) {
-      throw classifyHttpFailure(EngineId.Ollama, response.status, await response.text().catch(() => ""));
+      const body = await response.text().catch(() => "");
+      const failure = classifyHttpFailure(EngineId.Ollama, response.status, body);
+      // A server error is Ollama unable to serve; any other answer refused this download.
+      if (failure.kind !== EngineFailureKind.Unavailable)
+        PULL_REFUSALS.set(failure, pullRefusal(`${response.status}: ${body}`));
+      throw failure;
     }
     let succeeded = false;
     for await (const line of this.#pullLines(response.body)) {
-      if (line.error) throw new EngineError(EngineFailureKind.Other, EngineId.Ollama, MESSAGE.PullRefused(line.error));
+      if (line.error) throw refusedPull(line.error);
       if (!line.status) continue;
       succeeded = line.status === ModelPullStatus.Success;
       yield { ...line, status: line.status };
@@ -503,14 +561,21 @@ export class OllamaEngine implements Engine {
   }
 
   /**
-   * "Raise context to 32K": a copy of a model Ollama lists that runs with a 32K context, and its
-   * name (`ollama-context.ts`); any other name is refused before Ollama is asked to create.
+   * "Raise context": a copy of a model Ollama lists that runs with `tokens` of context (32K unless
+   * the refusal asked for more), and its name (`ollama-context.ts`). Any other name, or a size
+   * Raise context does not make, is refused before Ollama is asked to create. Ollama holds a copy
+   * to the context its model was trained for, so a model whose Modelfile already sets that much is
+   * refused too: a larger copy would run with the same context.
    */
-  async raiseContext(id: string): Promise<string> {
+  async raiseContext(id: string, tokens: RaisedContextSize = RAISED_CONTEXT_TOKENS): Promise<string> {
+    if (!isRaisedContextSize(tokens)) throw new Error(MESSAGE.UnknownContextSize(tokens));
     const tags = await this.client.tags();
     if (!tags.some((tag) => tag.name === id)) throw new Error(MESSAGE.NotInstalled(id));
-    const copy = raisedContextName(id);
-    await this.client.createWithContext(copy, id, RAISED_CONTEXT_TOKENS);
+    const shown = await this.client.show(id);
+    const configured = shown.configuredContext ?? 0;
+    if (configured >= shown.contextLength) throw new Error(MESSAGE.ContextAtMaximum(id, shown.contextLength));
+    const copy = raisedContextName(id, tokens);
+    await this.client.createWithContext(copy, id, tokens);
     // A copy that replaced one of the same name is read again, with its new context.
     this.#providerModels.delete(copy);
     return copy;

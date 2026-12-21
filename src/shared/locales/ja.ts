@@ -2039,6 +2039,8 @@ export default {
   "Its own scene": "独自のシーン",
   "Its packages aren’t installed yet — “{install}” runs on one press.":
     "パッケージがまだインストールされていません。「{install}」はワンクリックで実行できます。",
+  "Get {name}": "{name}を入手",
+  "{tool} isn’t installed on this computer.": "{tool}がこのコンピューターにインストールされていません。",
   "Its packages aren’t installed yet.": "パッケージがまだインストールされていません。",
   "Its project didn’t go, so no one can remix it yet.":
     "プロジェクトが送れなかったので、まだ誰もリミックスできません。",
@@ -3340,6 +3342,8 @@ export default {
   "Select and copy the theme below.": "下のテーマを選択してコピーしてください。",
   "Select {name}": "{name}を選択",
   "Selected part": "選択中のパート",
+  "There's nothing to export yet. Describe your game in the chat, and export it once it's built.":
+    "まだエクスポートするものがありません。チャットでゲームを説明して、できあがったらエクスポートしてね。",
   "Selected public path is missing or unreadable: {path}": "選んだ公開パスが見つからないか、読み取れません：{path}",
   "Selected step": "選択中のステップ",
   "Self-improvement": "自己改善",
@@ -5286,6 +5290,9 @@ export default {
   "{amount} more needed": "あと{amount}必要",
   "{app} settings": "{app}の設定",
   "{brand} doesn’t share limits for this plan": "{brand} はこのプランの上限を公開していません",
+  "{brand} isn’t installed yet": "{brand} はまだインストールされていません",
+  "Install it below. Your message sends as soon as you’re signed in.":
+    "下でインストールしてね。サインインしたらすぐにメッセージを送ります。",
   "{brand} is signed out": "{brand} からサインアウトしています",
   "{brand} plan": "{brand}プラン",
   "{brand} {plan} plan": "{brand} {plan}プラン",
@@ -6207,7 +6214,13 @@ export default {
   "Genex can copy {model} to run with a 32K context. The copy shares its files, so nothing is downloaded.":
     "Genex は {model} をコンテキスト 32K で動くようにコピーできます。コピーは同じファイルを使うので、何もダウンロードしません。",
   "Ollama is unavailable": "Ollama を利用できません",
-  "Raise context to 32K": "コンテキストを 32K に上げる",
+  "Raise context to {size}K": "コンテキストを {size}K に上げる",
+  "Genex can copy {model} to run with a {size}K context. The copy shares its files, so nothing is downloaded, but a context this large takes more memory and can run slower.":
+    "Genex は {model} をコピーして {size}K のコンテキストで動かせます。コピーは同じファイルを使うのでダウンロードはありませんが、これほど大きなコンテキストはメモリを多く使い、動作が遅くなることがあります。",
+  "{model} keeps the {current}K context it was copied with, so Ollama's own context setting does not change it. Genex can copy it to run with {size}K instead. Nothing is downloaded, but a larger context takes more memory and can run slower.":
+    "{model} はコピー時の {current}K のコンテキストを保つため、Ollama 自体のコンテキスト設定は反映されません。Genex は代わりに {size}K でコピーできます。ダウンロードはありませんが、コンテキストが大きいほどメモリを多く使い、動作が遅くなることがあります。",
+  "{model} already runs with all the context it holds ({tokens, number} tokens). Pick a model with a larger context.":
+    "{model} はすでに扱える最大のコンテキスト（{tokens, number} トークン）で動いています。より大きなコンテキストのモデルを選んでください。",
   "Raising…": "上げています…",
   "The chat now uses {model}. Send your message again.":
     "チャットは {model} を使うようになりました。メッセージをもう一度送ってください。",
@@ -7227,6 +7240,7 @@ export default {
   "Download Inkling 2 Mini in Settings › Local Models.":
     "設定 › ローカルモデルで Inkling 2 Mini をダウンロードしてください。",
   "Download Inkling 2 Mini to build locally": "ローカルで作るにはInkling 2 Miniをダウンロード",
+  "{model} installed · starts on demand": "{model}インストール済み · 必要なときに起動",
   "Inkling 2 Mini installed · starts on demand": "Inkling 2 Miniインストール済み · 必要なときに起動",
   "Local models need an Apple Silicon Mac or a 64-bit Windows or Linux PC":
     "ローカルモデルにはAppleシリコン搭載のMac、または64ビットのWindowsかLinuxのPCが必要です",

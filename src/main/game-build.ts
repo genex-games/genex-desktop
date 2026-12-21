@@ -32,10 +32,17 @@ import {
   guardedInstallCommand,
   packageCommandsIn,
   skippedSetupScripts,
+  toolsFor,
 } from "../substrate/toolchain.ts";
 import type { ProjectShape } from "../substrate/game-workspace.ts";
 import { type RunConfinement, type RunRequest, type RunResult, shellQuote } from "../substrate/spawn.ts";
-import type { BuildProblem, InstallResult, SetupScripts } from "../shared/build-problem.ts";
+import type {
+  BuildProblem,
+  BuildTool,
+  InstallResult,
+  MissingBuildTool,
+  SetupScripts,
+} from "../shared/build-problem.ts";
 import { MINUTE_MS } from "../shared/duration.ts";
 import { GENEX_GAME_PACKAGES, isGenexGamePackage } from "../shared/genex.ts";
 import { t } from "../shared/i18n.ts";
@@ -50,6 +57,8 @@ const INSTALL_TIMEOUT_MS = 10 * MINUTE_MS;
 const UNINDEXED_FILE_LIMIT = 4_000;
 /** How deep the walk of a folder that is not a repository goes. */
 const UNINDEXED_MAX_DEPTH = 8;
+/** What a POSIX shell exits with when it cannot find the command (`sh: npm: command not found`). */
+const COMMAND_NOT_FOUND = 127;
 /** The most output a read-only git command may print. */
 const GIT_MAX_BUFFER = 32 * 1024 * 1024;
 
@@ -207,15 +216,19 @@ export class GameBuilds {
    * sandboxed process, so while any runs no build starts: no game's code meets the open registry.
    */
   readonly #installing = new Map<string, Promise<void>>();
+  /** Which of the tools a build needs this computer lacks, and how to get it; null when none. */
+  readonly #missingTool: (needed: BuildTool[]) => Promise<MissingBuildTool | null>;
 
   constructor(options: {
     root: string;
     run: (request: RunRequest) => Promise<RunResult>;
     ours?: (dir: string) => boolean;
+    missingTool?: (needed: BuildTool[]) => Promise<MissingBuildTool | null>;
   }) {
     this.root = options.root;
     this.#run = options.run;
     this.#ours = options.ours ?? (() => false);
+    this.#missingTool = options.missingTool ?? (async () => null);
   }
 
   /** Forget a source's memo — after an install, or when a folder is closed. */
@@ -522,6 +535,7 @@ export class GameBuilds {
 
   async #problem(source: BuildSource, result: RunResult, note?: string): Promise<BuildProblem> {
     const declared = source.shape.install !== null;
+    const missing = result.code === COMMAND_NOT_FOUND ? await this.#lacking(source) : null;
     return {
       project: source.project,
       command: source.shape.build ?? "",
@@ -531,8 +545,20 @@ export class GameBuilds {
       install: source.shape.install,
       showingLastBuild: false,
       skippedScripts: source.guarded ? await this.#skipped(source.dir) : null,
+      ...(missing ? { missingTool: missing } : {}),
       at: new Date().toISOString(),
     };
+  }
+
+  /**
+   * The program a build that could not find its command was missing: its package manager, Node
+   * under it, or npm, which a guarded game installs with whatever its lockfile says.
+   */
+  async #lacking(source: BuildSource): Promise<MissingBuildTool | null> {
+    const install = source.guarded ? GUARDED_INSTALL : source.shape.install;
+    const needed = [...new Set([...toolsFor(source.shape.build), ...toolsFor(install)])];
+    if (!needed.length) return null;
+    return await this.#missingTool(needed).catch(() => null);
   }
 
   /** The setup scripts a guarded game went without; null when there were none to skip. */

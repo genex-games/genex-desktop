@@ -178,7 +178,9 @@ no Plan answer, and a call with no thread (a Loop's start, which runs only once 
 checked. Its `plugins_find` and `plugins_suggest`
 (`tools/plugin-finder.ts`) call `plugins.find` and `plugins.suggest`; a shown card ends the turn
 ([plugins](plugins.md#finding-and-suggesting-a-plugin)). It has no `plugin_check`, which only a
-delegated chat's own session is handed, and no `show_design` ([design board](design-board.md#when-the-agent-uses-it)).
+delegated chat's own session is handed. Its `show_design` (`tools/design-tools.ts`) calls
+`game.showDesign`, the same board, answer and block a delegated chat gets
+([design board](design-board.md#when-the-agent-uses-it)).
 
 Genex's own gates (`loop/builtin-hooks.ts`, `BUILTIN_HOOKS`) run beside the plugins' hooks, each
 registered for a moment and the facts it guards, reading typed fields only. `web.ready` at

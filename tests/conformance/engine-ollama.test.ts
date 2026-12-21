@@ -13,8 +13,10 @@ import {
   OllamaEngine,
   OllamaSidecar,
   fromPiAssistant,
+  pullRefusalOf,
   toPiMessages,
 } from "../../src/substrate/engines/ollama.ts";
+import { OllamaPullRefusal } from "../../src/shared/model-install.ts";
 import { EngineError } from "../../src/substrate/engines/types.ts";
 import { EngineFailureKind } from "../../src/shared/engine-requests.ts";
 import { ModelContextSource } from "../../src/substrate/engines/types.ts";
@@ -147,6 +149,101 @@ describe("ollama management API", () => {
     assert.deepEqual(updates, ["pulling manifest"], "the refusal is never passed on as a step");
   });
 
+  it("names why Ollama refused a download, from its words, without keeping them", async () => {
+    // Ollama's own refusals, as its pull stream sends them; it gives no code, only these words.
+    const refusals: ReadonlyArray<[string, OllamaPullRefusal]> = [
+      ["pull model manifest: file does not exist", OllamaPullRefusal.UnknownModel],
+      [
+        "pull model manifest: 412: \n\nThe model you are attempting to pull requires a newer version of Ollama.\n\nPlease download the latest version at:\n\n\thttps://ollama.com/download",
+        OllamaPullRefusal.NeedsNewerOllama,
+      ],
+      [
+        "write C:\\Users\\ada\\.ollama\\models\\blobs\\sha256-1f-partial-0: There is not enough space on the disk.",
+        OllamaPullRefusal.DiskFull,
+      ],
+      [
+        "write /usr/share/ollama/.ollama/models/blobs/sha256-1f-partial: no space left on device",
+        OllamaPullRefusal.DiskFull,
+      ],
+      [
+        "digest mismatch, file must be downloaded again: want sha256:1f, got sha256:2e",
+        OllamaPullRefusal.DigestMismatch,
+      ],
+      [
+        "max retries exceeded: digest mismatch, file must be downloaded again: want sha256:1f, got sha256:2e",
+        OllamaPullRefusal.DigestMismatch,
+      ],
+      [
+        "rename C:\\Users\\ada\\.ollama\\models\\blobs\\sha256-1f-partial C:\\Users\\ada\\.ollama\\models\\blobs\\sha256-1f: Access is denied.",
+        OllamaPullRefusal.FileAccess,
+      ],
+      [
+        "open C:\\Users\\ada\\.ollama\\models\\blobs\\sha256-1f: The process cannot access the file because it is being used by another process.",
+        OllamaPullRefusal.FileAccess,
+      ],
+      ["mkdir /usr/share/ollama/.ollama/models/manifests: permission denied", OllamaPullRefusal.FileAccess],
+      [
+        'pull model manifest: Get "https://registry.ollama.ai/v2/library/qwen3/manifests/8b": tls: failed to verify certificate: x509: certificate signed by unknown authority',
+        OllamaPullRefusal.Certificate,
+      ],
+      [
+        'pull model manifest: Get "https://registry.ollama.ai/v2/library/qwen3/manifests/8b": dial tcp: lookup registry.ollama.ai: no such host',
+        OllamaPullRefusal.Network,
+      ],
+      [
+        'max retries exceeded: Get "https://dd20bb891979d25aebc8f91b0a1f6d1b.r2.cloudflarestorage.com/ollama/docker/registry/v2/blobs/sha256/1f/data": read tcp 192.168.1.4:50433->172.66.0.243:443: wsarecv: An existing connection was forcibly closed by the remote host.',
+        OllamaPullRefusal.Network,
+      ],
+      [
+        'pull model manifest: Get "https://registry.ollama.ai/v2/library/qwen3/manifests/8b": proxyconnect tcp: dial tcp 127.0.0.1:8080: connectex: No connection could be made because the target machine actively refused it.',
+        OllamaPullRefusal.Network,
+      ],
+      [
+        'pull model manifest: Get "https://registry.ollama.ai/v2/library/qwen3/manifests/8b": context deadline exceeded (Client.Timeout exceeded while awaiting headers)',
+        OllamaPullRefusal.Network,
+      ],
+      ["unexpected EOF", OllamaPullRefusal.Network],
+      ["pull model manifest: 401: unauthorized", OllamaPullRefusal.RegistryDenied],
+      ["pull model manifest: 429: Too Many Requests", OllamaPullRefusal.RegistryDenied],
+      ["invalid model name", OllamaPullRefusal.InvalidName],
+      ["something Ollama never said before", OllamaPullRefusal.Other],
+    ];
+    for (const [refusal, reason] of refusals) {
+      const server = await fake({ pullLines: [{ status: "pulling manifest" }, { error: refusal }] });
+      const client = new OllamaClient(server.host);
+      const failure = await (async () => {
+        for await (const _progress of client.pull("qwen3:8b")) {
+          /* drain */
+        }
+      })().then(
+        () => assert.fail("a refused download does not succeed"),
+        (err: unknown) => err,
+      );
+      assert.equal(pullRefusalOf(failure), reason, refusal);
+    }
+    assert.equal(pullRefusalOf(new Error("pull model manifest: file does not exist")), null, "only Ollama's refusal");
+    assert.equal(pullRefusalOf(undefined), null);
+  });
+
+  it("names the refusal of a download Ollama answers with an HTTP error before streaming", async () => {
+    const server = createServer((_req, res) => {
+      res.writeHead(400, { "content-type": "application/json" });
+      res.end(JSON.stringify({ error: "invalid model name" }));
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    after(() => server.close());
+    const client = new OllamaClient(`http://127.0.0.1:${(server.address() as AddressInfo).port}`);
+    const failure = await client
+      .pull("bad name!")
+      .next()
+      .then(
+        () => assert.fail("a refused download does not start"),
+        (err: unknown) => err,
+      );
+    assert.ok(failure instanceof EngineError && failure.kind === EngineFailureKind.Other);
+    assert.equal(pullRefusalOf(failure), OllamaPullRefusal.InvalidName);
+  });
+
   it("fails a download whose stream ends before Ollama says it succeeded", async () => {
     const server = await fake({
       pullLines: [{ status: "pulling manifest" }, { status: "downloading", total: 100, completed: 3 }],
@@ -253,6 +350,42 @@ describe("raising an Ollama model's context", () => {
     assert.equal(copy?.contextWindow, 32768);
     assert.equal(copy?.contextSource, ModelContextSource.Configured);
     assert.equal(copy?.supportsTools, true, "the copy keeps the original's tools");
+  });
+
+  // Field, 12-19: turns on a 32K copy in an engine project were refused again (its instructions and
+  // tools take more than 70% of 32K), and nothing offered a larger one.
+  it("makes a larger copy of a copy that is still too small, named after the original", async () => {
+    const server = await fake({ models: [QWEN, { ...QWEN, name: "qwen3:8b-32k", numCtx: 32768 }] });
+    const engine = new OllamaEngine({ host: server.host });
+    assert.equal(await engine.raiseContext("qwen3:8b-32k", 65_536), "qwen3:8b-64k");
+    const creates = server.requests.filter((request) => request.path === "/api/create").map((r) => r.body);
+    assert.deepEqual(creates, [
+      { model: "qwen3:8b-64k", from: "qwen3:8b-32k", parameters: { num_ctx: 65536 }, stream: false },
+    ]);
+    // Ollama holds it to the 40,960 tokens qwen3 was trained for: still more than the 32K copy has.
+    assert.equal((await engine.models()).find((model) => model.id === "qwen3:8b-64k")?.contextWindow, 40960);
+  });
+
+  it("refuses a copy of a model that already runs with all the context it holds", async () => {
+    const server = await fake({ models: [{ ...QWEN, name: "qwen3:8b-64k", numCtx: 65536 }] });
+    const engine = new OllamaEngine({ host: server.host });
+    await assert.rejects(engine.raiseContext("qwen3:8b-64k", 131_072), /all the context it holds \(40,960 tokens\)/);
+    assert.deepEqual(
+      server.requests.filter((request) => request.path === "/api/create"),
+      [],
+    );
+  });
+
+  it("asks Ollama for no context Raise context does not make", async () => {
+    const server = await fake({ models: [QWEN] });
+    const engine = new OllamaEngine({ host: server.host });
+    for (const tokens of [0, -1, 4096, 16_384, 40_000, 262_144, Number.NaN, Number.POSITIVE_INFINITY]) {
+      await assert.rejects(engine.raiseContext("qwen3:8b", tokens as 32_768), /no .*-token copy/, String(tokens));
+    }
+    assert.deepEqual(
+      server.requests.filter((request) => request.path === "/api/create"),
+      [],
+    );
   });
 
   it("measures a model Ollama has not loaded by loading it, and reads a loaded or configured one as it is", async () => {

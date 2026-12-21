@@ -2089,6 +2089,8 @@ export default {
   "Its own scene": "Escena propia",
   "Its packages aren’t installed yet — “{install}” runs on one press.":
     "Sus paquetes aún no están instalados: “{install}” se ejecuta con un clic.",
+  "Get {name}": "Descargar {name}",
+  "{tool} isn’t installed on this computer.": "{tool} no está instalado en este equipo.",
   "Its packages aren’t installed yet.": "Sus paquetes aún no están instalados.",
   "Its project didn’t go, so no one can remix it yet.":
     "Su proyecto no se envió, así que aún nadie puede hacerle un remix.",
@@ -3390,6 +3392,8 @@ export default {
   "Select and copy the theme below.": "Selecciona y copia el tema de abajo.",
   "Select {name}": "Seleccionar {name}",
   "Selected part": "Parte seleccionada",
+  "There's nothing to export yet. Describe your game in the chat, and export it once it's built.":
+    "Todavía no hay nada que exportar. Describe tu juego en el chat y expórtalo cuando esté hecho.",
   "Selected public path is missing or unreadable: {path}":
     "La ruta pública elegida no existe o no se puede leer: {path}",
   "Selected step": "Paso seleccionado",
@@ -5344,6 +5348,9 @@ export default {
   "{amount} more needed": "Te faltan {amount}",
   "{app} settings": "Ajustes de {app}",
   "{brand} doesn’t share limits for this plan": "{brand} no comparte los límites de este plan",
+  "{brand} isn’t installed yet": "{brand} aún no está instalado",
+  "Install it below. Your message sends as soon as you’re signed in.":
+    "Instálalo abajo. Tu mensaje se enviará en cuanto inicies sesión.",
   "{brand} is signed out": "{brand} cerró sesión",
   "{brand} plan": "Plan {brand}",
   "{brand} {plan} plan": "Plan {brand} {plan}",
@@ -6291,7 +6298,13 @@ export default {
   "Genex can copy {model} to run with a 32K context. The copy shares its files, so nothing is downloaded.":
     "Genex puede copiar {model} para que funcione con un contexto de 32K. La copia comparte sus archivos, así que no se descarga nada.",
   "Ollama is unavailable": "Ollama no está disponible",
-  "Raise context to 32K": "Subir contexto a 32K",
+  "Raise context to {size}K": "Subir contexto a {size}K",
+  "Genex can copy {model} to run with a {size}K context. The copy shares its files, so nothing is downloaded, but a context this large takes more memory and can run slower.":
+    "Genex puede copiar {model} para que funcione con un contexto de {size}K. La copia comparte sus archivos, así que no se descarga nada, pero un contexto tan grande usa más memoria y puede ir más lento.",
+  "{model} keeps the {current}K context it was copied with, so Ollama's own context setting does not change it. Genex can copy it to run with {size}K instead. Nothing is downloaded, but a larger context takes more memory and can run slower.":
+    "{model} conserva el contexto de {current}K con el que se copió, así que el ajuste de contexto de Ollama no lo cambia. Genex puede copiarlo para que funcione con {size}K. No se descarga nada, pero un contexto mayor usa más memoria y puede ir más lento.",
+  "{model} already runs with all the context it holds ({tokens, number} tokens). Pick a model with a larger context.":
+    "{model} ya funciona con todo el contexto que admite ({tokens, number} tokens). Elige un modelo con un contexto mayor.",
   "Raising…": "Subiendo…",
   "The chat now uses {model}. Send your message again.": "El chat ahora usa {model}. Envía tu mensaje otra vez.",
   "Couldn’t send the project to Genex: {error}": "No se pudo enviar el proyecto a Genex: {error}",
@@ -7318,6 +7331,7 @@ export default {
     "Un modelo local está respondiendo en un chat o build. Borra el modelo cuando termine.",
   "Download Inkling 2 Mini in Settings › Local Models.": "Descarga Inkling 2 Mini en Ajustes › Modelos locales.",
   "Download Inkling 2 Mini to build locally": "Descarga Inkling 2 Mini para crear en local",
+  "{model} installed · starts on demand": "{model} instalado · se inicia cuando hace falta",
   "Inkling 2 Mini installed · starts on demand": "Inkling 2 Mini instalado · se inicia cuando hace falta",
   "Local models need an Apple Silicon Mac or a 64-bit Windows or Linux PC":
     "Los modelos locales necesitan un Mac con Apple Silicon o un PC de 64 bits con Windows o Linux",

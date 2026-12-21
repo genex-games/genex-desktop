@@ -35,7 +35,7 @@ import {
   turnFailure,
 } from "../../src/shared/engine-requests.ts";
 import { isHostMethod } from "../../src/shared/harness-api.ts";
-import { turnFailureOf } from "../../src/harness-seed/loop/turn-record.ts";
+import { turnFailureOf, withTurnFailure } from "../../src/harness-seed/loop/turn-record.ts";
 import { studioErrorVocabularies, ToastFailure } from "../../src/shared/error-codes.ts";
 import { CodedError, errorCode, errorCodeIn } from "../../src/shared/errors.ts";
 import { type EventData, type EventEnvelope, EventKind } from "../../src/shared/event-log.ts";
@@ -832,7 +832,9 @@ describe("phase 2 analytics: a chat says how it failed", () => {
         {
           type: EventKind.TurnEnded,
           status: TurnStatus.Error,
-          metadata: { harnessFailure: { code: TurnFailureCode.ContextTooSmall, name: "Error" } },
+          metadata: {
+            harnessFailure: { code: TurnFailureCode.ContextTooSmall, name: "Error", contextNeeded: 65_536 },
+          },
         },
         T0 + 150,
       ),
@@ -841,6 +843,29 @@ describe("phase 2 analytics: a chat says how it failed", () => {
     assert.equal(turn?.failure_code, TurnFailureCode.ContextTooSmall);
     assert.equal(turn?.error_name, "Error");
     assert.equal(turn?.failure_kind, undefined, "the model was never asked");
+    assert.equal(turn?.context_needed, 65_536, "how much context the refusal said the turn needs");
+
+    // Only a refusal for a small context says how much it needs, in tokens a model could have.
+    const tooSmall = withTurnFailure(new Error("too small"), TurnFailureCode.ContextTooSmall, {
+      contextNeeded: 32_768,
+    });
+    assert.deepEqual(turnFailureOf(tooSmall), {
+      code: TurnFailureCode.ContextTooSmall,
+      name: "Error",
+      contextNeeded: 32_768,
+    });
+    const elsewhere = Object.assign(new Error("full"), { turnFailure: TurnFailureCode.ContextFull, contextNeeded: 9 });
+    assert.equal(turnFailureOf(elsewhere).contextNeeded, undefined);
+    for (const contextNeeded of [0, -1, 1.5, "65536", 1e12, Number.NaN])
+      assert.equal(
+        harnessTurnFailure({ code: TurnFailureCode.ContextTooSmall, contextNeeded }, isHostMethod)?.contextNeeded,
+        undefined,
+        String(contextNeeded),
+      );
+    assert.equal(
+      harnessTurnFailure({ code: TurnFailureCode.HostCall, contextNeeded: 65_536 }, isHostMethod)?.contextNeeded,
+      undefined,
+    );
 
     // Hostile records: words, paths or a Node code where a code, a method or a type goes.
     for (const hostile of HOSTILE) {

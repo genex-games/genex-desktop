@@ -6,6 +6,7 @@ import type { ProviderUsageService } from "../core/provider-usage.ts";
 import { isManagedModelId } from "../../substrate/bonsai/manifest.ts";
 import { BonsaiEngine } from "../../substrate/engines/bonsai.ts";
 import { LocalServerEngine } from "../../substrate/engines/local-server.ts";
+import { pullRefusalOf } from "../../substrate/engines/ollama.ts";
 import { sanitizeModelOverride } from "../../substrate/local-server/settings.ts";
 import { detectHardware, fitFor } from "../../substrate/hardware.ts";
 import { lookupOllamaModel } from "../../substrate/ollama-registry.ts";
@@ -14,11 +15,17 @@ import type { SubscriptionEngine } from "../login-controllers.ts";
 import type { OpenRouterLogin } from "../openrouter-login.ts";
 import type { IpcHandle } from "./registrar.ts";
 import { CodedError, errorCodeIn, errorMessage } from "../../shared/errors.ts";
-import { ModelInstallProblem, ModelPullProblem, ModelPullStatus } from "../../shared/model-install.ts";
+import {
+  ModelInstallProblem,
+  ModelPullProblem,
+  ModelPullStatus,
+  OllamaPullRefusal,
+} from "../../shared/model-install.ts";
 import { EngineFailureKind } from "../../shared/engine-requests.ts";
 import { EngineError } from "../../substrate/engines/types.ts";
 import { t } from "../../shared/i18n.ts";
 import { EngineId } from "../../shared/providers.ts";
+import { isRaisedContextSize, RAISED_CONTEXT_TOKENS } from "../../shared/ollama-context.ts";
 import type { EngineStatus } from "../../shared/engine-descriptor.ts";
 
 /** The engines whose model list Settings may ask to refresh. */
@@ -56,10 +63,14 @@ const isApiKeyEngine = (engine: unknown): engine is ApiKeyEngine =>
  * Why a local model request from the renderer is refused. The functions are words the person reads
  * in Settings; `unknownProvider` and `noModel` answer only a malformed call from our own renderer.
  */
-/** Why an Ollama pull failed: the server gone or unable, a refusal it answered, or a stream cut short. */
-function pullProblem(err: unknown): ModelPullProblem {
+/**
+ * Why an Ollama pull failed: the server gone or unable, a stream cut short, or a refusal it
+ * answered, named by why it refused (`OllamaPullRefusal`).
+ */
+function pullProblem(err: unknown): ModelPullProblem | OllamaPullRefusal {
   if (!(err instanceof EngineError)) return ModelPullProblem.Interrupted;
-  return err.kind === EngineFailureKind.Unavailable ? ModelPullProblem.Unavailable : ModelPullProblem.Refused;
+  if (err.kind === EngineFailureKind.Unavailable) return ModelPullProblem.Unavailable;
+  return pullRefusalOf(err) ?? OllamaPullRefusal.Other;
 }
 
 const MESSAGE = {
@@ -70,6 +81,7 @@ const MESSAGE = {
   noModel: "Name the model",
   cannotRemove: () => t("This model cannot be deleted here"),
   cannotRaise: () => t("Ollama is unavailable"),
+  unknownSize: "Name a context Raise context makes",
 } as const;
 
 export interface ModelsIpcDeps {
@@ -198,8 +210,10 @@ function registerLocalModelIpc(
     const model = payload?.model;
     if (typeof model !== "string" || !model) throw new Error(MESSAGE.noModel);
     const engine = core.engines.has(EngineId.Ollama) ? core.engines.get(EngineId.Ollama) : null;
+    const tokens = payload?.tokens === undefined ? RAISED_CONTEXT_TOKENS : payload.tokens;
+    if (!isRaisedContextSize(tokens)) throw new Error(MESSAGE.unknownSize);
     if (!engine?.raiseContext) throw new Error(MESSAGE.cannotRaise());
-    const copy = await engine.raiseContext(model);
+    const copy = await engine.raiseContext(model, tokens);
     pushUiEvent({ type: UiEvent.EnginesChanged, payload: { engine: EngineId.Ollama } });
     return copy;
   });

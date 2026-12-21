@@ -417,6 +417,43 @@ describe("building a game the user owns", () => {
     assert.deepEqual(servedAfterBuild(first, { fallback: false }), { dir: first.output!, stale: false });
   });
 
+  it("says which program a build could not find, and asks nothing when the build failed on its own", async () => {
+    const dir = await gameRepo("omarchy");
+    await rm(path.join(dir, "node_modules"), { recursive: true, force: true });
+    const root = path.join(await tmpDir("studio-shadow-"), "builds");
+    const asked: string[][] = [];
+    const missingTool = async (needed: string[]) => {
+      asked.push(needed);
+      return {
+        tool: "npm" as const,
+        installCommands: [{ manager: "pacman" as const, command: "sudo pacman -S npm" }],
+        page: null,
+      };
+    };
+    const notFound = fakeRunner({ code: 127, stderr: "sh: line 1: npm: command not found" });
+    const builds = new GameBuilds({ root, run: notFound.run, missingTool });
+    const outcome = await builds.ensure({ project: "omarchy", dir, shape: VITE_SHAPE });
+    assert.equal(outcome.problem?.needsInstall, true);
+    assert.deepEqual(outcome.problem?.missingTool, {
+      tool: "npm",
+      installCommands: [{ manager: "pacman", command: "sudo pacman -S npm" }],
+      page: null,
+    });
+    assert.deepEqual(asked, [["node", "npm"]]);
+
+    // A remix installs with npm whatever its lockfile says, so npm is asked for under a pnpm build too.
+    const remix = new GameBuilds({ root, run: notFound.run, missingTool });
+    const pnpmShape = { ...VITE_SHAPE, build: "pnpm run build", install: "pnpm install" };
+    await remix.ensure({ project: "remix", dir, shape: pnpmShape, guarded: true });
+    assert.deepEqual(asked.at(-1), ["node", "pnpm", "npm"]);
+
+    await writeFile(path.join(dir, "src", "main.ts"), "export const game = broken;\n");
+    const typeError = new GameBuilds({ root, run: fakeRunner({ code: 2, stderr: "error TS2304" }).run, missingTool });
+    const broken = await typeError.ensure({ project: "omarchy", dir, shape: VITE_SHAPE });
+    assert.equal(broken.problem?.missingTool, undefined, "a build that ran and failed lacks nothing");
+    assert.equal(asked.length, 2);
+  });
+
   it("builds a worktree the app made where it stands, and serves a no-build game's own output", async () => {
     const dir = await gameRepo("worktree");
     const root = path.join(await tmpDir("studio-shadow-"), "builds");

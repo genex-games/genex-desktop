@@ -40,7 +40,8 @@ export type ModelPullStatus = (typeof ModelPullStatus)[keyof typeof ModelPullSta
 
 /**
  * Why an Ollama model's download failed (`ModelPullProgress.problem`), and its IPC failure's code; a
- * managed install's failure names its `ModelInstallProblem` instead. Never rename a value.
+ * refusal's code names its `OllamaPullRefusal`, and a managed install's failure its
+ * `ModelInstallProblem`, instead. Never rename a value.
  */
 export const ModelPullProblem = {
   /** The model server did not answer, or said it cannot serve. */
@@ -51,6 +52,35 @@ export const ModelPullProblem = {
   Interrupted: "interrupted",
 } as const;
 export type ModelPullProblem = (typeof ModelPullProblem)[keyof typeof ModelPullProblem];
+
+/**
+ * Why Ollama refused a download, read from the words it answered with (it sends no code): the
+ * IPC failure's code of a `ModelPullProblem.Refused` download, so analytics can tell refusals
+ * apart without Ollama's words. Never rename a value.
+ */
+export const OllamaPullRefusal = {
+  /** No such model or tag in Ollama's library. */
+  UnknownModel: "pull_unknown_model",
+  /** The model needs a newer Ollama than the one installed. */
+  NeedsNewerOllama: "pull_needs_newer_ollama",
+  /** The disk Ollama keeps its models on is full. */
+  DiskFull: "pull_disk_full",
+  /** A downloaded file did not match its digest. */
+  DigestMismatch: "pull_digest_mismatch",
+  /** Ollama could not write, rename or open its own files (denied, or held by another program). */
+  FileAccess: "pull_file_access",
+  /** The registry's certificate was not trusted (often a proxy or antivirus in the middle). */
+  Certificate: "pull_certificate",
+  /** Ollama could not reach the registry or its storage: a name lookup, a connection or a timeout failed. */
+  Network: "pull_network",
+  /** The registry refused Ollama's request (401, 403 or 429). */
+  RegistryDenied: "pull_registry_denied",
+  /** Ollama said the model's name is not a name. */
+  InvalidName: "pull_invalid_name",
+  /** Anything else Ollama said. */
+  Other: "pull_other",
+} as const;
+export type OllamaPullRefusal = (typeof OllamaPullRefusal)[keyof typeof OllamaPullRefusal];
 
 export interface ModelInstallJob {
   id: string;

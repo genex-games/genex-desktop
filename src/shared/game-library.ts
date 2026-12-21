@@ -111,6 +111,8 @@ export type AdoptFailure = (typeof AdoptFailure)[keyof typeof AdoptFailure];
 
 /** Why an export of a game's public copy stopped, as its code across IPC beside the words. */
 export const ExportRefusal = {
+  /** A template game with no page yet: New game made it and nothing has been built in it. */
+  NothingBuilt: "export_nothing_built",
   NeedsBuild: "export_needs_build",
   BuildFailed: "export_build_failed",
   FilesUndeclared: "export_files_undeclared",

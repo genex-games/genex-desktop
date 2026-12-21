@@ -16,7 +16,7 @@ import { UiEvent } from "../../shared/ui-events.ts";
 import { describeUnknownImage, sniffImage } from "../../substrate/image-sniff.ts";
 import type { CoreInternals, StudioCore } from "../studio-core.ts";
 import { type GameThreadMeta, isGameThreadWithoutGame } from "../core/game-threads.ts";
-import { startHeldInPlan } from "../core/project-tools.ts";
+import { showDesign, startHeldInPlan } from "../core/project-tools.ts";
 import { withEditorPlay } from "../core/editor-play-session.ts";
 import { isBelow, throughClaudeFolder, throughGitFolder } from "../../substrate/paths.ts";
 
@@ -78,6 +78,12 @@ export function gameRpc(core: StudioCore, x: CoreInternals) {
     [HostMethod.GameStart]: async (p) =>
       (await startHeldInPlan(core, x, p.project, p.threadId)) ??
       x.readyProject(await core.games.start(p.project, p.starter)),
+    // A local model's `show_design`: the same board, answer and chat card as a coding CLI's chat
+    // session gets; the card goes only to a chat of this game (`showDesign` checks the thread).
+    [HostMethod.GameShowDesign]: async (p) => {
+      const { project, threadId, ...args } = p;
+      return showDesign(core, args, { project, threadId });
+    },
     // No `game.adopt` here (ARCH-1): adopting a folder widens the sandbox, so it is the user's
     // Open Game sheet's to do (`adoptProject`), never the agent-editable harness's.
     [HostMethod.GameValidate]: async (p) => core.games.validate(p.project),

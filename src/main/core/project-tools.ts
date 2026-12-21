@@ -175,9 +175,14 @@ export async function pluginsSuggest(
  * `show_design`: the design board's answer, and, for a page it showed from the game's own chat,
  * that page's card in the chat (`design_shown`): its file, its title and the agent's note. It
  * writes none of the game's files (`choose` keeps its offer in the board's own marks file, as the
- * person's moves are kept), so Plan mode lets it run.
+ * person's moves are kept), so Plan mode lets it run. A local model's chat calls it through the
+ * harness (`game.showDesign`).
  */
-async function showDesign(core: StudioCore, args: Record<string, unknown>, call: ProjectToolCall): Promise<string> {
+export async function showDesign(
+  core: StudioCore,
+  args: Record<string, unknown>,
+  call: ProjectToolCall,
+): Promise<string> {
   const { threadId, project } = call;
   const said = await announceDesign(core, project, args);
   const namesNoPage = args.page === undefined || args.page === null || args.page === "";

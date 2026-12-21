@@ -14,7 +14,7 @@ const CHILD_TIMEOUT_MS = 15_000;
 const REPLY = fileURLToPath(new URL("../fixtures/srt-acl-reply.mjs", import.meta.url));
 const HANG = fileURLToPath(new URL("../fixtures/srt-acl-hang.mjs", import.meta.url));
 const SYNC_DEADLINES = fileURLToPath(new URL("../fixtures/srt-acl-deadline.mjs", import.meta.url));
-/** How long srt-win may take over an ACL call or the egress check: two minutes, for a slow disk or an antivirus scan. */
+/** How long srt-win may take over an ACL call, the dependency check or the egress check: two minutes, for a slow disk or an antivirus scan. */
 const SRT_WIN_DEADLINE_MS = 2 * MINUTE_MS;
 const require = createRequire(import.meta.url);
 const dist = path.join(path.dirname(require.resolve("@anthropic-ai/sandbox-runtime/package.json")), "dist");
@@ -163,7 +163,7 @@ describe("async Windows ACL cleanup transport", () => {
   });
 });
 
-describe("srt-win gets two minutes for the session release and the egress check", () => {
+describe("srt-win gets two minutes for the session release, the dependency check and the egress check", () => {
   it("gives srt-win two minutes for each synchronous revoke and restore", async () => {
     const { stdout } = await run(process.execPath, ["--experimental-test-module-mocks", SYNC_DEADLINES], {
       timeout: CHILD_TIMEOUT_MS,
@@ -175,11 +175,15 @@ describe("srt-win gets two minutes for the session release and the egress check"
     });
   });
 
-  it("stops a silent srt-win at two minutes, not before, on each async release and the egress check", async (t) => {
+  // Feedback cmxwkeqa, 12-21: the start's dependency check (`user status`, `wfp status`) had 15 s,
+  // and a slow PC's `wfp status` ran past it, so the agents did not start.
+  it("stops a silent srt-win at two minutes, not before, on each async release and check", async (t) => {
     const opts = { sandboxUserSid: "fixture-sid", srtWin: { exe: process.execPath, prependArgs: [HANG] } };
     const calls = {
       revoke: () => release("revoke", opts),
       restore: () => release("restore", opts),
+      userStatus: () => windows.getWindowsSandboxUserStatusAsync({ srtWin: opts.srtWin }),
+      wfpStatus: () => windows.getWindowsWfpStatusAsync({ srtWin: opts.srtWin }),
       egress: () => windows.verifyWindowsWfpEgress({ target: "127.0.0.1:9", srtWin: opts.srtWin }),
     };
     const kill = t.mock.method(ChildProcess.prototype, "kill");
@@ -194,7 +198,7 @@ describe("srt-win gets two minutes for the session release and the egress check"
       assert.equal(kill.mock.callCount(), 0, `${verb}: srt-win still has its time`);
       t.mock.timers.tick(1);
       assert.equal(kill.mock.callCount(), 1, `${verb}: srt-win is stopped at the deadline`);
-      // An egress check that ran out of time fails the start; a revoke or restore stays best effort.
+      // A check that ran out of time fails the start; a revoke or restore stays best effort.
       const expected = verb === "revoke" || verb === "restore" ? null : "srt_win_timeout";
       assert.equal(await outcome, expected, verb);
     }

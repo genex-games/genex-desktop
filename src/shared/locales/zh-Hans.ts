@@ -1917,6 +1917,8 @@ export default {
     "它的文件在你的游戏文件夹中，等待主智能体使用。",
   "Its own scene": "独立场景",
   "Its packages aren’t installed yet — “{install}” runs on one press.": "依赖包还没安装——点一下即可运行“{install}”。",
+  "Get {name}": "获取 {name}",
+  "{tool} isn’t installed on this computer.": "此电脑上未安装 {tool}。",
   "Its packages aren’t installed yet.": "依赖包尚未安装。",
   "Its project didn’t go, so no one can remix it yet.": "项目没有发送成功，所以暂时没人能改编它。",
   "Its project is too big to remix: Genex keeps up to 100 GB and 50,000 files.":
@@ -3161,6 +3163,8 @@ export default {
   "Select and copy the theme below.": "请选中并复制下方的主题。",
   "Select {name}": "选择 {name}",
   "Selected part": "选中的部分",
+  "There's nothing to export yet. Describe your game in the chat, and export it once it's built.":
+    "还没有可以导出的内容。先在聊天里描述你的游戏，做好后再导出。",
   "Selected public path is missing or unreadable: {path}": "所选公开路径不存在或无法读取：{path}",
   "Selected step": "选中的步骤",
   "Self-improvement": "自我改进",
@@ -4988,6 +4992,8 @@ export default {
   "{amount} more needed": "还需 {amount}",
   "{app} settings": "{app} 设置",
   "{brand} doesn’t share limits for this plan": "{brand} 不提供此方案的额度",
+  "{brand} isn’t installed yet": "{brand} 还没有安装",
+  "Install it below. Your message sends as soon as you’re signed in.": "在下方安装。你登录后消息会立刻发送。",
   "{brand} is signed out": "{brand} 已退出登录",
   "{brand} plan": "{brand} 套餐",
   "{brand} {plan} plan": "{brand} {plan} 套餐",
@@ -5862,7 +5868,13 @@ export default {
   "Genex can copy {model} to run with a 32K context. The copy shares its files, so nothing is downloaded.":
     "Genex 可以复制 {model}，让它以 32K 上下文运行。副本共用同一份文件，不会下载任何内容。",
   "Ollama is unavailable": "Ollama 不可用",
-  "Raise context to 32K": "将上下文提升到 32K",
+  "Raise context to {size}K": "将上下文提升到 {size}K",
+  "Genex can copy {model} to run with a {size}K context. The copy shares its files, so nothing is downloaded, but a context this large takes more memory and can run slower.":
+    "Genex 可以复制 {model}，让它以 {size}K 上下文运行。副本共用同样的文件，因此无需下载，但这么大的上下文会占用更多内存，运行可能更慢。",
+  "{model} keeps the {current}K context it was copied with, so Ollama's own context setting does not change it. Genex can copy it to run with {size}K instead. Nothing is downloaded, but a larger context takes more memory and can run slower.":
+    "{model} 保留复制时的 {current}K 上下文，因此 Ollama 自身的上下文设置不会改变它。Genex 可以改为以 {size}K 复制它。无需下载，但上下文越大占用内存越多，运行可能更慢。",
+  "{model} already runs with all the context it holds ({tokens, number} tokens). Pick a model with a larger context.":
+    "{model} 已在使用它能容纳的全部上下文（{tokens, number} 个 token）。请选择上下文更大的模型。",
   "Raising…": "正在提升…",
   "The chat now uses {model}. Send your message again.": "对话现在使用 {model}。请再发送一次消息。",
   "Couldn’t send the project to Genex: {error}": "无法把项目发送到 Genex：{error}",
@@ -6830,6 +6842,7 @@ export default {
     "本地模型正在回复对话或构建。请等它完成后再删除模型。",
   "Download Inkling 2 Mini in Settings › Local Models.": "请在“设置 › 本地模型”中下载 Inkling 2 Mini。",
   "Download Inkling 2 Mini to build locally": "下载 Inkling 2 Mini 即可在本地构建",
+  "{model} installed · starts on demand": "{model} 已安装 · 按需启动",
   "Inkling 2 Mini installed · starts on demand": "Inkling 2 Mini 已安装 · 按需启动",
   "Local models need an Apple Silicon Mac or a 64-bit Windows or Linux PC":
     "本地模型需要搭载 Apple 芯片的 Mac，或 64 位 Windows / Linux 电脑",

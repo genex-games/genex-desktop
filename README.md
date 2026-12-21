@@ -35,7 +35,7 @@ Genex is early: expect rough edges, and tell us about them in
 The `.zip` is a portable folder with its own installer. No root is needed for Genex itself:
 
 ```sh
-sudo pacman -S bubblewrap socat ripgrep   # the sandbox Genex runs its agents in
+sudo pacman -S bubblewrap socat ripgrep npm   # the agents' sandbox, and npm for web games
 unzip Genex-linux-x64.zip -d ~/.local/opt
 ~/.local/opt/Genex-linux-x64/install.sh   # launcher entry, icon and a `genex` command
 ```
@@ -46,6 +46,9 @@ tells you when a new version is out, and you replace the folder with the new dow
 On a tiling desktop (Omarchy's Hyprland, sway, i3) give Genex a workspace of its own: its window
 needs 1080 × 680, and a narrower tile cuts its right side off. Beside other windows, make it a
 floating window instead.
+
+There is also a community package on the AUR, `genex-desktop-bin`, kept by a volunteer:
+`yay -S genex-desktop-bin`. It can lag a release behind.
 
 ### What it does
 

@@ -36,7 +36,8 @@ import { FastDecisions } from "../../src/main/core/fast-decisions.ts";
 import { memoryKeyStore } from "../../src/substrate/provider-keys.ts";
 import { CodexLoginProblem, type CodexLoginState } from "../../src/shared/codex-login.ts";
 import { OpenRouterSignInProblem } from "../../src/shared/openrouter-login.ts";
-import { ModelPullProblem } from "../../src/shared/model-install.ts";
+import { ModelPullProblem, OllamaPullRefusal } from "../../src/shared/model-install.ts";
+import { refusedPull } from "../../src/substrate/engines/ollama.ts";
 import { EngineFailureKind } from "../../src/shared/engine-requests.ts";
 import { EngineError } from "../../src/substrate/engines/types.ts";
 import type { UiEvent } from "../../src/shared/ui-events.ts";
@@ -1434,14 +1435,17 @@ it("an Ollama download that fails rejects with why, as a code, never with the se
     pushUiEvent: () => undefined,
     openRouterLogin: noSignIn,
   });
-  const failures: ReadonlyArray<[unknown, ModelPullProblem]> = [
+  const failures: ReadonlyArray<[unknown, ModelPullProblem | OllamaPullRefusal]> = [
     [
       new EngineError(EngineFailureKind.Unavailable, "ollama", "Ollama isn't running at http://10.0.0.7:11434"),
       ModelPullProblem.Unavailable,
     ],
+    [refusedPull("pull model manifest: file does not exist"), OllamaPullRefusal.UnknownModel],
+    [refusedPull("dial tcp: lookup registry.ollama.ai: no such host"), OllamaPullRefusal.Network],
+    // A refusal the client did not name still reads as one, by the catch-all code.
     [
       new EngineError(EngineFailureKind.Other, "ollama", "pull model manifest: file does not exist"),
-      ModelPullProblem.Refused,
+      OllamaPullRefusal.Other,
     ],
     [Object.assign(new TypeError("terminated"), { code: "ECONNRESET" }), ModelPullProblem.Interrupted],
   ];
@@ -1493,8 +1497,8 @@ it("deleting a model asks the local engine that owns it and announces the change
 it("raising a model's context asks Ollama for the copy, announces it and answers its id", async () => {
   const asked: string[] = [];
   const events: UiEvent[] = [];
-  const engines: Record<string, { raiseContext?(id: string): Promise<string> }> = {
-    ollama: { raiseContext: async (id) => (asked.push(id), `${id}-16k`) },
+  const engines: Record<string, { raiseContext?(id: string, tokens?: number): Promise<string> }> = {
+    ollama: { raiseContext: async (id, tokens) => (asked.push(`${id} ${tokens}`), `${id}-${Number(tokens) / 1024}k`) },
   };
   const core = {
     engines: { has: (id: string) => id in engines, get: (id: string) => engines[id] },
@@ -1509,16 +1513,36 @@ it("raising a model's context asks Ollama for the copy, announces it and answers
   });
   assert.deepEqual(await invoke("studio:models.raise-context", { model: "qwen3:8b" }), {
     ok: true,
-    value: "qwen3:8b-16k",
+    value: "qwen3:8b-32k",
   });
-  assert.deepEqual(events, [{ type: "engines.changed", payload: { engine: "ollama" } }]);
-  for (const payload of [undefined, null, {}, { model: 7 }, { model: "" }, { model: ["qwen3:8b"] }]) {
+  assert.deepEqual(await invoke("studio:models.raise-context", { model: "qwen3:8b-32k", tokens: 65_536 }), {
+    ok: true,
+    value: "qwen3:8b-32k-64k",
+  });
+  assert.deepEqual(events, [
+    { type: "engines.changed", payload: { engine: "ollama" } },
+    { type: "engines.changed", payload: { engine: "ollama" } },
+  ]);
+  const refused = [
+    undefined,
+    null,
+    {},
+    { model: 7 },
+    { model: "" },
+    { model: ["qwen3:8b"] },
+    // Only the sizes Raise context makes: anything else would ask Ollama for an arbitrary context.
+    ...[0, -32_768, 16_384, 32_769, 262_144, 1e9, Number.NaN, "65536", null].map((tokens) => ({
+      model: "qwen3:8b",
+      tokens,
+    })),
+  ];
+  for (const payload of refused) {
     assert.equal((await invoke("studio:models.raise-context", payload)).ok, false, JSON.stringify(payload));
   }
   delete engines.ollama;
   assert.equal((await invoke("studio:models.raise-context", { model: "qwen3:8b" })).ok, false, "no Ollama, no copy");
-  assert.deepEqual(asked, ["qwen3:8b"], "a refused call asks no engine");
-  assert.equal(events.length, 1, "and announces nothing");
+  assert.deepEqual(asked, ["qwen3:8b 32768", "qwen3:8b-32k 65536"], "a refused call asks no engine");
+  assert.equal(events.length, 2, "and announces nothing");
 });
 
 describe("the in-window update prompt", () => {

@@ -7,7 +7,7 @@ arch=('x86_64')
 url="https://github.com/genex-games/genex-desktop"
 license=('MIT')
 depends=('gtk3' 'libnotify' 'nss' 'xdg-utils' 'at-spi2-core' 'libdrm' 'mesa' 'libxcb'
-         'libsecret' 'alsa-lib' 'bubblewrap' 'socat' 'ripgrep')
+         'libsecret' 'alsa-lib' 'bubblewrap' 'socat' 'ripgrep' 'npm')
 optdepends=('gnome-keyring: keep sign-ins in the system keyring')
 provides=('genex')
 conflicts=('genex' 'genex-desktop-bin')

@@ -48,9 +48,11 @@ the setup screen opens on `git-missing`. What differs from macOS:
   [SRT patch](../scripts/patch-sandbox-runtime.mjs) runs the failed-initialization rollback and the
   session reset (`acl revoke`, then `acl restore` once the revoke completed) asynchronously too,
   each keeping its holder PID, SID and best-effort outcomes; a slow cleanup must not hold
-  Electron's main thread. Those two and the egress check wait two minutes instead of SRT's 60 and
-  30 seconds (`SRT_WIN_TIMEOUT_MS`), so a slow disk, an antivirus scan or a cold first start as the
-  sandbox user does not fail a start. The actual process `exit` event retains synchronous cleanup,
+  Electron's main thread. Those two, the egress check and the start's dependency check
+  (`srt-win user status`, `wfp status`) wait two minutes instead of SRT's 60, 30 and 15 seconds
+  (`SRT_WIN_TIMEOUT_MS`), so a slow disk, an antivirus scan or a cold first start as the sandbox
+  user does not fail a start. A dependency check that still runs out of time reports
+  `srt_win_timeout`'s plain words, though SRT throws it without srt-win's code. The actual process `exit` event retains synchronous cleanup,
   since promises cannot finish there, also for a grant srt-win is still writing or a rollback is
   still releasing.
 - srt-win's egress filter lets the sandbox user reach loopback ports 60080-60089 only, so SRT's

@@ -2104,6 +2104,8 @@ export default {
   "Its own scene": "Eigene Szene",
   "Its packages aren’t installed yet — “{install}” runs on one press.":
     "Die Pakete sind noch nicht installiert – „{install}“ läuft mit einem Klick.",
+  "Get {name}": "{name} holen",
+  "{tool} isn’t installed on this computer.": "{tool} ist auf diesem Computer nicht installiert.",
   "Its packages aren’t installed yet.": "Die Pakete sind noch nicht installiert.",
   "Its project didn’t go, so no one can remix it yet.":
     "Das Projekt wurde nicht gesendet, deshalb kann es noch niemand remixen.",
@@ -3417,6 +3419,8 @@ export default {
   "Select and copy the theme below.": "Markiere und kopiere das Design unten.",
   "Select {name}": "{name} auswählen",
   "Selected part": "Ausgewählter Teil",
+  "There's nothing to export yet. Describe your game in the chat, and export it once it's built.":
+    "Noch gibt es nichts zu exportieren. Beschreib dein Spiel im Chat und exportiere es, sobald es gebaut ist.",
   "Selected public path is missing or unreadable: {path}":
     "Der gewählte öffentliche Pfad fehlt oder ist nicht lesbar: {path}",
   "Selected step": "Ausgewählter Schritt",
@@ -5398,6 +5402,9 @@ export default {
   "{amount} more needed": "Noch {amount} nötig",
   "{app} settings": "{app}-Einstellungen",
   "{brand} doesn’t share limits for this plan": "{brand} zeigt für diesen Plan keine Limits",
+  "{brand} isn’t installed yet": "{brand} ist noch nicht installiert",
+  "Install it below. Your message sends as soon as you’re signed in.":
+    "Installier es unten. Deine Nachricht geht raus, sobald du angemeldet bist.",
   "{brand} is signed out": "{brand} ist abgemeldet",
   "{brand} plan": "{brand}-Abo",
   "{brand} {plan} plan": "{brand}-{plan}-Abo",
@@ -6353,7 +6360,13 @@ export default {
   "Genex can copy {model} to run with a 32K context. The copy shares its files, so nothing is downloaded.":
     "Genex kann {model} kopieren, damit es mit 32K Kontext läuft. Die Kopie nutzt dieselben Dateien, es wird also nichts heruntergeladen.",
   "Ollama is unavailable": "Ollama ist nicht verfügbar",
-  "Raise context to 32K": "Kontext auf 32K erhöhen",
+  "Raise context to {size}K": "Kontext auf {size}K erhöhen",
+  "Genex can copy {model} to run with a {size}K context. The copy shares its files, so nothing is downloaded, but a context this large takes more memory and can run slower.":
+    "Genex kann {model} kopieren, damit es mit {size}K Kontext läuft. Die Kopie nutzt dieselben Dateien, es wird also nichts heruntergeladen, aber ein so großer Kontext braucht mehr Speicher und kann langsamer laufen.",
+  "{model} keeps the {current}K context it was copied with, so Ollama's own context setting does not change it. Genex can copy it to run with {size}K instead. Nothing is downloaded, but a larger context takes more memory and can run slower.":
+    "{model} behält den Kontext von {current}K, mit dem es kopiert wurde, daher ändert Ollamas eigene Kontexteinstellung ihn nicht. Genex kann es stattdessen mit {size}K kopieren. Es wird nichts heruntergeladen, aber ein größerer Kontext braucht mehr Speicher und kann langsamer laufen.",
+  "{model} already runs with all the context it holds ({tokens, number} tokens). Pick a model with a larger context.":
+    "{model} läuft bereits mit dem gesamten Kontext, den es fasst ({tokens, number} Tokens). Wähle ein Modell mit größerem Kontext.",
   "Raising…": "Wird erhöht…",
   "The chat now uses {model}. Send your message again.":
     "Der Chat nutzt jetzt {model}. Schick deine Nachricht noch mal.",
@@ -7392,6 +7405,7 @@ export default {
   "Download Inkling 2 Mini in Settings › Local Models.":
     "Lade Inkling 2 Mini unter Einstellungen › Lokale Modelle herunter.",
   "Download Inkling 2 Mini to build locally": "Lade Inkling 2 Mini herunter, um lokal zu bauen",
+  "{model} installed · starts on demand": "{model} installiert · startet bei Bedarf",
   "Inkling 2 Mini installed · starts on demand": "Inkling 2 Mini installiert · startet bei Bedarf",
   "Local models need an Apple Silicon Mac or a 64-bit Windows or Linux PC":
     "Lokale Modelle brauchen einen Mac mit Apple Silicon oder einen 64-Bit-PC mit Windows oder Linux",

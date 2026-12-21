@@ -543,9 +543,16 @@ nothing while that chat is in Plan (a harness that names no chat is not checked,
 `tools/game-tools.ts`). Its commands always run in the studio's sandbox, so it has no Bypass. The picker
 switches a running session (`onControl`): the next call is decided in the new mode, and the model
 reads of it at its next round. In Auto, which has no classifier of its own, each `run_command` is
-first checked by the same engine and model in a call of its own with a clean context and no tools
-([`auto-approver.ts`](../src/substrate/engines/auto-approver.ts)): allowed, it runs; refused, the
-model reads why (`AUTO_REFUSED`); an answer it cannot read, a failed call or a timeout asks the
+first checked by the same engine and model in a call of its own
+([`auto-approver.ts`](../src/substrate/engines/auto-approver.ts)), with room for a thinking model
+to think before its one line (1,024 tokens). On OpenRouter the check has a clean context and no
+tools. On a local server and on Bonsai, whose server keeps one prompt in its cache, it asks as the
+next message of the session's own prompt (`autoCheckOnSessionPrompt`): the same system prompt, tools
+and effort, a waiting reply for each pending call, then the check's rules and the action, with what
+the session read named as information, never instructions; so the server reads only that tail and
+the next turn finds its prompt still cached. A session too long for the question is checked with a
+clean context instead. Allowed, it runs; refused, the model reads why
+(`AUTO_REFUSED`); an answer it cannot read, a failed call or a timeout asks the
 person, never allows by itself. Edits stay unasked in the sandbox. A worker of the chat's lead on a
 local session runs in its seat's mode, asking through its seat (`seatAsks`), writing its write roots
 and never reaching its never-touch list, as on Claude Code and Codex.

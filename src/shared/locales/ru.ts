@@ -2046,6 +2046,8 @@ export default {
   "Its own scene": "Своя сцена",
   "Its packages aren’t installed yet — “{install}” runs on one press.":
     "Пакеты ещё не установлены — «{install}» запускается одним нажатием.",
+  "Get {name}": "Скачать {name}",
+  "{tool} isn’t installed on this computer.": "На этом компьютере нет {tool}.",
   "Its packages aren’t installed yet.": "Пакеты игры ещё не установлены.",
   "Its project didn’t go, so no one can remix it yet.": "Проект не отправился, поэтому ремиксить игру пока нельзя.",
   "Its project is too big to remix: Genex keeps up to 100 GB and 50,000 files.":
@@ -3327,6 +3329,8 @@ export default {
   "Select and copy the theme below.": "Выдели и скопируй тему ниже.",
   "Select {name}": "Выбрать «{name}»",
   "Selected part": "Выбранная часть",
+  "There's nothing to export yet. Describe your game in the chat, and export it once it's built.":
+    "Экспортировать пока нечего. Опиши игру в чате и экспортируй её, когда она будет собрана.",
   "Selected public path is missing or unreadable: {path}": "Выбранный публичный путь не найден или не читается: {path}",
   "Selected step": "Выбранный шаг",
   "Self-improvement": "Самоулучшение",
@@ -5255,6 +5259,9 @@ export default {
   "{amount} more needed": "Не хватает: {amount}",
   "{app} settings": "Настройки {app}",
   "{brand} doesn’t share limits for this plan": "{brand} не показывает лимиты для этого плана",
+  "{brand} isn’t installed yet": "{brand} ещё не установлен",
+  "Install it below. Your message sends as soon as you’re signed in.":
+    "Установи его ниже. Сообщение отправится, как только войдёшь.",
   "{brand} is signed out": "Нужно снова войти в {brand}",
   "{brand} plan": "Тариф {brand}",
   "{brand} {plan} plan": "Тариф {brand} {plan}",
@@ -6244,7 +6251,13 @@ export default {
   "Genex can copy {model} to run with a 32K context. The copy shares its files, so nothing is downloaded.":
     "Genex может сделать копию {model} с контекстом 32K. Копия использует те же файлы, так что ничего не скачивается.",
   "Ollama is unavailable": "Ollama недоступна",
-  "Raise context to 32K": "Поднять контекст до 32K",
+  "Raise context to {size}K": "Поднять контекст до {size}K",
+  "Genex can copy {model} to run with a {size}K context. The copy shares its files, so nothing is downloaded, but a context this large takes more memory and can run slower.":
+    "Genex может скопировать {model} для работы с контекстом {size}K. Копия использует те же файлы, поэтому ничего не скачивается, но такой большой контекст занимает больше памяти и может работать медленнее.",
+  "{model} keeps the {current}K context it was copied with, so Ollama's own context setting does not change it. Genex can copy it to run with {size}K instead. Nothing is downloaded, but a larger context takes more memory and can run slower.":
+    "У {model} остаётся контекст {current}K, с которым её скопировали, поэтому собственная настройка контекста Ollama на неё не действует. Genex может скопировать её с контекстом {size}K. Ничего не скачивается, но больший контекст занимает больше памяти и может работать медленнее.",
+  "{model} already runs with all the context it holds ({tokens, number} tokens). Pick a model with a larger context.":
+    "{model} уже работает со всем контекстом, который вмещает ({tokens, number} токенов). Выбери модель с большим контекстом.",
   "Raising…": "Поднимаю…",
   "The chat now uses {model}. Send your message again.": "Теперь чат работает на {model}. Отправь сообщение ещё раз.",
   "Couldn’t send the project to Genex: {error}": "Не получилось отправить проект в Genex: {error}",
@@ -7273,6 +7286,7 @@ export default {
   "Download Inkling 2 Mini in Settings › Local Models.":
     "Скачай Inkling 2 Mini в разделе «Настройки › Локальные модели».",
   "Download Inkling 2 Mini to build locally": "Скачай Inkling 2 Mini, чтобы собирать игры локально",
+  "{model} installed · starts on demand": "{model} установлена · запускается по запросу",
   "Inkling 2 Mini installed · starts on demand": "Inkling 2 Mini установлена · запускается по запросу",
   "Local models need an Apple Silicon Mac or a 64-bit Windows or Linux PC":
     "Для локальных моделей нужен Mac с Apple Silicon или 64-битный ПК с Windows или Linux",

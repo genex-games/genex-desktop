@@ -311,7 +311,11 @@ describe("a local model's context", () => {
     assert.equal(ended.status, "error", errors.join("\n"));
     assert.equal(loads, 1, "the model is loaded once, as the turn's request would have");
     assert.equal(completions, 0, "nothing is sent to a model that cannot hold the turn");
-    assert.deepEqual(ended.metadata?.harnessFailure, { code: TurnFailureCode.ContextTooSmall, name: "Error" });
+    assert.deepEqual(ended.metadata?.harnessFailure, {
+      code: TurnFailureCode.ContextTooSmall,
+      name: "Error",
+      contextNeeded: 32_768,
+    });
     assert.match(errors.join("\n"), /Ollama runs this model with a 4,096-token context/);
   });
 
@@ -326,7 +330,11 @@ describe("a local model's context", () => {
     const { ended, errors, completions } = await turnWith([{ name: "qwen3.6:27b", context_length: 4096 }]);
     assert.equal(ended.status, "error");
     assert.equal(completions, 0, "nothing is sent to a model that cannot hold the turn, and nothing is compacted");
-    assert.deepEqual(ended.metadata?.harnessFailure, { code: TurnFailureCode.ContextTooSmall, name: "Error" });
+    assert.deepEqual(ended.metadata?.harnessFailure, {
+      code: TurnFailureCode.ContextTooSmall,
+      name: "Error",
+      contextNeeded: 32_768,
+    });
     const said = errors.join("\n");
     assert.match(said, /Ollama runs this model with a 4,096-token context/);
     assert.match(said, /OLLAMA_CONTEXT_LENGTH=32768/);

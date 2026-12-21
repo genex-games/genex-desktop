@@ -1992,6 +1992,8 @@ export default {
   "Its own scene": "독립된 장면",
   "Its packages aren’t installed yet — “{install}” runs on one press.":
     "패키지가 아직 설치되지 않았어요 — 한 번 누르면 “{install}” 명령이 실행돼요.",
+  "Get {name}": "{name} 받기",
+  "{tool} isn’t installed on this computer.": "이 컴퓨터에 {tool} 설치가 안 돼 있어요.",
   "Its packages aren’t installed yet.": "패키지가 아직 설치되지 않았어요.",
   "Its project didn’t go, so no one can remix it yet.": "프로젝트가 전송되지 않아서 아직 아무도 리믹스할 수 없어요.",
   "Its project is too big to remix: Genex keeps up to 100 GB and 50,000 files.":
@@ -3262,6 +3264,8 @@ export default {
   "Select and copy the theme below.": "아래 테마를 선택해서 복사하세요.",
   "Select {name}": "{name} 선택",
   "Selected part": "선택한 파트",
+  "There's nothing to export yet. Describe your game in the chat, and export it once it's built.":
+    "아직 내보낼 게 없어요. 채팅에서 게임을 설명하고, 만들어지면 내보내세요.",
   "Selected public path is missing or unreadable: {path}": "선택한 공개 경로가 없거나 읽을 수 없어요: {path}",
   "Selected step": "선택한 단계",
   "Self-improvement": "자기 개선",
@@ -5161,6 +5165,9 @@ export default {
   "{amount} more needed": "{amount} 더 필요해요",
   "{app} settings": "{app} 설정",
   "{brand} doesn’t share limits for this plan": "{brand}은(는) 이 요금제의 한도를 알려주지 않아요",
+  "{brand} isn’t installed yet": "{brand}이(가) 아직 설치되지 않았어요",
+  "Install it below. Your message sends as soon as you’re signed in.":
+    "아래에서 설치하세요. 로그인하면 바로 메시지를 보내요.",
   "{brand} is signed out": "{brand}에서 로그아웃됐어요",
   "{brand} plan": "{brand} 요금제",
   "{brand} {plan} plan": "{brand} {plan} 요금제",
@@ -6066,7 +6073,13 @@ export default {
   "Genex can copy {model} to run with a 32K context. The copy shares its files, so nothing is downloaded.":
     "Genex가 {model}을 32K 컨텍스트로 실행되도록 복사할 수 있어요. 복사본은 같은 파일을 쓰니까 아무것도 내려받지 않아요.",
   "Ollama is unavailable": "Ollama를 사용할 수 없어요",
-  "Raise context to 32K": "컨텍스트를 32K로 늘리기",
+  "Raise context to {size}K": "컨텍스트를 {size}K로 늘리기",
+  "Genex can copy {model} to run with a {size}K context. The copy shares its files, so nothing is downloaded, but a context this large takes more memory and can run slower.":
+    "Genex가 {model}을(를) 복사해 {size}K 컨텍스트로 실행할 수 있습니다. 복사본은 같은 파일을 쓰므로 다운로드는 없지만, 이렇게 큰 컨텍스트는 메모리를 더 쓰고 느려질 수 있습니다.",
+  "{model} keeps the {current}K context it was copied with, so Ollama's own context setting does not change it. Genex can copy it to run with {size}K instead. Nothing is downloaded, but a larger context takes more memory and can run slower.":
+    "{model}은(는) 복사될 때의 {current}K 컨텍스트를 유지하므로 Ollama 자체의 컨텍스트 설정이 적용되지 않습니다. 대신 Genex가 {size}K로 복사할 수 있습니다. 다운로드는 없지만, 컨텍스트가 클수록 메모리를 더 쓰고 느려질 수 있습니다.",
+  "{model} already runs with all the context it holds ({tokens, number} tokens). Pick a model with a larger context.":
+    "{model}은(는) 이미 담을 수 있는 컨텍스트를 모두 쓰고 있습니다({tokens, number} 토큰). 컨텍스트가 더 큰 모델을 고르세요.",
   "Raising…": "늘리는 중…",
   "The chat now uses {model}. Send your message again.": "이제 채팅이 {model}을 사용해요. 메시지를 다시 보내 주세요.",
   "Couldn’t send the project to Genex: {error}": "프로젝트를 Genex로 보내지 못했어요: {error}",
@@ -7063,6 +7076,7 @@ export default {
     "로컬 모델이 채팅이나 빌드에 답하는 중이에요. 끝나면 모델을 삭제해 주세요.",
   "Download Inkling 2 Mini in Settings › Local Models.": "설정 › 로컬 모델에서 Inkling 2 Mini를 다운로드해 주세요.",
   "Download Inkling 2 Mini to build locally": "로컬에서 만들려면 Inkling 2 Mini를 다운로드하세요",
+  "{model} installed · starts on demand": "{model} 설치됨 · 필요할 때 시작",
   "Inkling 2 Mini installed · starts on demand": "Inkling 2 Mini 설치됨 · 필요할 때 시작",
   "Local models need an Apple Silicon Mac or a 64-bit Windows or Linux PC":
     "로컬 모델에는 Apple 실리콘 Mac이나 64비트 Windows 또는 Linux PC가 필요해요",

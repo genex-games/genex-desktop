@@ -1,10 +1,11 @@
 # Managed local models
 
 Studio offers Bonsai 2 27B on Apple Silicon Macs with at least 16 GiB RAM. PQ2_0 is the Best fit on
-Macs up to 47 GB; PTQ1_0 is the smaller alternative. From 48 GB, Best fit on Apple Silicon is
+16 and 24 GB Macs; PTQ1_0 is the smaller alternative. On 32 to 47 GB Macs Best fit is Muse Glimmer
+1.5, Bonsai PQ2_0 next. From 48 GB, Best fit on Apple Silicon is
 Inkling 2 Mini (`inkling-2-mini:26b-a5b`, through Ollama 0.40.17 or later, vision and tools), with
-Bonsai PQ2_0 next at 48 GB and Qwen 4 35B next from 64 GB. While Ollama does not answer, the welcome's local screen offers the
-first pick that installs without it (Bonsai), since that screen cannot install Ollama; Settings
+Muse Glimmer 1.5 next at 48 GB and Qwen 4 35B next from 64 GB. While Ollama does not answer, the welcome's local screen offers the
+first pick that installs without it (a model Studio runs itself), since that screen cannot install Ollama; Settings
 keeps the ranking. A model the running Ollama is too old to pull (the catalog's `requiresOllama`,
 such as Inkling before 0.40.17) is never a pick there or in Settings; it stays under More models.
 Both read the version again when Ollama starts answering. The welcome screen keeps a model that is
@@ -73,6 +74,8 @@ Every Ollama download goes through the person's own Ollama at its host; Studio n
 nor starts one. A pull that finds nothing answering there fails as `Unavailable` with that host
 named, not as the fetch's bare error, and its row then offers Install Ollama beside Download: the
 platform's page on ollama.com. The person installs and starts Ollama, then downloads again.
+A download Ollama refuses shows Ollama's own words, and crosses IPC as an `OllamaPullRefusal` code
+read from them (`substrate/engines/ollama.ts`), which analytics reports in their place.
 Ollama keeps its models in its own folder; Local Models says to move them in Ollama → Settings →
 Model location.
 
@@ -103,6 +106,46 @@ share) decides whether the row says it fits or runs split. Deleting the last mod
 removes that build too. Untested on a real PC so far; Vulkan may run some of Inkling's operations on
 the CPU, which only a PC measurement will show.
 A new upstream release is a deliberate manifest update, never a floating download of latest.
+
+### Qwen 4 on Studio's llama.cpp
+
+Under More models (no tier until a machine measures it), Apple Silicon Macs and x64 Windows and
+Linux PCs get Qwen 4 35B (`qwen4:gguf-iq4_xs`, engine `bonsai`) on Studio's own mainline
+llama.cpp b13511: the Metal build on a Mac (Qwen 4 is not in PrismML's fork), the Vulkan build on a
+PC. It is its own pin, shared with Muse Glimmer, so an Inkling a PC installed on b12631 keeps the
+build its receipt names.
+Download fetches Unsloth's UD-IQ4_XS in two shards, the weights with the multi-token-prediction
+head (20.5 GB) and the n-gram (Engram) table (11.5 GB, passed with `--shard`), plus the BF16
+projector. The server keeps the table on the CPU side and reads its rows from disk
+(`--load-mode mmap --lazy-mode on -ot per_layer_token_embd=CPU`) and drafts two tokens with the
+MTP head (`--spec-type draft-mtp --spec-draft-n-max 2`), in a 65,536-token window. So the catalog
+states `memoryGb` (about 20.6 GB: weights, projector and cache), which the fit rule uses instead of
+the 30.7 GB download; on a 32 GB Mac that is an estimate, since Inkling ran out of the same Metal
+budget. Effort is the template's `reasoning_effort` (low; medium and high are high; max is
+xhigh), sampling top_p 0.95, top_k 20, min_p 0. A Mac with only Qwen 4 installed names it in the
+engine's status instead of Bonsai.
+
+### Muse Glimmer 1.5 on Studio's llama.cpp
+
+Meta's dense 30B Muse Glimmer 1.5 (Apache 2.0) runs on the same b13511 pin on Apple Silicon and
+x64 Windows and Linux PCs, in two versions that share one projector and one drafter: Muse Glimmer
+1.5 (`muse-glimmer-1.5:gguf-q4_k_xl`, Unsloth's UD-Q4_K_XL, 15.7 GB), Best fit on 32 to 47 GB
+Macs, and Muse Glimmer 1.5 Plus (`muse-glimmer-1.5:gguf-q6_k_xl`, UD-Q6_K_XL, 26.2 GB) ranked from
+48 GB right after the plain version, which follows Inkling (and Qwen 4 from 64 GB): Plus is
+unmeasured, so a Mac without Ollama is not handed its 29.9 GB download first. Their catalog entries carry `rankedOnMacOnly`:
+measured only on a Mac, so a PC lists them under More models and keeps its Best fit. Download adds the Q8_0 projector and ggml-org's Q4_0 DFlash-2 drafter,
+which llama-server loads with `--spec-draft-model` and `--spec-type draft-dflash2`; deleting one
+version keeps the shared files while the other is installed. The window is 65,536 tokens, effort
+is the template's `reasoning_effort` (max is xhigh), sampling top_p 0.95, top_k 64, min_p 0. Unlike
+Inkling's `--cache-ram 0`, it keeps a 2 GiB prompt cache in RAM (`--cache-ram 2048`): its one slot
+serves the lead, workers and short side calls in turn, and without the cache each switch made the
+next turn read its whole 16-25K-token prompt again (five times, about 2.5 minutes each, in one
+village build on a 32 GB Mac). A saved prompt takes about 64 KiB a token, so the cache keeps one
+25K-token prompt beside the short calls, not two big ones. The
+catalog's `memoryGb` comes from a 32 GB M2 Max: the version held about 21 GB with projector and
+drafter, the Mac peaked at 25.8 GB with a few GB swapped, a 15K-token first prompt took about two
+minutes and replies ran 14 tokens/s (26 on code with the drafter). Plus's figure is that one plus
+its larger weights, an estimate.
 
 Downloads retain partial files for resume, check available space and verify the full SHA-256
 before publishing. A dropped, refused or silent (60 s) connection reconnects from the saved bytes
@@ -167,7 +210,9 @@ at screenshots, so an Ollama model without vision is listed but disabled in thei
 that cannot see leaves reviewing to the first installed model that can (or to itself when none
 can). A
 build turn on a model that cannot see receives a note instead of the turn's pictures
-(`unseen-pictures-prompts.ts`). A send carries its roles as they are: a role whose model is
+(`unseen-pictures-prompts.ts`). A session Genex runs on a local server or OpenRouter does the same
+with a tool's screenshots and the person's pictures (`seesImages` in `local-session.ts`): the model
+hears which pictures were left out, and the round goes on instead of the server refusing it. A send carries its roles as they are: a role whose model is
 missing never blocks the chat's message. The chat's own workers take the Workers pick, and a
 Loop's workers and reviewers take both.
 

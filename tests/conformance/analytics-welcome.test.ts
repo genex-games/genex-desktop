@@ -21,7 +21,13 @@ import { CodingCliState } from "../../src/shared/coding-cli.ts";
 import { type EngineDescriptor, EngineKind, EngineStatusCode } from "../../src/shared/engine-descriptor.ts";
 import { LocalServerKind, LocalServerProblem } from "../../src/shared/local-server.ts";
 import { ModelCatalogProblemCode, ModelCatalogState, ModelCatalogStep } from "../../src/shared/model-catalog.ts";
-import { InstallPhase, type ModelInstallJob } from "../../src/shared/model-install.ts";
+import {
+  InstallPhase,
+  type ModelInstallJob,
+  ModelPullProblem,
+  OllamaPullRefusal,
+} from "../../src/shared/model-install.ts";
+import { CodedError } from "../../src/shared/errors.ts";
 import { EngineId } from "../../src/shared/providers.ts";
 import type { HardwareReport, LocalModelChoice } from "../../src/shared/studio-api.ts";
 import { type TerminalEvent, TerminalKind, type TerminalSession } from "../../src/shared/terminal.ts";
@@ -729,6 +735,7 @@ describe("usage analytics: local models and servers", () => {
       percent_at_end: 43,
       failed_phase: null,
       problem: null,
+      refusal: null,
       duration_ms: 95_000,
       needs_ollama: false,
       left_screen_while_downloading: true,
@@ -760,6 +767,35 @@ describe("usage analytics: local models and servers", () => {
     const ready = downloadFinished(memory, { model: "qwen3:8b", ok: true, ollama: undefined }, T0 + 1);
     assert.equal(ready?.outcome, DownloadOutcome.Ready);
     assert.equal(ready?.percent_at_end, 100);
+    assert.equal(ready?.refusal, null);
+  });
+
+  it("tells why Ollama refused a download by its code, still counted as refused", () => {
+    const memory = createProviderMemory();
+    const start = {
+      model: "qwen3:8b",
+      surface: ProviderSurface.Settings,
+      engine: undefined,
+      source: DownloadSource.More,
+      resumed: false,
+      sizeGb: 3,
+      ollama: engine(EngineId.Ollama),
+    };
+    downloadStarted(memory, start, T0);
+    downloadPullSeen(memory, { model: "qwen3:8b", progress: { status: "pulling", completed: 4, total: 4 } });
+    const words = "Ollama could not download this model: digest mismatch, want sha256:1f, C:\\Users\\ada";
+    const refusal = new CodedError(OllamaPullRefusal.DigestMismatch, words);
+    const refused = downloadFinished(memory, { model: "qwen3:8b", ok: false, ollama: undefined, error: refusal }, T0);
+    assert.equal(refused?.outcome, DownloadOutcome.Failed);
+    assert.equal(refused?.problem, ModelPullProblem.Refused, "a refusal keeps counting as one");
+    assert.equal(refused?.refusal, OllamaPullRefusal.DigestMismatch);
+    assert.equal(refused?.percent_at_end, 100);
+    assert.ok(!JSON.stringify(refused).includes("ada"), "never Ollama's words");
+    downloadStarted(memory, start, T0);
+    const gone = new CodedError(ModelPullProblem.Unavailable, "Ollama is not running");
+    const unavailable = downloadFinished(memory, { model: "qwen3:8b", ok: false, ollama: undefined, error: gone }, T0);
+    assert.equal(unavailable?.problem, ModelPullProblem.Unavailable);
+    assert.equal(unavailable?.refusal, null, "only a refusal has a reason");
   });
 
   it("tells a lookup, servers found and a server's Connect by their typed answers only", () => {
