@@ -10,7 +10,7 @@ import { AnalyticsSaveRefusal } from "./game-analytics-asks.ts";
 import { AdoptFailure, ExportRefusal, WorkspaceRefusal } from "./game-library.ts";
 import { ClaudeLoginRefusal } from "./claude-login.ts";
 import { SendFailure } from "./composer.ts";
-import { ModelInstallProblem, ModelPullProblem } from "./model-install.ts";
+import { ModelInstallProblem, ModelPullProblem, OllamaPullRefusal } from "./model-install.ts";
 import { ModeSwitchFailure } from "./permissions.ts";
 import { HookRefusal } from "./plugin-hooks.ts";
 import { EngineSetupFailure, PluginInstallProblem, PluginStateRefusal } from "./plugins.ts";
@@ -54,6 +54,7 @@ export type StudioErrorCode =
   | SendFailure
   | ModelInstallProblem
   | ModelPullProblem
+  | OllamaPullRefusal
   | ModeSwitchFailure
   | RewindRefusal
   | RewindBlock
@@ -81,6 +82,7 @@ export const studioErrorVocabularies = (): ReadonlyArray<Readonly<Record<string,
   SendFailure,
   ModelInstallProblem,
   ModelPullProblem,
+  OllamaPullRefusal,
   ModeSwitchFailure,
   RewindRefusal,
   RewindBlock,

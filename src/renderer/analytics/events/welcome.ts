@@ -12,7 +12,12 @@ import type { EngineStatusCode, EngineStatusReason, LoginSource } from "../../..
 import type { StudioErrorCode } from "../../../shared/error-codes.ts";
 import type { LocalServerKind, LocalServerProblem } from "../../../shared/local-server.ts";
 import type { ModelCatalogProblemCode, ModelCatalogState, ModelCatalogStep } from "../../../shared/model-catalog.ts";
-import type { InstallPhase, ModelInstallProblem, ModelPullProblem } from "../../../shared/model-install.ts";
+import type {
+  InstallPhase,
+  ModelInstallProblem,
+  ModelPullProblem,
+  OllamaPullRefusal,
+} from "../../../shared/model-install.ts";
 import type { OpenRouterSignInProblem } from "../../../shared/openrouter-login.ts";
 import { EngineId } from "../../../shared/providers.ts";
 import { UiEvent } from "../../../shared/ui-events.ts";
@@ -176,6 +181,8 @@ export type DownloadFinishedProperties = {
   failed_phase: InstallPhase | null;
   /** For a failed download: why, as its install or pull said. */
   problem: ModelInstallProblem | ModelPullProblem | null;
+  /** For a download Ollama refused: why, as a code read from its answer, never its words. */
+  refusal: OllamaPullRefusal | null;
   duration_ms: number;
   needs_ollama: boolean;
   left_screen_while_downloading: boolean;
