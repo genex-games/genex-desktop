@@ -14,6 +14,7 @@ import { GodotTool } from "../../src/plugins/godot/backend.ts";
 import { withMacTextures } from "../../src/plugins/godot/export-templates.ts";
 import { GODOT_DOWNLOAD_URL, getGodotLaunch, isEditorOf } from "../../src/plugins/godot/editor.ts";
 import { GodotJob } from "../../src/plugins/godot/godot-run.ts";
+import { GodotFailure } from "../../src/plugins/godot/failure.ts";
 import type { PluginManifest } from "../../src/shared/plugins.ts";
 import { HookEvent } from "../../src/shared/plugin-hooks.ts";
 import { ObserverLive } from "../../src/shared/observers.ts";
@@ -251,6 +252,33 @@ describe("the agent's Godot tools", () => {
   it("screenshot says so when Godot saved nothing", async () => {
     const fixture = await withProject();
     await assert.rejects(tool(fixture, GodotTool.Screenshot), /no stills/);
+  });
+
+  it("a failed Godot tool carries a code Genex counts, beside its words", async () => {
+    // The plugin's host sends a thrown error's `code` on as the call's error code (plugin_tool_finished's error_code).
+    const failure = (call: Promise<unknown>) =>
+      call.then(
+        () => assert.fail("the call fails"),
+        (error: unknown) => (error as { code?: unknown }).code,
+      );
+    const empty = await godotBackendFixture();
+    assert.equal(await failure(tool(empty, GodotTool.Check)), GodotFailure.NoProject);
+    assert.equal(await failure(tool(empty, GodotTool.Screenshot)), GodotFailure.NoProject);
+    const outside = await godotBackendFixture({ game: null });
+    assert.equal(await failure(tool(outside, GodotTool.Check)), GodotFailure.NoGame);
+    assert.equal(
+      await failure(tool(outside, GodotTool.NewGame, { template: "3d", name: "Valley" })),
+      GodotFailure.NoGame,
+    );
+    const none = await godotBackendFixture({ apps: [] });
+    assert.equal(
+      await failure(tool(none, GodotTool.NewGame, { template: "3d", name: "Valley" })),
+      GodotFailure.NoGodot,
+    );
+    const fixture = await withProject();
+    assert.equal(await failure(tool(fixture, GodotTool.Screenshot)), GodotFailure.NoStills);
+    assert.equal(await failure(tool(fixture, GodotTool.RunScene, { scene: "../outside.tscn" })), GodotFailure.BadScene);
+    assert.equal(await failure(tool(fixture, GodotTool.RunScene, { scene: "res://gone.tscn" })), GodotFailure.NoScene);
   });
 
   it("class-reference makes the version's reference once and answers a class or a word", async () => {

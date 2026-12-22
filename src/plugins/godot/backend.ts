@@ -78,6 +78,7 @@ import {
   runCall,
 } from "./godot-run.ts";
 import { GAME_PROJECT_FOLDER, PROJECT_FILE, projectScene } from "./game-project.ts";
+import { GodotError, GodotFailure } from "./failure.ts";
 import {
   createGodotInstaller,
   type GodotInstallDeps,
@@ -436,7 +437,7 @@ async function godots(deps: GodotBackendDeps, context: PluginContext): Promise<G
 /** The Godot Genex uses, or why there is none in the words an agent passes on. */
 async function requireGodot(deps: GodotBackendDeps, context: PluginContext): Promise<GodotInstall> {
   const install = usableGodot(await godots(deps, context));
-  if (!install) throw new Error(MESSAGE.NoGodot);
+  if (!install) throw new GodotError(GodotFailure.NoGodot, MESSAGE.NoGodot);
   return install;
 }
 
@@ -483,7 +484,7 @@ async function firstImport(deps: GodotBackendDeps, install: GodotInstall, projec
 /** The agent's `new-game`: the game's Godot project from a template, imported once. */
 async function newGame(deps: GodotBackendDeps, args: Record<string, unknown>, context: PluginContext) {
   const game = gameFolderOf(context);
-  if (!game) throw new Error(MESSAGE.NoGameOpen);
+  if (!game) throw new GodotError(GodotFailure.NoGame, MESSAGE.NoGameOpen);
   // Refused for want of Godot: the game's strip still shows the Godot button, which gets it.
   if (!usableGodot(await godots(deps, context))) await rememberWant(context);
   const install = await requireGodot(deps, context);
@@ -571,7 +572,7 @@ async function webExport(deps: GodotBackendDeps, context: PluginContext): Promis
   const now = deps.now ?? Date.now;
   const deadline = now() + EXPORT_BUDGET_MS;
   const game = gameFolderOf(context);
-  if (!game) throw new Error(MESSAGE.NoGameOpen);
+  if (!game) throw new GodotError(GodotFailure.NoGame, MESSAGE.NoGameOpen);
   const project = await requireProject(context);
   const install = await requireGodot(deps, context);
   // The fetch leaves the export its least: a slower one is stopped, never Godot's export cut short.
@@ -664,7 +665,7 @@ async function appExport(deps: GodotBackendDeps, args: Record<string, unknown>, 
   const windows = deps.env.platform === "win32";
   if (windows && platform === ExportPlatform.Mac) throw new Error(MESSAGE.App.MacOnWindows);
   const game = gameFolderOf(context);
-  if (!game) throw new Error(MESSAGE.NoGameOpen);
+  if (!game) throw new GodotError(GodotFailure.NoGame, MESSAGE.NoGameOpen);
   const project = await requireProject(context);
   const install = await requireGodot(deps, context);
   const names = PLATFORM_TEMPLATES[platform];
@@ -896,7 +897,7 @@ async function screenshot(deps: GodotBackendDeps, args: Record<string, unknown>,
     hero: false,
   };
   const taken = await takeStills({ ...deps, storage }, install, project, request, job);
-  if (taken.stills.length === 0) throw new Error(noStills(taken.output));
+  if (taken.stills.length === 0) throw new GodotError(GodotFailure.NoStills, noStills(taken.output));
   return stillsForAgent(taken);
 }
 
@@ -1006,7 +1007,7 @@ async function addNative(deps: GodotBackendDeps, context: PluginContext, project
  */
 async function setUpMultiplayer(deps: GodotBackendDeps, args: Record<string, unknown>, context: PluginContext) {
   const game = gameFolderOf(context);
-  if (!game) throw new Error(MESSAGE.NoGameOpen);
+  if (!game) throw new GodotError(GodotFailure.NoGame, MESSAGE.NoGameOpen);
   const project = await requireProject(context);
   const slug = slugArg(args.slug);
   const matchmaking = matchmakingArg(args.matchmaking);
@@ -1136,7 +1137,7 @@ async function useProject(deps: GodotBackendDeps, args: Record<string, unknown>,
  */
 async function setUp(deps: GodotBackendDeps, context: PluginContext) {
   const game = gameFolderOf(context);
-  if (!game) throw new Error(MESSAGE.NoGameOpen);
+  if (!game) throw new GodotError(GodotFailure.NoGame, MESSAGE.NoGameOpen);
   const project = await requireProject(context);
   const install = usableGodot(await godots(deps, context));
   // A project outside the game is set up only as the one it is linked to (`projectOf` found it so).
@@ -1260,7 +1261,7 @@ async function openInEditor(deps: GodotBackendDeps, context: PluginContext) {
 
 /** Where a game's Don't use Godot is kept: one empty file per game, in the plugin's storage. */
 async function skipFile(context: PluginContext): Promise<string> {
-  if (!context.project) throw new Error(MESSAGE.NoGameOpen);
+  if (!context.project) throw new GodotError(GodotFailure.NoGame, MESSAGE.NoGameOpen);
   return path.join(await storageOf(context), SKIPPED_FOLDER, encodeURIComponent(context.project));
 }
 

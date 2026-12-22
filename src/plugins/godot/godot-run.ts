@@ -29,6 +29,7 @@ import { createFileInDir, openNoFollow, writeFileNoFollow } from "../../substrat
 import { isBelow, isInside } from "../../substrate/paths.ts";
 import { NativeEndReason, runNativeProcess } from "../../substrate/plugins/native-process.ts";
 import { type KeyPress, keysArg, PLAY_FPS, type ShotAt, shotsArg } from "./play-input.ts";
+import { GodotError, GodotFailure } from "./failure.ts";
 
 /** The jobs Genex runs Godot for. Never rename a value: records name them. */
 export const GodotJob = {
@@ -320,7 +321,7 @@ export function confinedRunner(platform: NodeJS.Platform = process.platform): Go
   if (platform === "darwin") return macRunner;
   if (platform === "win32") return windowsRunner(sleep, windowsCmd(process.env));
   return async () => {
-    throw new Error(MESSAGE.Unsupported);
+    throw new GodotError(GodotFailure.Unsupported, MESSAGE.Unsupported);
   };
 }
 
@@ -372,7 +373,7 @@ function writableInGame(game: string, folder: string): boolean {
  * its own; a job that writes a project linked from outside the game is refused.
  */
 async function windowsFolders(call: GodotCall, job: GodotJobScope) {
-  if (!job.game) throw new Error(MESSAGE.NoGame);
+  if (!job.game) throw new GodotError(GodotFailure.NoGame, MESSAGE.NoGame);
   const game = await realpath(job.game);
   const linked = job.project ? await realpath(job.project).catch(() => job.project) : null;
   const project = linked && writableInGame(game, linked) ? linked : null;
@@ -421,9 +422,9 @@ async function makeBelow(base: string, folder: string): Promise<void> {
     await mkdir(at).catch((error: NodeJS.ErrnoException) => {
       if (error.code !== "EEXIST") throw error;
     });
-    if (!(await isRealFolder(at))) throw new Error(MESSAGE.StageLink(at));
+    if (!(await isRealFolder(at))) throw new GodotError(GodotFailure.StageLink, MESSAGE.StageLink(at));
   }
-  if (!(await realBelow(base, folder))) throw new Error(MESSAGE.StageLink(folder));
+  if (!(await realBelow(base, folder))) throw new GodotError(GodotFailure.StageLink, MESSAGE.StageLink(folder));
 }
 
 /**
@@ -435,7 +436,7 @@ async function splitWrites(folders: readonly string[], at: { game: string; outsi
   const staged: Staged[] = [];
   for (const folder of folders) {
     const real = await realpath(folder).catch(() => folder);
-    if (at.outside && isInside(at.outside, real)) throw new Error(MESSAGE.OutsideGame);
+    if (at.outside && isInside(at.outside, real)) throw new GodotError(GodotFailure.OutsideGame, MESSAGE.OutsideGame);
     if (writableInGame(at.game, real)) writes.push(real);
     else staged.push({ folder, staged: path.join(at.root, String(staged.length)) });
   }
@@ -568,7 +569,7 @@ async function copyOut(base: string, staged: readonly Staged[]): Promise<void> {
 
 /** One staged folder's stills and pages copied out to `to`, and its folders' to theirs, `depth` folders down. */
 async function copyFolderOut(base: string, from: string, to: string, depth: number, left: { files: number }) {
-  if (!(await realBelow(base, from))) throw new Error(MESSAGE.StageLink(from));
+  if (!(await realBelow(base, from))) throw new GodotError(GodotFailure.StageLink, MESSAGE.StageLink(from));
   await mkdir(to, { recursive: true });
   for (const entry of await readdir(from, { withFileTypes: true })) {
     if (entry.isSymbolicLink()) continue;
@@ -579,7 +580,7 @@ async function copyFolderOut(base: string, from: string, to: string, depth: numb
     }
     if (!entry.isFile() || !COPY_OUT_KINDS.has(path.extname(entry.name).toLowerCase())) continue;
     left.files -= 1;
-    if (left.files < 0) throw new Error(MESSAGE.TooManyFiles);
+    if (left.files < 0) throw new GodotError(GodotFailure.TooManyFiles, MESSAGE.TooManyFiles);
     const bytes = await readStaged(base, from, source).catch(() => null);
     if (bytes) await writeFileNoFollow(path.join(to, entry.name), bytes);
   }
@@ -648,7 +649,7 @@ async function jobEnd(job: GodotJobScope, id: string, wait: (ms: number) => Prom
       await job.host(PluginService.SandboxStop, { id }).catch(() => undefined);
     }
     const record: PluginSandboxJob | null = await job.host(PluginService.SandboxResult, { id });
-    if (!record) throw new Error(MESSAGE.Lost);
+    if (!record) throw new GodotError(GodotFailure.SandboxLost, MESSAGE.Lost);
     if (record.state !== SandboxJobState.Running) return record;
     await wait(JOB_POLL_MS);
   }
@@ -656,7 +657,8 @@ async function jobEnd(job: GodotJobScope, id: string, wait: (ms: number) => Prom
 
 /** A job's end as a Godot result: what it printed (as a Mac's lines read), staged paths named as their folders, and how it ended. */
 function resultOf(record: PluginSandboxJob, staged: readonly Staged[]): GodotResult {
-  if (record.state === SandboxJobState.Failed) throw new Error(MESSAGE.NotStarted(record.reason ?? ""));
+  if (record.state === SandboxJobState.Failed)
+    throw new GodotError(GodotFailure.SandboxNotStarted, MESSAGE.NotStarted(record.reason ?? ""));
   const printed = `${record.stderr ?? ""}\n${record.stdout ?? ""}`.replaceAll("\r\n", "\n").replace(COLOUR, "");
   return {
     output: swapFolders(printed.slice(-OUTPUT_BYTES), staged, false),
