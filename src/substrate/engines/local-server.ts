@@ -39,7 +39,7 @@ import {
 import { CatalogError, ModelCatalog } from "./model-catalog.ts";
 import { LocalSessions } from "./local-session.ts";
 import { DEFAULT_OLLAMA_HOST } from "./ollama.ts";
-import { CompletionStop, DEFAULT_COMPACTION_PERCENT, STOPPED_BY_USER } from "./common.ts";
+import { CompletionStop, DEFAULT_COMPACTION_PERCENT, replyTokenBudget, STOPPED_BY_USER } from "./common.ts";
 import type { ApiKeyStore } from "../provider-keys.ts";
 import { SecretStorageUnavailableError } from "../secrets.ts";
 import { type HostLookup, localServerAddress } from "../local-server/address.ts";
@@ -478,8 +478,7 @@ export class LocalServerEngine implements Engine {
       throw new EngineError(EngineFailureKind.Unavailable, this.id, MESSAGE.NoTools);
     if (needsVision(request) && !row.supportsVision)
       throw new EngineError(EngineFailureKind.Unavailable, this.id, MESSAGE.NoVision);
-    const maxTokens = Math.min(request.maxTokens ?? row.maxTokens, row.maxTokens);
-    this.#preflight(request, row, maxTokens);
+    const maxTokens = this.#preflight(request, row);
     const key = await this.#key();
     const { models, model } = await this.#provider(saved, row, key);
     try {
@@ -519,11 +518,15 @@ export class LocalServerEngine implements Engine {
    * compacting early. A model whose context the server does not report is only compacted at the
    * planned budget, never refused: the server's own limit decides.
    */
-  #preflight(request: CompleteRequest, row: EngineModel, maxTokens: number): void {
+  #preflight(request: CompleteRequest, row: EngineModel): number {
     const images = request.messages.reduce((n, m) => n + (m.images?.length ?? 0), 0);
     const promptTokens = estimatedPromptTokens(request);
-    const required = promptTokens + images * IMAGE_RESERVE_TOKENS + maxTokens + TEMPLATE_SLACK_TOKENS;
+    const input = promptTokens + images * IMAGE_RESERVE_TOKENS + TEMPLATE_SLACK_TOKENS;
     const window = row.contextWindow;
+    const limit = Math.min(request.maxTokens ?? row.maxTokens, row.maxTokens);
+    const fit = request.fitReplyToContext && row.contextSource !== ModelContextSource.Unknown;
+    const maxTokens = replyTokenBudget(limit, window - input, fit);
+    const required = input + maxTokens;
     const percent =
       request.contextPolicy?.mode === "custom"
         ? Number(request.contextPolicy.thresholdPercent)
@@ -549,6 +552,7 @@ export class LocalServerEngine implements Engine {
         this.id,
         MESSAGE.Threshold(required, threshold, percent),
       );
+    return maxTokens;
   }
 
   /** pi-ai's provider for one request, holding the key only for as long as the request needs it. */

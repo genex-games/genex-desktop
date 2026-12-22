@@ -293,6 +293,14 @@ describe("reading each server's models", () => {
       messages: [{ role: "user", content: "w ".repeat(60_000) }],
     });
     assert.equal(response.message.content, "ok", "the server's own limit decides");
+    await local.complete({
+      model: "my-model",
+      messages: [{ role: "user", content: "w ".repeat(60_000) }],
+      fitReplyToContext: true,
+    });
+    const last = chatCalls(server).at(-1);
+    assert.ok(last);
+    assert.equal((last.body as { max_tokens: number }).max_tokens, row?.maxTokens);
   });
 
   it("uses model overrides from models.json when server does not report context or vision", async () => {
@@ -500,6 +508,33 @@ describe("local server completions", () => {
       (err: Error) => err,
     );
     assert.doesNotMatch(`${error.message} ${error.stack ?? ""}`, /0123456789abcdef/);
+  });
+
+  it("plans can use the space left after text, images and template without shrinking ordinary replies", async () => {
+    const server = await fake({ flavor: "lm-studio", replies: [{ text: "ok" }, { text: "more" }] });
+    const local = await connected(server);
+    const [row] = await local.models();
+    assert.ok(row);
+    const long = { role: "user" as const, content: "a".repeat(75_000) };
+    const request = { model: row.id, messages: [long] };
+    await assert.rejects(local.complete(request), { kind: "context_overflow" });
+    const reserved: number[] = [];
+    const planning = {
+      ...request,
+      fitReplyToContext: true,
+      onContext: (reading: { reservedOutputTokens?: number }) => reserved.push(reading.reservedOutputTokens ?? 0),
+    };
+    await local.complete(planning);
+    await local.complete({ ...planning, messages: [{ ...long, images: [{ mimeType: "image/png", data: "AAAA" }] }] });
+    assert.deepEqual(reserved, [7243, 5643]);
+    assert.deepEqual(
+      chatCalls(server).map((call) => (call.body as { max_tokens: number }).max_tokens),
+      reserved,
+    );
+    await assert.rejects(local.complete({ ...planning, messages: [{ ...long, content: "a".repeat(100_000) }] }), {
+      kind: "context_overflow",
+    });
+    assert.equal(chatCalls(server).length, 2);
   });
 
   it("compacts at the threshold, and refuses what cannot fit a context the server reported", async () => {

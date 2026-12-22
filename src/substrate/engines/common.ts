@@ -25,6 +25,11 @@ export const COMPLETE_TIMEOUT_MS = 15 * MINUTE_MS;
  */
 export const DEFAULT_COMPACTION_PERCENT = 70;
 
+/** Keep at least one token reserved so a full window still fails the engine's overflow check. */
+export function replyTokenBudget(limit: number, remaining: number, fit?: boolean): number {
+  return fit ? Math.min(limit, Math.max(1, remaining)) : limit;
+}
+
 /** A checkpoint note is one sentence; anything longer is cut before the chat shows it. */
 export const CHECKPOINT_NOTE_CHARS = 300;
 

@@ -3018,6 +3018,7 @@ export const PICKER_MODELS_WORDS = {
 /** The notification feed's rows and sources (`notifications.ts`). */
 export const NOTICE_WORDS = {
   planReady: t("A plan is ready for your review."),
+  planIncomplete: t("This plan is incomplete. Try again or ask for a shorter plan."),
   planFailed: t("The plan could not be prepared."),
   buildPlanReady: t("The build plan is ready. Say go, or change it before it starts."),
   signedOut: t("Signed out. Sign in again to keep building."),

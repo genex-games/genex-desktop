@@ -306,6 +306,26 @@ describe("OpenRouter completions", () => {
     assert.equal(server.requests.filter((request) => request.path.includes("chat/completions")).length, 0);
   });
 
+  it("reserves and sends only the remaining reply space when planning on OpenRouter", async () => {
+    const server = await fake({ replies: [{ text: "Plan" }] });
+    const engine = await engineFor(server);
+    const messages = [{ role: "user" as const, content: "a".repeat(99_000) }];
+    await assert.rejects(engine.complete({ model: QWEN, messages }), { kind: "context_overflow" });
+    let reserved = 0;
+    await engine.complete({
+      model: QWEN,
+      messages,
+      fitReplyToContext: true,
+      onContext: (reading) => {
+        reserved = reading.reservedOutputTokens ?? 0;
+      },
+    });
+    const call = server.requests.find((request) => request.path === "/api/v1/chat/completions");
+    const body = call?.body as { max_tokens?: number; max_completion_tokens?: number };
+    assert.ok(reserved > 0 && reserved < 10_000);
+    assert.equal(body.max_tokens ?? body.max_completion_tokens, reserved);
+  });
+
   it("compacts before a request that would not fit, from an estimate it reports as one", async () => {
     const engine = await engineFor(await fake());
     const readings: unknown[] = [];

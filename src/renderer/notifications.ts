@@ -296,11 +296,13 @@ function onQuestion(feed: FeedDraft, event: EventEnvelope, about: About): void {
 }
 
 function onPlanReview(feed: FeedDraft, event: EventEnvelope, about: About): void {
-  const { state: review } = payloadOf(event, CustomEvent.PlanReview);
+  const { state: review, truncated } = payloadOf(event, CustomEvent.PlanReview);
   const key = noticeKey.plan(event.thread_id);
   settle(feed, (item) => item.key === key);
-  if (review === PlanReviewState.Waiting)
-    raise(feed, event, { kind: NoticeKind.Plan, key, waiting: true, text: NOTICE_WORDS.planReady, ...about });
+  if (review === PlanReviewState.Waiting) {
+    const text = truncated ? NOTICE_WORDS.planIncomplete : NOTICE_WORDS.planReady;
+    raise(feed, event, { kind: NoticeKind.Plan, key, waiting: true, text, ...about });
+  }
   if (review === PlanReviewState.Failed)
     raise(feed, event, {
       kind: NoticeKind.Plan,

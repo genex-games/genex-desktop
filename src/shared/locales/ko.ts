@@ -3898,6 +3898,8 @@ export default {
   "Theme copied.": "테마를 복사했어요.",
   "Theme reset to Genex.": "테마를 Genex 기본값으로 되돌렸어요.",
   'There is no game named "{game}".': "이름이 “{game}”인 게임이 없어요.",
+  "There’s no room for a plan. Shorten your request or choose another model.":
+    "계획을 작성할 공간이 부족해요. 요청을 줄이거나 다른 모델을 선택해 주세요.",
   "There is no saved copy of the game files from before this message.":
     "이 메시지 이전의 게임 파일 사본이 저장돼 있지 않아요.",
   "There is nothing to set up: the protected workspace is not waiting on an install.":
@@ -4072,6 +4074,8 @@ export default {
     "이 플레이스는 이미 Roblox에 있어요. 대신 ‘업데이트 게시하기’를 누르세요.",
   "This place isn't on Roblox yet: press Publish to Roblox to publish it the first time, as {name}.":
     "이 플레이스는 아직 Roblox에 없어요. ‘Roblox에 게시하기’를 눌러 {name} 이름으로 처음 게시하세요.",
+  "This plan is incomplete. Try again or ask for a shorter plan.":
+    "계획이 완성되지 않았어요. 다시 시도하거나 더 짧은 계획을 요청해 주세요.",
   "This plan is no longer waiting for approval.": "이 계획은 더 이상 승인을 기다리지 않아요.",
   "This plugin has no releases, so Studio takes the newest code. It stays as installed until you update it.":
     "이 플러그인에는 릴리스가 없어서 Studio가 최신 코드를 가져와요. 업데이트하기 전까지는 설치한 상태 그대로예요.",
