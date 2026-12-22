@@ -10,6 +10,7 @@ import { t } from "../../shared/i18n.ts";
 import type { PluginContext } from "../../plugin-sdk/index.d.ts";
 import { isInside } from "../../substrate/paths.ts";
 import { findGameProject, PROJECT_FILE, ProjectError } from "./game-project.ts";
+import { GodotFailure } from "./failure.ts";
 
 /** The host services of a game's engine link. */
 export const LinkService = { Read: "game.engine.read", Link: "game.engine.link" } as const;
@@ -43,9 +44,9 @@ export async function projectOf(context: PluginContext): Promise<string | null> 
 
 /** The game's Godot project, or why there is none: no game bound, or no project for it. */
 export async function requireProject(context: PluginContext): Promise<string> {
-  if (!context.directory) throw new ProjectError(MESSAGE.NoGame);
+  if (!context.directory) throw new ProjectError(GodotFailure.NoGame, MESSAGE.NoGame);
   const project = await projectOf(context);
-  if (!project) throw new ProjectError(MESSAGE.NoProject);
+  if (!project) throw new ProjectError(GodotFailure.NoProject, MESSAGE.NoProject);
   return project;
 }
 
@@ -57,10 +58,10 @@ export async function outsideGame(gameDir: string, project: string): Promise<boo
 
 /** Links the calling game to the Godot project in `folder` (its real `project.godot`); refused unless it is one. */
 export async function linkProject(context: PluginContext, folder: string): Promise<string> {
-  if (!context.project) throw new ProjectError(MESSAGE.NoGameToLink());
+  if (!context.project) throw new ProjectError(GodotFailure.NoGame, MESSAGE.NoGameToLink());
   const settings = path.join(folder, PROJECT_FILE);
   if (!path.isAbsolute(folder) || !(await lstat(settings).catch(() => null))?.isFile())
-    throw new ProjectError(MESSAGE.NotProject(folder));
+    throw new ProjectError(GodotFailure.NoProject, MESSAGE.NotProject(folder));
   await context.host(LinkService.Link, { project: await realpath(settings) });
   return realpath(folder);
 }
