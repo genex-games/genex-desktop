@@ -8,6 +8,7 @@
 import { lstat, readdir, realpath } from "node:fs/promises";
 import path from "node:path";
 import { isInside } from "../../substrate/paths.ts";
+import { GodotError, GodotFailure } from "./failure.ts";
 
 /** The folder in a game New Godot game makes its project in. */
 export const GAME_PROJECT_FOLDER = "godot";
@@ -34,7 +35,7 @@ const MESSAGE = {
 } as const;
 
 /** Why an agent's request about a game's project was refused: the words it reads. */
-export class ProjectError extends Error {}
+export class ProjectError extends GodotError {}
 
 const isDirectory = async (folder: string) => (await lstat(folder).catch(() => null))?.isDirectory() === true;
 const isFile = async (file: string) => (await lstat(file).catch(() => null))?.isFile() === true;
@@ -72,9 +73,9 @@ export async function findGameProject(gameDir: string): Promise<string | null> {
 
 /** The game's project, or why there is none: no game bound, or no project in it. */
 export async function requireGameProject(gameDir: string | undefined): Promise<string> {
-  if (!gameDir) throw new ProjectError(MESSAGE.NoGame);
+  if (!gameDir) throw new ProjectError(GodotFailure.NoGame, MESSAGE.NoGame);
   const project = await findGameProject(gameDir);
-  if (!project) throw new ProjectError(MESSAGE.NoProject);
+  if (!project) throw new ProjectError(GodotFailure.NoProject, MESSAGE.NoProject);
   return project;
 }
 
@@ -98,8 +99,9 @@ function sceneRelative(asked: string): string | null {
 export async function projectScene(project: string, asked: string): Promise<string> {
   if (!asked.trim()) return "";
   const relative = sceneRelative(asked);
-  if (!relative) throw new ProjectError(MESSAGE.BadScene(asked.trim()));
+  if (!relative) throw new ProjectError(GodotFailure.BadScene, MESSAGE.BadScene(asked.trim()));
   const real = await realpath(path.join(project, ...relative.split("/"))).catch(() => null);
-  if (!real || !isInside(project, real) || !(await isFile(real))) throw new ProjectError(MESSAGE.NoScene(asked.trim()));
+  if (!real || !isInside(project, real) || !(await isFile(real)))
+    throw new ProjectError(GodotFailure.NoScene, MESSAGE.NoScene(asked.trim()));
   return `${RES_PREFIX}${relative}`;
 }

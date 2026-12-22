@@ -97,7 +97,10 @@ stops recording, opts out and resets the id.
   space or no launcher, which main carries across as the app's own: `asSetupFailure`; Unity's steps
   give an uncoded failure the catch-all `setup_failed`). A catalog plugin's call names the tool it asked for
   (`plugin_tool_finished.plugin_tool`, such as Godot's `run-scene`); a plugin the person brought
-  stays unnamed.
+  stays unnamed. Godot's tools throw each failure of their own with a `GodotFailure` code
+  (`src/plugins/godot/failure.ts`: no game, no project, no Godot, a bad or missing scene, no stills,
+  and on Windows a project outside the game, a link in a job's folder, or the sandbox not starting
+  or losing Godot's job), which the call carries as `error_code`.
   A game's asset inventory that could not be read crosses with the file system's why
   (`AssetInventoryFailure`: a held file, access refused, a missing file, too many open files);
   `assets_inventory_failed` says it as `code`, at the 1st, 2nd, 4th… failure in a row of its
