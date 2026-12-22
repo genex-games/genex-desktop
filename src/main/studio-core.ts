@@ -169,8 +169,8 @@ import {
   toolchain,
   setBuiltInTools,
 } from "../substrate/toolchain.ts";
-import { type BuiltInTools, type NodeRuntime, startBuiltInTools } from "../substrate/built-in-node.ts";
-import { installedNode } from "../substrate/node-download.ts";
+import { type BuiltInTools, builtInBin, type NodeRuntime, startBuiltInTools } from "../substrate/built-in-node.ts";
+import { usableNode } from "../substrate/node-download.ts";
 import { TurnFactory } from "../substrate/turns.ts";
 import type { EventData, EventEnvelope } from "../substrate/types.ts";
 import { AssetCheckpoints } from "./asset-checkpoints.ts";
@@ -1229,11 +1229,17 @@ export class StudioCore {
       tools: this.layout.tools,
       resources: this.options.paths.resources,
       ...(this.options.execPath ? { execPath: this.options.execPath } : {}),
-      installed: installedNode,
+      installed: usableNode,
       ...(download ? { download: (tools) => download(tools, this.#builtInAbort.signal) } : {}),
+      // Its own: found somewhere other than among Genex's stand-ins.
       hasOwn: async () => {
         const { found } = await toolchain();
-        return Boolean(found[BuildTool.Node] && found[BuildTool.Npm]);
+        const ours = builtInBin(this.layout.tools);
+        const own = (tool: BuildTool): boolean => {
+          const at = found[tool];
+          return at !== undefined && path.dirname(at) !== ours;
+        };
+        return own(BuildTool.Node) && own(BuildTool.Npm);
       },
       onReady: setBuiltInTools,
       onLog: (line) => this.options.onLog?.(line, "stderr"),

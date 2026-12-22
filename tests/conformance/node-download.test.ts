@@ -7,11 +7,21 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { mkdir, readdir, readFile, stat, symlink, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { create } from "tar";
 import type { DownloadFile } from "../../src/substrate/bonsai/manifest.ts";
 import { npmEntry } from "../../src/substrate/built-in-node.ts";
-import { downloadNode, installedNode, NODE_RELEASE, nodeArchive, nodeHome } from "../../src/substrate/node-download.ts";
+import {
+  downloadNode,
+  installedNode,
+  NODE_RELEASE,
+  nodeArchive,
+  nodeHome,
+  nodeRunsOn,
+  usableNode,
+} from "../../src/substrate/node-download.ts";
 import { tmpDir } from "../helpers/tmp.ts";
 
 const VERSION = "9.9.9";
@@ -72,6 +82,99 @@ describe("the pinned Node.js release", () => {
     assert.equal(got, null);
     assert.deepEqual(fetched, []);
     assert.deepEqual(await readdir(tools), []);
+  });
+});
+
+describe("the macOS the pinned Node.js starts on", () => {
+  it("is 13.5 and later, by the kernel's release", () => {
+    const table: Array<[string, boolean]> = [
+      ["21.6.0", false], // macOS 12, which the app itself still runs on
+      ["22.5.0", false], // macOS 13.4
+      ["22.6.0", true], // macOS 13.5
+      ["23.0.0", true],
+      ["25.1.0", true],
+      ["", false],
+      ["not a release", false],
+    ];
+    for (const [release, runs] of table) assert.equal(nodeRunsOn(release), runs, release);
+  });
+
+  it("gets no download where it would not start", async () => {
+    const tools = await tmpDir("node-download-");
+    const fetched: string[] = [];
+    const options = { tools, signal: never, arch: "arm64", fetchArchive: handsOver("", fetched) };
+    assert.equal(await downloadNode({ ...options, darwinRelease: "21.6.0" }), null);
+    assert.deepEqual(fetched, []);
+    assert.deepEqual(await readdir(tools), []);
+  });
+});
+
+describe("the downloaded Node to run now", () => {
+  /** A complete Node of `version` under `tools`; without its npm when `whole` is false. */
+  async function home(tools: string, version: string, whole = true): Promise<void> {
+    const root = nodeHome(tools, version);
+    await mkdir(path.join(root, "bin"), { recursive: true });
+    await writeFile(path.join(root, "bin", "node"), "");
+    if (!whole) return;
+    await mkdir(path.join(root, "lib", "node_modules", "npm", "bin"), { recursive: true });
+    await writeFile(npmEntry(path.join(root, "lib", "node_modules", "npm")), "");
+  }
+
+  it("is the pinned one when it is there", async () => {
+    const tools = await tmpDir("node-download-");
+    await home(tools, "9.9.9");
+    await home(tools, "10.0.0");
+    const usable = await usableNode(tools, "9.9.9");
+    assert.equal(usable?.pinned, true);
+    assert.equal(usable?.runtime.program, path.join(nodeHome(tools, "9.9.9"), "bin", "node"));
+  });
+
+  it("is otherwise the newest complete one an earlier version left, by number and not by spelling", async () => {
+    const tools = await tmpDir("node-download-");
+    await home(tools, "9.9.9");
+    await home(tools, "10.2.0");
+    await home(tools, "10.10.0", false);
+    await mkdir(path.join(tools, "node-v99.0.0.staging", "bin"), { recursive: true });
+    await mkdir(path.join(tools, "node-vnext", "bin"), { recursive: true });
+    const usable = await usableNode(tools, "11.0.0");
+    assert.equal(usable?.pinned, false);
+    assert.equal(usable?.runtime.program, path.join(nodeHome(tools, "10.2.0"), "bin", "node"));
+  });
+
+  it("is none in a folder without one, or that is not there", async () => {
+    const tools = await tmpDir("node-download-");
+    assert.equal(await usableNode(tools, "9.9.9"), null);
+    assert.equal(await usableNode(path.join(tools, "missing"), "9.9.9"), null);
+  });
+});
+
+describe("a download whose connection is lost", () => {
+  it("ends the try at once, with no Node and nothing unpacked, instead of reconnecting for minutes", async () => {
+    // One server hangs up on every request; the other address has nothing listening at all.
+    const server = createServer((request) => request.socket.destroy());
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const { port } = server.address() as AddressInfo;
+    const closed = createServer();
+    await new Promise<void>((resolve) => closed.listen(0, "127.0.0.1", resolve));
+    const refusedPort = (closed.address() as AddressInfo).port;
+    await new Promise((resolve) => closed.close(resolve));
+    try {
+      for (const lost of [port, refusedPort]) {
+        const tools = await tmpDir("node-download-");
+        const name = `${ROOT}.tar.gz`;
+        const archive = { name, url: `http://127.0.0.1:${lost}/${name}`, bytes: 1024, sha256: "0".repeat(64) };
+        const began = Date.now();
+        await assert.rejects(
+          downloadNode({ tools, signal: never, archive, version: VERSION }),
+          /Lost the connection to nodejs\.org/,
+        );
+        assert.ok(Date.now() - began < 2000, "no pause before giving up");
+        assert.equal(await installedNode(tools, VERSION), null);
+        await assert.rejects(stat(nodeHome(tools, VERSION)));
+      }
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
   });
 });
 

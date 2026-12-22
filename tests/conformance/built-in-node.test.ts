@@ -13,6 +13,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import {
   appRuntime,
+  DOWNLOAD_WAIT_MS,
   ensureBuiltInTools,
   type NodeRuntime,
   npmEntry,
@@ -122,13 +123,20 @@ describe("the stand-ins for node, npm and npx", () => {
       files[0]?.content,
       "#!/bin/sh\nELECTRON_RUN_AS_NODE=1 exec 'C:/Users/Ada 100%/AppData/Local/genex/app-0.2.18/genex.exe' \"$@\"\n",
     );
+    // A command prompt: paths from the file's own folder, so no account name is spelled in it.
     assert.equal(
       files[3]?.content,
       [
         "@echo off",
+        "goto start",
+        ":find_dp0",
+        'set "dp0=%~dp0"',
+        "exit /b",
+        ":start",
         "setlocal",
+        "call :find_dp0",
         "set ELECTRON_RUN_AS_NODE=1",
-        '"C:\\Users\\Ada 100%%\\AppData\\Local\\genex\\app-0.2.18\\genex.exe" %*',
+        '"%dp0%..\\..\\..\\..\\Local\\genex\\app-0.2.18\\genex.exe" %*',
         "exit /b %ERRORLEVEL%",
         "",
       ].join("\r\n"),
@@ -136,17 +144,47 @@ describe("the stand-ins for node, npm and npx", () => {
     const npm = files[4]?.content ?? "";
     assert.ok(
       npm.includes(
-        '"C:\\Users\\Ada 100%%\\AppData\\Local\\genex\\app-0.2.18\\genex.exe" ' +
-          '"C:\\Users\\Ada 100%%\\AppData\\Local\\genex\\app-0.2.18\\resources\\app.asar.unpacked\\dist\\resources\\npm\\bin\\npm-cli.js" %*\r\n',
+        '"%dp0%..\\..\\..\\..\\Local\\genex\\app-0.2.18\\genex.exe" ' +
+          '"%dp0%..\\..\\..\\..\\Local\\genex\\app-0.2.18\\resources\\app.asar.unpacked\\dist\\resources\\npm\\bin\\npm-cli.js" %*\r\n',
       ),
       npm,
     );
     assert.ok(
       npm.includes(
-        'if not defined npm_config_prefix if not defined PREFIX set "npm_config_prefix=C:\\Users\\Ada 100%%\\AppData\\Roaming\\Genex\\tools\\global"\r\n',
+        'if not defined npm_config_prefix if not defined PREFIX set "npm_config_prefix=%dp0%..\\global"\r\n',
       ),
       npm,
     );
+  });
+
+  it("spell no account name in a command prompt's file, which reads it in another code page", () => {
+    const files = standIns({
+      runtime: {
+        program: "C:\\Users\\Симеон\\AppData\\Local\\genex\\app-0.2.18\\genex.exe",
+        npm: "C:\\Users\\Симеон\\AppData\\Local\\genex\\app-0.2.18\\resources\\app.asar.unpacked\\dist\\resources\\npm",
+        appAsNode: true,
+      },
+      tools: "C:\\Users\\Симеон\\AppData\\Roaming\\Genex\\tools",
+      platform: "win32",
+    });
+    const batch = files.filter((entry) => entry.name.endsWith(".cmd"));
+    assert.equal(batch.length, 3);
+    for (const file of batch)
+      assert.equal(
+        [...file.content].every((letter) => letter.charCodeAt(0) < 128),
+        true,
+        file.name,
+      );
+  });
+
+  it("name a program on another drive in full, and double a percent sign", () => {
+    const files = standIns({
+      runtime: { program: "D:\\Apps 100%\\genex.exe", npm: "D:\\Apps 100%\\npm", appAsNode: true },
+      tools: "C:\\Users\\Ada\\AppData\\Roaming\\Genex\\tools",
+      platform: "win32",
+    });
+    const node = files[3]?.content ?? "";
+    assert.ok(node.includes('\r\n"D:\\Apps 100%%\\genex.exe" %*\r\n'), node);
   });
 });
 
@@ -171,10 +209,9 @@ describe("the stand-ins for a Node that is not the app", () => {
 
   it("set nothing that only the app reads, in a command prompt's file too", () => {
     const files = standIns({ runtime: { ...runtime, program: "C:\\n\\node.exe" }, tools: "C:\\t", platform: "win32" });
-    assert.equal(
-      files[3]?.content,
-      ["@echo off", "setlocal", '"C:\\n\\node.exe" %*', "exit /b %ERRORLEVEL%", ""].join("\r\n"),
-    );
+    const node = files[3]?.content ?? "";
+    assert.equal(node.includes("ELECTRON_RUN_AS_NODE"), false);
+    assert.ok(node.includes('\r\n"%dp0%..\\..\\n\\node.exe" %*\r\n'), node);
   });
 });
 
@@ -241,12 +278,13 @@ describe("a stand-in that is run", () => {
 
 describe("which Node a start picks", () => {
   /** A downloaded Node under `tools`: this test's Node as its program and a fake npm. */
-  async function downloaded(tools: string): Promise<NodeRuntime> {
-    const npm = path.join(tools, "node-v0.0.0", "lib", "node_modules", "npm");
+  async function downloaded(tools: string, version = "0.0.0"): Promise<NodeRuntime> {
+    const npm = path.join(tools, `node-v${version}`, "lib", "node_modules", "npm");
     await mkdir(path.join(npm, "bin"), { recursive: true });
     await writeFile(npmEntry(npm), ECHO_NPM);
     return { program: process.execPath, npm, appAsNode: false };
   }
+  const never = () => new Promise<void>(() => {});
 
   it("is the app itself on Linux and Windows, ready when the start returns", async () => {
     for (const platform of ["linux", "win32"] as const) {
@@ -258,14 +296,14 @@ describe("which Node a start picks", () => {
     }
   });
 
-  it("is the Node.js already downloaded on a Mac, never the app", async () => {
+  it("is the pinned Node.js already downloaded on a Mac, never the app", async () => {
     const { resources, tools } = await fixture(ECHO_NPM);
     const runtime = await downloaded(tools);
     const built = await startBuiltInTools({
       tools,
       resources,
       platform: "darwin",
-      installed: async () => runtime,
+      installed: async () => ({ runtime, pinned: true }),
       download: async () => assert.fail("nothing to download"),
     });
     assert.equal(built.bin, path.join(tools, "bin"));
@@ -275,21 +313,57 @@ describe("which Node a start picks", () => {
     }
   });
 
-  it("downloads on a Mac without Node of its own, behind the start, and reports the folder", async () => {
+  it("downloads on a Mac without Node of its own, behind the start, into a folder PATH names from the start", async () => {
     const { resources, tools } = await fixture(ECHO_NPM);
     const ready: string[] = [];
+    let arrive = (): void => {};
+    const arrived = new Promise<void>((resolve) => {
+      arrive = resolve;
+    });
     const built = await startBuiltInTools({
       tools,
       resources,
       platform: "darwin",
       installed: async () => null,
       hasOwn: async () => false,
-      download: () => downloaded(tools),
+      download: async () => {
+        await arrived;
+        return await downloaded(tools);
+      },
       onReady: (bin) => ready.push(bin),
+      wait: never,
     });
-    assert.equal(built.bin, null, "the app as Node is never a Mac's stand-in");
-    await built.settled();
+    // Whatever starts now, and the sandbox that remembers its PATH, already look in the folder.
+    assert.equal(built.bin, path.join(tools, "bin"));
+    await assert.rejects(stat(path.join(tools, "bin", "node")), "no stand-in before there is a Node");
+    let waited = false;
+    const build = built.settled().then(() => {
+      waited = true;
+    });
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(waited, false, "a build waits for the download");
+    arrive();
+    await build;
     assert.deepEqual(ready, [path.join(tools, "bin")]);
+    assert.ok((await stat(path.join(tools, "bin", "node"))).isFile());
+  });
+
+  it("lets a build go on without a download that takes too long", async () => {
+    const { resources, tools } = await fixture(ECHO_NPM);
+    const waits: number[] = [];
+    const built = await startBuiltInTools({
+      tools,
+      resources,
+      platform: "darwin",
+      installed: async () => null,
+      hasOwn: async () => false,
+      download: () => new Promise<null>(() => {}),
+      wait: async (ms) => {
+        waits.push(ms);
+      },
+    });
+    await built.settled();
+    assert.deepEqual(waits, [DOWNLOAD_WAIT_MS]);
   });
 
   it("downloads nothing on a Mac that has Node and npm, or in a launch that may not", async () => {
@@ -300,12 +374,38 @@ describe("which Node a start picks", () => {
       hasOwn: async () => true,
       download: async () => assert.fail("this Mac has its own"),
       onReady: () => assert.fail("nothing became ready"),
+      wait: never,
     });
     await has.settled();
     const offline = await startBuiltInTools({ ...base, hasOwn: async () => false });
     await offline.settled();
-    assert.equal(has.bin ?? offline.bin, null);
+    assert.equal(offline.bin, null);
     await assert.rejects(stat(path.join(tools, "bin")));
+  });
+
+  it("keeps an older downloaded Node running while the pinned one replaces it, whatever else the Mac has", async () => {
+    const { resources, tools } = await fixture(ECHO_NPM);
+    const older = await downloaded(tools, "0.0.1");
+    let replaced = (_bin: string): void => {};
+    const ready = new Promise<string>((resolve) => {
+      replaced = resolve;
+    });
+    const built = await startBuiltInTools({
+      tools,
+      resources,
+      platform: "darwin",
+      installed: async () => ({ runtime: older, pinned: false }),
+      // Found on PATH: the stand-ins of the older one.
+      hasOwn: async () => true,
+      download: () => downloaded(tools, "0.0.2"),
+      onReady: (bin) => replaced(bin),
+      wait: async () => assert.fail("no build waits while an older Node runs"),
+    });
+    assert.equal(built.bin, path.join(tools, "bin"));
+    assert.match(await readFile(path.join(tools, "bin", "npm"), "utf8"), /node-v0\.0\.1/);
+    await built.settled();
+    assert.equal(await ready, path.join(tools, "bin"));
+    assert.match(await readFile(path.join(tools, "bin", "npm"), "utf8"), /node-v0\.0\.2/);
   });
 
   it("logs a download that failed and tries again when asked, once", async () => {
@@ -326,6 +426,7 @@ describe("which Node a start picks", () => {
       },
       onReady: (bin) => ready.push(bin),
       onLog: (line) => lines.push(line),
+      wait: never,
     });
     await built.settled();
     assert.equal(lines.length, 1);
