@@ -31,6 +31,8 @@ import { rm } from "node:fs/promises";
 import net from "node:net";
 import { setTimeout as sleep } from "node:timers/promises";
 import { CUA_DRIVER_RELEASE } from "../../scripts/vendor-cua-driver.ts";
+import { NPM_RELEASE } from "../../scripts/vendor-npm.ts";
+import { NPM_DIR, vendoredNpmVersion } from "../../src/substrate/built-in-node.ts";
 import { GIT_SOURCE_RELEASE, MAC_GIT_FILES } from "../../scripts/vendor-git-for-mac.ts";
 import { macOwnGitBin } from "../../src/substrate/git-policy.ts";
 import { mkdtemp } from "node:fs/promises";
@@ -199,6 +201,7 @@ addCheck(
 if (process.platform === "darwin") await signatureChecks();
 if (process.platform === "darwin") await bundledGitChecks();
 if (process.platform === "darwin" || process.platform === "win32") await cuaDriverChecks();
+await npmChecks();
 if (process.platform === "win32") await vcRuntimeCheck();
 // Keep the fallback in smoke mode if the gate regresses: this negative probe must
 // never initialize normal product data merely to prove a packaged flag is refused.
@@ -327,6 +330,21 @@ async function windowsDriverCall(driver) {
   await sleep(1000);
   const left = await driverProcessCount();
   addCheck("no cua-driver.exe runs once it stops", left === 0, `${left} running`);
+}
+
+/**
+ * The npm every build carries for a computer without Node.js (scripts/vendor-npm.ts): the pinned
+ * version with its license, outside the archive, where the app's own Node can run it. The self
+ * test runs it inside the sandbox.
+ */
+async function npmChecks() {
+  const resources = path.join(resourcesDir, "app.asar.unpacked", "dist", "resources");
+  const version = await vendoredNpmVersion(resources);
+  addCheck(
+    "package carries the pinned npm with its license",
+    version === NPM_RELEASE.version && existsSync(path.join(resources, NPM_DIR, "LICENSE")),
+    `version ${version ?? "missing"}`,
+  );
 }
 
 /**

@@ -15,6 +15,8 @@ import path from "node:path";
 import { GamePreview } from "../preview.ts";
 import { OllamaEngine } from "../../substrate/engines/ollama.ts";
 import { toPosixRelative } from "../../substrate/paths.ts";
+import { builtInBin, vendoredNpmVersion } from "../../substrate/built-in-node.ts";
+import { shellQuote } from "../../substrate/spawn.ts";
 import { StudioCore } from "../studio-core.ts";
 import type { EventEnvelope } from "../../substrate/types.ts";
 import { CustomEvent, type CustomEventType } from "../../shared/custom-events.ts";
@@ -41,6 +43,8 @@ const LOOP_REFUSAL_TIMEOUT_MS = 60 * SECOND_MS;
 /** A scaffolded game must draw a new frame on its own within this long. */
 const ANIMATION_DEADLINE_MS = 5 * SECOND_MS;
 const POLL_MS = 200;
+/** How long Genex's own npm and Node have to say their versions. */
+const BUILT_IN_NODE_TIMEOUT_MS = 30 * SECOND_MS;
 /** A real screenshot is at least this big. */
 const MIN_SHOT_BYTES = 5_000;
 /** The vendored three.js is at least this big: an export that carries it is self-contained. */
@@ -118,6 +122,7 @@ const STAGES: Array<(t: SelfTest) => Promise<void>> = [
   checkSpeechProbe,
   checkHeldInput,
   checkContainment,
+  checkBuiltInNode,
   // Before the open-game sheet: on Windows opening a folder outside the grants queues a sandbox
   // regrant for the harness's next stop, which the guardian restart would then pay inside its own
   // deadline. The restart deadline times the restart, not that regrant.
@@ -444,6 +449,32 @@ async function checkContainment({ preview, userData, check }: SelfTest): Promise
   const secretUrl = `game://selftest/${path.relative(path.join(userData, "workspaces", "games", "selftest"), path.join(userData, "secrets"))}`;
   const secretFetch = await fetchThroughPreview(preview, secretUrl);
   check("the secrets directory is unreachable from a game", secretFetch.status >= 400, `status ${secretFetch.status}`);
+}
+
+/**
+ * Genex's own Node and npm, for a computer with none: a package carries npm, and inside the
+ * sandbox the stand-ins answer as the app's Node and that npm. They are run by their folder, so
+ * the check holds on a computer that has a Node of its own.
+ */
+async function checkBuiltInNode({ core, check }: SelfTest): Promise<void> {
+  const wanted = await vendoredNpmVersion(core.options.paths.resources);
+  // A development build takes npm only when asked to (scripts/build.mjs); every package has it.
+  if (wanted === null && !app.isPackaged) return;
+  check("the build carries npm for a computer without Node.js", wanted !== null);
+  // Forward slashes: the sandbox's shell on Windows is Git Bash, where a backslash escapes.
+  const tool = (name: string) => shellQuote(path.join(builtInBin(core.layout.tools), name).replaceAll("\\", "/"));
+  const result = await core.sandbox.run({
+    command: `${tool("npm")} --version && ${tool("node")} -p process.versions.node`,
+    cwd: core.layout.scratch,
+    timeoutMs: BUILT_IN_NODE_TIMEOUT_MS,
+    label: "selftest:built-in-node",
+  });
+  const [npm, node] = result.stdout.trim().split(/\r?\n/);
+  check(
+    "Genex's own npm and Node answer inside the sandbox",
+    result.code === 0 && npm === wanted && node === process.versions.node,
+    `exit ${result.code} npm=${npm ?? ""} node=${node ?? ""} ${result.stderr.trim()}`,
+  );
 }
 
 /**

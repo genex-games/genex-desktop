@@ -161,7 +161,14 @@ import { ensureMacGit } from "../substrate/git-policy.ts";
 import { type JobProbe, JobService, type JobSpawn } from "../substrate/jobs.ts";
 import { type AppLookPort, type ScreenAccess, unsupportedAppLook } from "../substrate/app-look.ts";
 import { checkLinuxIsolation } from "../substrate/linux-isolation.ts";
-import { linuxPackageManagers, missingBuildTool, resetToolchain, toolchain } from "../substrate/toolchain.ts";
+import {
+  linuxPackageManagers,
+  missingBuildTool,
+  resetToolchain,
+  toolchain,
+  setBuiltInTools,
+} from "../substrate/toolchain.ts";
+import { ensureBuiltInTools } from "../substrate/built-in-node.ts";
 import { TurnFactory } from "../substrate/turns.ts";
 import type { EventData, EventEnvelope } from "../substrate/types.ts";
 import { AssetCheckpoints } from "./asset-checkpoints.ts";
@@ -993,6 +1000,8 @@ export class StudioCore {
     mark("events");
     const listed = await this.#registerGames();
     mark("games");
+    // Genex's own Node and npm go last on that PATH, for a computer with none of its own.
+    setBuiltInTools(await this.#builtInTools());
     // Ask the login shell for its PATH now, in parallel with the rest of the boot: the answer
     // takes a second or two and the first sandboxed process would otherwise wait for it.
     void toolchain().catch(() => {});
@@ -1196,6 +1205,24 @@ export class StudioCore {
       settings: (id) => this.plugins.settings(id),
       ...(process.platform === StudioPlatform.Windows ? { windows } : {}),
     });
+  }
+
+  /**
+   * The folder of the stand-ins for `node`, `npm` and `npx` (`built-in-node.ts`), written now; null
+   * for a build without npm in its resources, or when they could not be written, which costs only
+   * the computer without Node its build.
+   */
+  async #builtInTools(): Promise<string | null> {
+    try {
+      return await ensureBuiltInTools({
+        tools: this.layout.tools,
+        resources: this.options.paths.resources,
+        ...(this.options.execPath ? { execPath: this.options.execPath } : {}),
+      });
+    } catch (err) {
+      this.options.onLog?.(`[core] Genex's own Node and npm not set up: ${errorMessage(err)}`, "stderr");
+      return null;
+    }
   }
 
   /** The process sandbox once `init` has set it; plugin services are wired before it is. */
