@@ -2,6 +2,7 @@
  * Genex's own Node and npm (`src/substrate/built-in-node.ts`): what the stand-ins say on each
  * system, that they are written once and only for a build that carries npm, and that they really
  * run: this test's own Node stands in for the app's program, which runs as Node the same way.
+ * Then which Node a start picks: the app itself on Linux and Windows, a downloaded Node.js on a Mac.
  */
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
@@ -10,7 +11,14 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
-import { ensureBuiltInTools, npmEntry, standIns } from "../../src/substrate/built-in-node.ts";
+import {
+  appRuntime,
+  ensureBuiltInTools,
+  type NodeRuntime,
+  npmEntry,
+  standIns,
+  startBuiltInTools,
+} from "../../src/substrate/built-in-node.ts";
 import { toolchain, setBuiltInTools } from "../../src/substrate/toolchain.ts";
 import { coreLite } from "../helpers/core-lite.ts";
 import { makeResources } from "../helpers/resources.ts";
@@ -36,18 +44,18 @@ console.log(JSON.stringify(out));
 process.exit(Number(process.env.GENEX_TEST_EXIT ?? 0));
 `;
 
-/** A resources folder whose npm is `script`, and an empty tools folder beside it. */
-async function fixture(script: string | null): Promise<{ resources: string; tools: string }> {
+/** A resources folder whose npm is `script`, an empty tools folder beside it, and this Node as the app's. */
+async function fixture(script: string | null): Promise<{ resources: string; tools: string; runtime: NodeRuntime }> {
   const dir = await tmpDir("built-in-node-");
   // A space and a quote in the path, as a person's account name can put there.
   const resources = path.join(dir, "Genex's app", "resources");
   const tools = path.join(dir, "Genex's data", "tools");
   await mkdir(path.join(resources, "npm", "bin"), { recursive: true });
   if (script !== null) {
-    await writeFile(npmEntry(resources), script);
+    await writeFile(npmEntry(path.join(resources, "npm")), script);
     await writeFile(path.join(resources, "npm", "bin", "npx-cli.js"), script);
   }
-  return { resources, tools };
+  return { resources, tools, runtime: appRuntime(resources) };
 }
 
 /** Run a stand-in the way a shell on this system finds it, with `env` over this process's own. */
@@ -61,10 +69,12 @@ async function start(bin: string, tool: string, args: string[], env: NodeJS.Proc
 const CLEAN_ENV = { npm_config_prefix: undefined, NPM_CONFIG_PREFIX: undefined, PREFIX: undefined };
 
 describe("the stand-ins for node, npm and npx", () => {
-  it("run the app's program as Node on macOS and Linux, npm's script first for npm and npx", () => {
+  it("run the app's program as Node in a POSIX shell, npm's script first for npm and npx", () => {
     const files = standIns({
-      execPath: "/Applications/Genex.app/Contents/MacOS/Genex",
-      resources: "/Applications/Genex.app/Contents/Resources/app.asar.unpacked/dist/resources",
+      runtime: appRuntime(
+        "/Applications/Genex.app/Contents/Resources/app.asar.unpacked/dist/resources",
+        "/Applications/Genex.app/Contents/MacOS/Genex",
+      ),
       tools: "/Users/ada/Library/Application Support/Genex/tools",
       platform: "darwin",
     });
@@ -89,15 +99,17 @@ describe("the stand-ins for node, npm and npx", () => {
   });
 
   it("quote a path a shell would otherwise read as code", () => {
-    const [node] = standIns({ execPath: "/opt/it's $(here)/genex", resources: "/r", tools: "/t", platform: "linux" });
+    const [node] = standIns({ runtime: appRuntime("/r", "/opt/it's $(here)/genex"), tools: "/t", platform: "linux" });
     assert.equal(node?.content, "#!/bin/sh\nELECTRON_RUN_AS_NODE=1 exec '/opt/it'\\''s $(here)/genex' \"$@\"\n");
   });
 
   it("come as a shell file and a .cmd file on Windows, each in its own path style", () => {
     const files = standIns({
-      execPath: "C:\\Users\\Ada 100%\\AppData\\Local\\genex\\app-0.2.18\\genex.exe",
-      resources:
-        "C:\\Users\\Ada 100%\\AppData\\Local\\genex\\app-0.2.18\\resources\\app.asar.unpacked\\dist\\resources",
+      runtime: {
+        program: "C:\\Users\\Ada 100%\\AppData\\Local\\genex\\app-0.2.18\\genex.exe",
+        npm: "C:\\Users\\Ada 100%\\AppData\\Local\\genex\\app-0.2.18\\resources\\app.asar.unpacked\\dist\\resources\\npm",
+        appAsNode: true,
+      },
       tools: "C:\\Users\\Ada 100%\\AppData\\Roaming\\Genex\\tools",
       platform: "win32",
     });
@@ -138,32 +150,60 @@ describe("the stand-ins for node, npm and npx", () => {
   });
 });
 
+describe("the stand-ins for a Node that is not the app", () => {
+  const runtime: NodeRuntime = {
+    program: "/Users/ada/Library/Application Support/Genex/tools/node-v24.24.0/bin/node",
+    npm: "/Users/ada/Library/Application Support/Genex/tools/node-v24.24.0/lib/node_modules/npm",
+    appAsNode: false,
+  };
+
+  it("run that program as it is, with its own npm", () => {
+    const files = standIns({
+      runtime,
+      tools: "/Users/ada/Library/Application Support/Genex/tools",
+      platform: "darwin",
+    });
+    assert.equal(files[0]?.content, `#!/bin/sh\nexec '${runtime.program}' "$@"\n`);
+    const npm = files[1]?.content ?? "";
+    assert.ok(npm.endsWith(`\nexec '${runtime.program}' '${runtime.npm}/bin/npm-cli.js' "$@"\n`), npm);
+    assert.match(npm, /export npm_config_prefix='\/Users\/ada\/Library\/Application Support\/Genex\/tools\/global'/);
+  });
+
+  it("set nothing that only the app reads, in a command prompt's file too", () => {
+    const files = standIns({ runtime: { ...runtime, program: "C:\\n\\node.exe" }, tools: "C:\\t", platform: "win32" });
+    assert.equal(
+      files[3]?.content,
+      ["@echo off", "setlocal", '"C:\\n\\node.exe" %*', "exit /b %ERRORLEVEL%", ""].join("\r\n"),
+    );
+  });
+});
+
 describe("writing the stand-ins", () => {
   it("writes none for a build that carries no npm", async () => {
-    const { resources, tools } = await fixture(null);
-    assert.equal(await ensureBuiltInTools({ tools, resources }), null);
+    const { tools, runtime } = await fixture(null);
+    assert.equal(await ensureBuiltInTools({ tools, runtime }), null);
     await assert.rejects(stat(path.join(tools, "bin")));
   });
 
   it("writes them once, runnable, and leaves a file that already says the same alone", async () => {
-    const { resources, tools } = await fixture(ECHO_NPM);
-    const bin = await ensureBuiltInTools({ tools, resources });
+    const { resources, tools, runtime } = await fixture(ECHO_NPM);
+    const bin = await ensureBuiltInTools({ tools, runtime });
     assert.equal(bin, path.join(tools, "bin"));
     const node = path.join(tools, "bin", "node");
     const first = await stat(node);
     if (!windows) assert.equal(first.mode & 0o777, 0o755);
-    assert.equal(await ensureBuiltInTools({ tools, resources }), bin);
+    assert.equal(await ensureBuiltInTools({ tools, runtime }), bin);
     assert.equal((await stat(node)).ino, first.ino, "the same file, not a rewritten one");
     // A new version of the app lives elsewhere: the stand-ins follow it.
-    await ensureBuiltInTools({ tools, resources, execPath: "/somewhere/else/genex" });
+    await ensureBuiltInTools({ tools, runtime: appRuntime(resources, "/somewhere/else/genex") });
     assert.match(await readFile(node, "utf8"), /somewhere\/else\/genex/);
   });
 });
 
 describe("a stand-in that is run", () => {
   it("starts npm's script as Node with the arguments as given, and ends with its exit code", async () => {
-    const { resources, tools } = await fixture(ECHO_NPM);
-    const bin = (await ensureBuiltInTools({ tools, resources })) ?? "";
+    const { tools, runtime } = await fixture(ECHO_NPM);
+    const bin = (await ensureBuiltInTools({ tools, runtime })) ?? "";
     const { stdout } = await start(bin, "npm", ["run", "build", "--", "two words"], CLEAN_ENV);
     assert.deepEqual(JSON.parse(stdout), {
       argv: ["run", "build", "--", "two words"],
@@ -175,8 +215,8 @@ describe("a stand-in that is run", () => {
   });
 
   it("keeps the global folder the person's environment names", async () => {
-    const { resources, tools } = await fixture(ECHO_NPM);
-    const bin = (await ensureBuiltInTools({ tools, resources })) ?? "";
+    const { tools, runtime } = await fixture(ECHO_NPM);
+    const bin = (await ensureBuiltInTools({ tools, runtime })) ?? "";
     const named = await start(bin, "npm", [], { ...CLEAN_ENV, npm_config_prefix: "/their/own" });
     assert.equal(JSON.parse(named.stdout).prefix, "/their/own");
     const older = await start(bin, "npm", [], { ...CLEAN_ENV, PREFIX: "/their/older" });
@@ -186,25 +226,132 @@ describe("a stand-in that is run", () => {
   it("runs Node itself, and a real npm from a build's resources", {
     skip: !ownNpm && "this Node has no npm",
   }, async () => {
-    const { resources, tools } = await fixture(null);
+    const { tools, runtime } = await fixture(null);
     // The npm this Node came with stands in for the one a build vendors (scripts/vendor-npm.ts).
-    await writeFile(npmEntry(resources), `require(${JSON.stringify(path.join(ownNpm ?? "", "bin", "npm-cli.js"))});\n`);
-    const bin = (await ensureBuiltInTools({ tools, resources })) ?? "";
+    await writeFile(
+      npmEntry(runtime.npm),
+      `require(${JSON.stringify(path.join(ownNpm ?? "", "bin", "npm-cli.js"))});\n`,
+    );
+    const bin = (await ensureBuiltInTools({ tools, runtime })) ?? "";
     assert.equal((await start(bin, "node", ["-p", "6*7"])).stdout.trim(), "42");
     const wanted = JSON.parse(await readFile(path.join(ownNpm ?? "", "package.json"), "utf8")).version;
     assert.equal((await start(bin, "npm", ["--version"], CLEAN_ENV)).stdout.trim(), wanted);
   });
 });
 
+describe("which Node a start picks", () => {
+  /** A downloaded Node under `tools`: this test's Node as its program and a fake npm. */
+  async function downloaded(tools: string): Promise<NodeRuntime> {
+    const npm = path.join(tools, "node-v0.0.0", "lib", "node_modules", "npm");
+    await mkdir(path.join(npm, "bin"), { recursive: true });
+    await writeFile(npmEntry(npm), ECHO_NPM);
+    return { program: process.execPath, npm, appAsNode: false };
+  }
+
+  it("is the app itself on Linux and Windows, ready when the start returns", async () => {
+    for (const platform of ["linux", "win32"] as const) {
+      const { resources, tools } = await fixture(ECHO_NPM);
+      const refused = async () => assert.fail("only a Mac downloads");
+      const built = await startBuiltInTools({ tools, resources, platform, download: refused, installed: refused });
+      assert.equal(built.bin, path.join(tools, "bin"));
+      await built.settled();
+    }
+  });
+
+  it("is the Node.js already downloaded on a Mac, never the app", async () => {
+    const { resources, tools } = await fixture(ECHO_NPM);
+    const runtime = await downloaded(tools);
+    const built = await startBuiltInTools({
+      tools,
+      resources,
+      platform: "darwin",
+      installed: async () => runtime,
+      download: async () => assert.fail("nothing to download"),
+    });
+    assert.equal(built.bin, path.join(tools, "bin"));
+    if (!windows) {
+      const { stdout } = await start(built.bin ?? "", "npm", ["ci"], CLEAN_ENV);
+      assert.equal(JSON.parse(stdout).runAsNode, undefined, "a real Node is not told to be one");
+    }
+  });
+
+  it("downloads on a Mac without Node of its own, behind the start, and reports the folder", async () => {
+    const { resources, tools } = await fixture(ECHO_NPM);
+    const ready: string[] = [];
+    const built = await startBuiltInTools({
+      tools,
+      resources,
+      platform: "darwin",
+      installed: async () => null,
+      hasOwn: async () => false,
+      download: () => downloaded(tools),
+      onReady: (bin) => ready.push(bin),
+    });
+    assert.equal(built.bin, null, "the app as Node is never a Mac's stand-in");
+    await built.settled();
+    assert.deepEqual(ready, [path.join(tools, "bin")]);
+  });
+
+  it("downloads nothing on a Mac that has Node and npm, or in a launch that may not", async () => {
+    const { resources, tools } = await fixture(ECHO_NPM);
+    const base = { tools, resources, platform: "darwin" as const, installed: async () => null };
+    const has = await startBuiltInTools({
+      ...base,
+      hasOwn: async () => true,
+      download: async () => assert.fail("this Mac has its own"),
+      onReady: () => assert.fail("nothing became ready"),
+    });
+    await has.settled();
+    const offline = await startBuiltInTools({ ...base, hasOwn: async () => false });
+    await offline.settled();
+    assert.equal(has.bin ?? offline.bin, null);
+    await assert.rejects(stat(path.join(tools, "bin")));
+  });
+
+  it("logs a download that failed and tries again when asked, once", async () => {
+    const { resources, tools } = await fixture(ECHO_NPM);
+    const lines: string[] = [];
+    const ready: string[] = [];
+    let tries = 0;
+    const built = await startBuiltInTools({
+      tools,
+      resources,
+      platform: "darwin",
+      installed: async () => null,
+      hasOwn: async () => false,
+      download: async () => {
+        tries++;
+        if (tries === 1) throw new Error("no network");
+        return await downloaded(tools);
+      },
+      onReady: (bin) => ready.push(bin),
+      onLog: (line) => lines.push(line),
+    });
+    await built.settled();
+    assert.equal(lines.length, 1);
+    assert.match(lines[0] ?? "", /no network/);
+    assert.deepEqual(ready, []);
+    built.retry();
+    built.retry();
+    await built.settled();
+    assert.deepEqual(ready, [path.join(tools, "bin")]);
+    built.retry();
+    await built.settled();
+    assert.equal(tries, 2, "a Node that is there is not downloaded again");
+  });
+});
+
 describe("the app at start", () => {
-  it("puts its own Node and npm last on the PATH of what it runs, only in a build that carries npm", async () => {
+  it("puts its own Node and npm last on the PATH of what it runs, only in a build that carries npm", {
+    skip: process.platform === "darwin" && "a Mac's own Node is downloaded, which a test's core never does",
+  }, async () => {
     const without = await coreLite();
     assert.equal((await toolchain()).path.includes(without.core.layout.tools), false);
     await without.close();
 
     const resources = await makeResources();
     await mkdir(path.join(resources, "npm", "bin"), { recursive: true });
-    await writeFile(npmEntry(resources), ECHO_NPM);
+    await writeFile(npmEntry(path.join(resources, "npm")), ECHO_NPM);
     const lite = await coreLite({ resources });
     try {
       const bin = path.join(lite.core.layout.tools, "bin");

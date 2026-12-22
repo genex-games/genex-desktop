@@ -219,6 +219,7 @@ import { spawnLinuxGame } from "../substrate/plugins/linux-game.ts";
 import { windowsGames } from "../substrate/plugins/windows-game.ts";
 import { psProbe, SYSTEM_CLOCK } from "../substrate/job-process.ts";
 import { killProcessTree } from "../substrate/process-tree.ts";
+import { downloadNode } from "../substrate/node-download.ts";
 import { prepareNativeGamesFixture } from "./dev/fixture-native-games.ts";
 import { fixtureNativeFetch } from "./dev/fixture-native.ts";
 import { launchesOn, nativeAppOffer, NativePlatform } from "../shared/play-native.ts";
@@ -1090,6 +1091,9 @@ async function createCore(userData: string): Promise<StudioCore> {
             refused: (token) => genexAccountFor(studio).refused(token),
           },
         }),
+    // A Mac without Node.js gets the official one from nodejs.org; a fixture or automated launch
+    // reaches no network and goes without.
+    ...(fixtureNativePolicy || isSelfTest ? {} : { downloadNode: (tools, signal) => downloadNode({ tools, signal }) }),
     // Real models in Live spend the person's own credits: a fixture launch never does, and its
     // Use real AI answers that real models are not available here.
     previewAiLive: !fixtureNativePolicy,

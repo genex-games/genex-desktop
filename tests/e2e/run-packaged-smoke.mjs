@@ -201,7 +201,8 @@ addCheck(
 if (process.platform === "darwin") await signatureChecks();
 if (process.platform === "darwin") await bundledGitChecks();
 if (process.platform === "darwin" || process.platform === "win32") await cuaDriverChecks();
-await npmChecks();
+// A Mac's own Node is the official one, downloaded with its npm (src/substrate/node-download.ts).
+if (process.platform !== "darwin") await npmChecks();
 if (process.platform === "win32") await vcRuntimeCheck();
 // Keep the fallback in smoke mode if the gate regresses: this negative probe must
 // never initialize normal product data merely to prove a packaged flag is refused.
@@ -333,7 +334,7 @@ async function windowsDriverCall(driver) {
 }
 
 /**
- * The npm every build carries for a computer without Node.js (scripts/vendor-npm.ts): the pinned
+ * The npm every Linux and Windows build carries for a computer without Node.js (scripts/vendor-npm.ts): the pinned
  * version with its license, outside the archive, where the app's own Node can run it. The self
  * test runs it inside the sandbox.
  */

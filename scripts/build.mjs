@@ -357,11 +357,13 @@ function buildTheme() {
 }
 
 /**
- * npm ships with every release, for a computer with no Node.js of its own: the app runs it on its
- * own Node (substrate/built-in-node.ts, scripts/vendor-npm.ts). A development build takes it only
+ * npm ships with every Linux and Windows release, for a computer with no Node.js of its own: the
+ * app runs it on its own Node (substrate/built-in-node.ts, scripts/vendor-npm.ts). A development build takes it only
  * when asked to (`--vendor-npm`, which every live studio:dev profile passes).
  */
 async function vendorOwnNpm(resources) {
+  // A Mac's stand-ins run a downloaded Node.js that brings its own npm (substrate/node-download.ts).
+  if (process.platform === "darwin") return;
   const wanted = release || process.argv.includes("--vendor-npm") || process.env.GENEX_VENDOR_NPM === "1";
   if (!wanted) return;
   const npm = await vendorNpm(root, resources);

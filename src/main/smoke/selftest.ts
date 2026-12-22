@@ -19,6 +19,7 @@ import { builtInBin, vendoredNpmVersion } from "../../substrate/built-in-node.ts
 import { shellQuote } from "../../substrate/spawn.ts";
 import { StudioCore } from "../studio-core.ts";
 import type { EventEnvelope } from "../../substrate/types.ts";
+import { StudioPlatform } from "../../shared/boot.ts";
 import { CustomEvent, type CustomEventType } from "../../shared/custom-events.ts";
 import { EventKind } from "../../shared/event-log.ts";
 import { EngineId } from "../../shared/providers.ts";
@@ -452,11 +453,13 @@ async function checkContainment({ preview, userData, check }: SelfTest): Promise
 }
 
 /**
- * Genex's own Node and npm, for a computer with none: a package carries npm, and inside the
- * sandbox the stand-ins answer as the app's Node and that npm. They are run by their folder, so
+ * Genex's own Node and npm, for a Linux or Windows computer with none: a package carries npm, and
+ * inside the sandbox the stand-ins answer as the app's Node and that npm. They are run by their folder, so
  * the check holds on a computer that has a Node of its own.
  */
 async function checkBuiltInNode({ core, check }: SelfTest): Promise<void> {
+  // A Mac's own Node is downloaded (substrate/node-download.ts), which a self-test never does.
+  if (process.platform === StudioPlatform.Mac) return;
   const wanted = await vendoredNpmVersion(core.options.paths.resources);
   // A development build takes npm only when asked to (scripts/build.mjs); every package has it.
   if (wanted === null && !app.isPackaged) return;

@@ -34,6 +34,7 @@ import type { ConnectionSnapshot } from "../shared/connections.ts";
 import type { BackdropShaderRequest, BackdropShaderResult } from "../shared/backdrop-shader.ts";
 import type { GameLocation, GameName, GameNameRequest, PlayEngine } from "../shared/game-project.ts";
 import { StudioPlatform } from "../shared/boot.ts";
+import { BuildTool } from "../shared/build-problem.ts";
 import type { GameSoundRequest } from "../shared/game-sound.ts";
 import { latestRun } from "../shared/chat-run.ts";
 import { validateCoverSurface } from "../shared/cover-shader.ts";
@@ -168,7 +169,8 @@ import {
   toolchain,
   setBuiltInTools,
 } from "../substrate/toolchain.ts";
-import { ensureBuiltInTools } from "../substrate/built-in-node.ts";
+import { type BuiltInTools, type NodeRuntime, startBuiltInTools } from "../substrate/built-in-node.ts";
+import { installedNode } from "../substrate/node-download.ts";
 import { TurnFactory } from "../substrate/turns.ts";
 import type { EventData, EventEnvelope } from "../substrate/types.ts";
 import { AssetCheckpoints } from "./asset-checkpoints.ts";
@@ -497,6 +499,11 @@ export interface StudioCoreOptions {
   previewPoolMax?: number;
   /** `process.execPath`; in Electron this needs `runAsNode`. */
   execPath?: string;
+  /**
+   * macOS: download Genex's own Node.js into the tools folder (`substrate/node-download.ts`).
+   * Absent in a test or a fixture launch, which reaches no network and gets none.
+   */
+  downloadNode?: (tools: string, signal: AbortSignal) => Promise<NodeRuntime | null>;
   /** The room-module toolchain's folder: the Genex plugin's build in resources unless a test names one. */
   authorityDev?: string;
   /** The pinned Genex CLI's entry: the Genex plugin's build in resources unless a test names one. */
@@ -657,6 +664,10 @@ export class StudioCore {
   pluginServices!: PluginServices;
   /** The plugins' native runtimes: detected for jobs, and for an engine a bridge game's play names. */
   #nativePlugins: PluginNativeServices | null = null;
+  /** Genex's own Node and npm for this start, once `init` has set them up. */
+  #builtInTools: BuiltInTools | null = null;
+  /** Ends a Mac's download of its Node.js when the core stops. */
+  readonly #builtInAbort = new AbortController();
   /** A game's local item drafts, made on first use (`localItems`). */
   #localItems: LocalItems | null = null;
   /** Each game's link to an engine project, kept for `game-engine` plugins (`game.engine.*`, Undo, the first call's link). */
@@ -1001,7 +1012,8 @@ export class StudioCore {
     const listed = await this.#registerGames();
     mark("games");
     // Genex's own Node and npm go last on that PATH, for a computer with none of its own.
-    setBuiltInTools(await this.#builtInTools());
+    this.#builtInTools = await this.#startBuiltInTools();
+    setBuiltInTools(this.#builtInTools.bin);
     // Ask the login shell for its PATH now, in parallel with the rest of the boot: the answer
     // takes a second or two and the first sandboxed process would otherwise wait for it.
     void toolchain().catch(() => {});
@@ -1208,21 +1220,24 @@ export class StudioCore {
   }
 
   /**
-   * The folder of the stand-ins for `node`, `npm` and `npx` (`built-in-node.ts`), written now; null
-   * for a build without npm in its resources, or when they could not be written, which costs only
-   * the computer without Node its build.
+   * Genex's own Node and npm (`substrate/built-in-node.ts`). A Mac downloads its Node.js behind
+   * the start, only when it has none of its own and this launch may reach the network.
    */
-  async #builtInTools(): Promise<string | null> {
-    try {
-      return await ensureBuiltInTools({
-        tools: this.layout.tools,
-        resources: this.options.paths.resources,
-        ...(this.options.execPath ? { execPath: this.options.execPath } : {}),
-      });
-    } catch (err) {
-      this.options.onLog?.(`[core] Genex's own Node and npm not set up: ${errorMessage(err)}`, "stderr");
-      return null;
-    }
+  async #startBuiltInTools(): Promise<BuiltInTools> {
+    const download = this.options.downloadNode;
+    return await startBuiltInTools({
+      tools: this.layout.tools,
+      resources: this.options.paths.resources,
+      ...(this.options.execPath ? { execPath: this.options.execPath } : {}),
+      installed: installedNode,
+      ...(download ? { download: (tools) => download(tools, this.#builtInAbort.signal) } : {}),
+      hasOwn: async () => {
+        const { found } = await toolchain();
+        return Boolean(found[BuildTool.Node] && found[BuildTool.Npm]);
+      },
+      onReady: setBuiltInTools,
+      onLog: (line) => this.options.onLog?.(line, "stderr"),
+    });
   }
 
   /** The process sandbox once `init` has set it; plugin services are wired before it is. */
@@ -1761,13 +1776,19 @@ export class StudioCore {
   #createBuilds(): GameBuilds {
     return new GameBuilds({
       root: path.join(this.layout.scratch, "builds"),
-      run: (request) => this.sandbox.run(request),
+      // A Mac still downloading its Node.js builds once that has ended, not before it is there.
+      run: async (request) => {
+        await this.#builtInTools?.settled();
+        return await this.sandbox.run(request);
+      },
       // A worktree the app made is already ours: it is built where it stands. Anything else is
       // a folder the user owns, and the studio does not write build output into those.
       ours: (dir) => isInside(this.layout.scratch, dir),
       // A build whose command was not found: the PATH is read afresh, since installing what was
       // missing is exactly what the person may have just done.
       missingTool: async (needed) => {
+        // A Mac whose download of Node.js failed tries again behind this answer.
+        this.#builtInTools?.retry();
         resetToolchain();
         const { found } = await toolchain();
         const managers = process.platform === StudioPlatform.Linux ? linuxPackageManagers((name) => onPath(name)) : [];
@@ -2099,6 +2120,7 @@ export class StudioCore {
   }
 
   async stop(): Promise<void> {
+    this.#builtInAbort.abort();
     this.#planReviews?.stop();
     this.#reviewWatch?.stop();
     this.#reviewWatch = null;
