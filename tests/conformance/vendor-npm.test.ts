@@ -74,7 +74,7 @@ describe("npm in a build's resources", () => {
     ]);
     assert.deepEqual(await readdir(resources), ["npm"], "no scratch folder and no stray file left beside it");
     assert.equal(await readFile(path.join(resources, "npm", "node_modules", "semver", "LICENSE"), "utf8"), "ISC\n");
-    assert.equal(await readFile(npmEntry(resources), "utf8"), "console.log('npm')\n");
+    assert.equal(await readFile(npmEntry(path.join(resources, "npm")), "utf8"), "console.log('npm')\n");
   });
 
   it("is unpacked once per version, and downloaded once", async () => {
