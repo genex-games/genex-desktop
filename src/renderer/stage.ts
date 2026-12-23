@@ -152,16 +152,32 @@ export function kindPendingGame(game: { facts?: readonly FactRef[]; holds?: Fold
   return Array.isArray(game?.facts) && kindPending({ facts: game.facts, holds: game.holds });
 }
 
-/** The game on the stage as one render saw it: which game, and whether it had no kind yet. */
-export interface StageGameKind {
+/** The game on the stage as one render saw it: which game, and whether Live waits for it to take a kind. */
+export interface KindWait {
   project: string | null;
-  pending: boolean;
+  waits: boolean;
 }
 
 /**
- * Whether the stage's game took its kind between two renders (its first message started it as a
- * web game): Live, which loaded nothing while it had none, loads its page now. A new game on the
- * stage loads through the stage follower instead.
+ * Whether Live waits for the stage's game to take a kind, after `before`: it has none yet
+ * (`kindPendingGame`), or it had none and still lists no facts. An agent's first files are not always
+ * the page (a folder of studies, a module), and until the page comes the folder holds files of no
+ * kind Genex knows, so the wait goes on. A game that had a kind never starts waiting that way.
  */
-export const gameStartedSince = (before: StageGameKind, now: StageGameKind): boolean =>
-  now.project !== null && before.project === now.project && before.pending && !now.pending;
+export function kindWait(
+  before: KindWait,
+  project: string | null,
+  game: Parameters<typeof kindPendingGame>[0],
+): KindWait {
+  const kindless = !game || game.facts?.length === 0;
+  const stillWaits = before.project === project && before.waits && kindless;
+  return { project, waits: kindPendingGame(game) || stillWaits };
+}
+
+/**
+ * Whether the stage's game took its kind between two renders (`kindWait`): Live, which loaded
+ * nothing while it had none, loads its page now. A new game on the stage loads through the stage
+ * follower instead.
+ */
+export const gameStartedSince = (before: KindWait, now: KindWait): boolean =>
+  now.project !== null && before.project === now.project && before.waits && !now.waits;

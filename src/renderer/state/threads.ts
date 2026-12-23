@@ -317,8 +317,8 @@ export function liveIdentified(
   return project === state.liveProject ? state : { ...state, liveProject: project };
 }
 
-/** A load of this game failed before main named it: Live holds no page of it. */
-export function liveLoadFailed(state: ThreadsState, project: string): ThreadsState {
+/** A load of this game brought no page (it failed before main named it, or there is none yet): Live holds none of it. */
+export function liveHoldsNoPage(state: ThreadsState, project: string): ThreadsState {
   return state.liveProject === project ? { ...state, liveProject: null } : state;
 }
 

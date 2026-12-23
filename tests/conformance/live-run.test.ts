@@ -41,6 +41,10 @@ test("Play/Stop and the sound wait for a game with something to run", () => {
   assert.equal(gameControlsShown({ run: LiveRun.Running, nothingYet: true }), false);
 });
 
+test("a game with no kind yet offers no Play: there is no page to load", () => {
+  assert.equal(gameControlsShown({ run: LiveRun.Stopped, nothingYet: true, noPage: true }), false);
+});
+
 test("a stopped game keeps its Play, even with nothing in it", () => {
   for (const run of [LiveRun.Stopped, LiveRun.Stopping, LiveRun.Starting])
     assert.equal(gameControlsShown({ run, nothingYet: true }), true, run);

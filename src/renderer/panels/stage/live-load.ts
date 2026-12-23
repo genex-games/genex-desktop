@@ -10,7 +10,7 @@ import { WebBuildLoad } from "../../../shared/live-behind.ts";
 import { isBuildLoadFailure, LiveLoadFailure } from "../../../shared/preview-contract.ts";
 import type { GameKind } from "../../../shared/project-facts.ts";
 import { webFolderOf } from "../../../shared/project-workspace.ts";
-import { gameStartedSince, type StageGameKind, StageView } from "../../stage.ts";
+import { gameStartedSince, type KindWait, kindPendingGame, kindWait, StageView } from "../../stage.ts";
 import { blankSuspected, liveRefusedProperties, liveShownProperties } from "../../analytics/builds-stage.ts";
 import { guarded, track } from "../../analytics/client.ts";
 import { gameRef } from "../../analytics/game-ref.ts";
@@ -103,21 +103,22 @@ export function useLiveLoad(project: string | null, holds: boolean) {
  * Load the stage's game into Live once it takes a kind (`gameStartedSince`): while it had none Live
  * loaded nothing. A game Live doesn't show as the web preview (`noPage`: the Unreal card, the
  * latest pictures) has no page, so it loads nothing either way. Answers whether the
- * game has no kind yet (`pending`), as given.
+ * game has no kind yet (`kindPendingGame`).
  */
 export function useLoadOnceStarted(
-  game: StageGameKind & { noPage: boolean },
+  stage: { project: string | null; game: Parameters<typeof kindPendingGame>[0]; noPage: boolean },
   loadLive: ReturnType<typeof useLiveLoad>["loadLive"],
 ): boolean {
-  const { project, pending, noPage } = game;
-  const seen = useRef<StageGameKind>({ project, pending });
+  const { project, game, noPage } = stage;
+  const seen = useRef<KindWait>({ project: null, waits: false });
   useEffect(() => {
     const before = seen.current;
-    seen.current = { project, pending };
-    if (noPage || !project || !gameStartedSince(before, { project, pending })) return;
+    const now = kindWait(before, project, game);
+    seen.current = now;
+    if (noPage || !project || !gameStartedSince(before, now)) return;
     void loadLive(project, () => window.studio.loadPreview(project), LiveTrigger.GameStarted).catch(() => {});
-  }, [project, pending, noPage, loadLive]);
-  return pending;
+  }, [project, game, noPage, loadLive]);
+  return kindPendingGame(game);
 }
 
 /** One answer about a web build: wait for the page it loaded, ask again while it is written, or give up and say so. */

@@ -736,7 +736,10 @@ describe("a chat asked for research (corner-guy)", () => {
       messages.some((m) => /docs\/fight-plan\.md/.test(m.content ?? "")),
       "the answer reaches the chat",
     );
-    assert.ok(!messages.some((m) => /loads clean|black|console error/.test(m.content ?? "")), "no verdict on a plan");
+    assert.ok(
+      !messages.some((m) => /loads with no errors|black|console error/.test(m.content ?? "")),
+      "no verdict on a plan",
+    );
   });
 });
 
@@ -4624,7 +4627,7 @@ describe("an Unreal game is never checked as a web page", () => {
     assert.doesNotMatch(prompts[0]!, /it holds/, "the context names no kind");
     assert.doesNotMatch(prompts[0]!, /window\.__studio/, "and not as a web page");
     assert.equal(customEvents(events, "build_observation").length, 0, "no web observation of an Unreal game");
-    assert.doesNotMatch(said, /black screen|loads clean|console error/, "no web verdict in the chat");
+    assert.doesNotMatch(said, /black screen|loads with no errors|console error/, "no web verdict in the chat");
     assert.match(said, /Added it\./, "the contractor's report still reaches the chat");
   });
 
@@ -4857,7 +4860,7 @@ describe("a game linked to Unreal during its turn", () => {
     assert.equal((await rig.core.games.list()).find((g) => g.name === game.name)?.engine?.kind, GameEngine.Unreal);
     assert.deepEqual(rig.preview.loads, [], "the web preview never loads the Unreal game's folder");
     assert.equal(customEvents(events, "build_observation").length, 0, "no web observation for SkillOpt to learn from");
-    assert.doesNotMatch(said, /black screen|loads clean|console error/, "no web verdict in the chat");
+    assert.doesNotMatch(said, /black screen|loads with no errors|console error/, "no web verdict in the chat");
     assert.ok(said.includes(report), "the builder's report reaches the chat");
   });
 });
@@ -6178,5 +6181,46 @@ describe("a Loop on a folder Genex can't name", () => {
     const game = { name: "life", dir: "/AI Games/life", facts: [], holds: "own-files" };
     await startWebIfPending(host as never, "life", [game] as never);
     assert.deepEqual(calls, [], "no starter written, and nothing refused");
+  });
+});
+
+describe("what an agent says of the Live view it can't see", () => {
+  it("LV-1. an agent told the person their game had opened while their Live was empty: only its own hidden preview had loaded it, and Genex's line after the turn read as the same claim", async () => {
+    const { runDelegatedTurn } = await import("../../src/harness-seed/loop/delegated-turn.ts");
+    const { ctxRecorder } = await import("../helpers/ctx-recorder.ts");
+    const systems: string[] = [];
+    let stamp = 0;
+    const facts = [{ id: "web-game", path: "." }];
+    const recorder = ctxRecorder({
+      threadId: "t1",
+      unknown: { value: null },
+      handlers: {
+        "events.messages": () => [{ role: "user", content: "Build it" }],
+        "events.list": () => [],
+        "game.list": () => [{ name: "descent", title: "Descent", dir: "/g/descent", facts }],
+        "game.contentStamp": () => ({ all: String(++stamp), source: String(stamp) }),
+        "preview.ready": () => ({ ready: true }),
+        "preview.status": () => ({ loadError: null }),
+        "preview.console": () => [],
+        "preview.observe": () => ({ ok: true, reasons: [] }),
+        "engine.delegate": (params) => {
+          systems.push(String(params.system));
+          return { ok: true, engine: "claude-code", turns: 1, usage: {}, sessionId: "s1", summary: "Built." };
+        },
+      },
+    });
+    await runDelegatedTurn(recorder.ctx as never, {
+      threadId: "t1",
+      turnId: "turn-1",
+      text: "Build it",
+      engine: "claude-code",
+      engineLabel: "Claude Code",
+      project: "descent",
+    });
+    assert.match(systems[0] ?? "", /You can't see Live/);
+    assert.match(systems[0] ?? "", /never tell the person the game is open or showing/);
+    const said = JSON.stringify(recorder.paramsOf("turn.append"));
+    assert.match(said, /out of sight/, "the check says where it looked");
+    assert.doesNotMatch(said, /loads[^.]* in the preview/, "the person's own preview is Live");
   });
 });

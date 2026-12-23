@@ -186,6 +186,20 @@ describe("launching a game from home", () => {
     assert.equal(storage.data.get("studio.threadEffort.t-fish"), "high", "and its effort");
   });
 
+  it("Live holds the new game only once a page of it is loaded", async () => {
+    const page = launched({ loadPreview: async () => "http://127.0.0.1/tiny-island-fishing/" });
+    await tick();
+    await page.app.launchGame({ text: REQUEST, modelKey: null, effort: null });
+    await tick();
+    assert.equal(page.app.threads.getState().liveProject, "tiny-island-fishing");
+    // A new game has no kind yet, so main loads nothing and answers no address (`studio:preview.load`).
+    const nothing = launched({ loadPreview: async () => "" });
+    await tick();
+    await nothing.app.launchGame({ text: REQUEST, modelKey: null, effort: null });
+    await tick();
+    assert.equal(nothing.app.threads.getState().liveProject, null, "no page: the stage does not call it running");
+  });
+
   it("the made game takes its placeholder's place at once, while its chat is still opening", async () => {
     let openChat: (record: ConversationRecord) => void = () => {};
     const { app } = launched({
