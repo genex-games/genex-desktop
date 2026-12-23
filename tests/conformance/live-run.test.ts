@@ -7,7 +7,7 @@
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { waitsForPlay } from "../../src/renderer/panels/stage/live-load.ts";
+import { loadAnswered, waitsForPlay } from "../../src/renderer/panels/stage/live-load.ts";
 import { fullScreenOffered, gameControlsShown, LiveRun, liveRun } from "../../src/renderer/panels/stage/live-run.ts";
 import { type LiveFlagsInput, stageFlags } from "../../src/renderer/panels/stage/stage-flags.ts";
 import { StageView } from "../../src/renderer/stage.ts";
@@ -58,6 +58,18 @@ test("a game Live does not hold waits for Play; one it holds, or one whose load 
   const other = { project: "pond", pending: true, since: 0 };
   assert.equal(waitsForPlay({ project: "moss", holds: false, liveLoad: other }), true, "another game's load");
   assert.equal(waitsForPlay({ project: null, holds: false, liveLoad: null }), false, "no game on the stage");
+});
+
+test("a load that brought no page is waited on no longer: a Reload of a new game ends its spinner", () => {
+  const load = { project: "moss", pending: true, since: 0 };
+  assert.deepEqual(loadAnswered(load, "http://127.0.0.1/moss/", 5), { project: "moss", pending: false, since: 5 });
+  assert.deepEqual(
+    loadAnswered(load, true, 5),
+    { project: "moss", pending: false, since: 5 },
+    "a reload says only yes",
+  );
+  // Main loads nothing for a game with no kind yet and answers no address.
+  assert.equal(loadAnswered(load, "", 5), null);
 });
 
 test("a game waiting for Play shows Play with its view out of sight, not a loader or the Stop card", () => {

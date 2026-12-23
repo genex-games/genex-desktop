@@ -55,6 +55,14 @@ function loadOnHolds(current: LiveLoad | null, project: string | null, holds: bo
 }
 
 /**
+ * The load waited on once main answered it: its page, until it settles; none when main loaded nothing
+ * (a game with no kind yet has no address, `studio:preview.load`).
+ */
+export function loadAnswered(load: LiveLoad, answer: unknown, now: number): LiveLoad | null {
+  return answer === "" ? null : { ...load, pending: false, since: now };
+}
+
+/**
  * What the game reports about itself, whether it is stopped or waits for Play (`idle`), the load
  * Live waits on, and a way to start one. `holds`: Live holds this game's page or is loading it.
  */
@@ -85,7 +93,9 @@ export function useLiveLoad(project: string | null, holds: boolean) {
     return load().then(
       (value) => {
         setLiveLoad((current) =>
-          current?.project === target ? { project: target, pending: false, since: Date.now(), trigger } : current,
+          current?.project === target
+            ? loadAnswered({ project: target, pending: true, since, trigger }, value, Date.now())
+            : current,
         );
         return value;
       },

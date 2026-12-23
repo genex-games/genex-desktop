@@ -6222,5 +6222,8 @@ describe("what an agent says of the Live view it can't see", () => {
     const said = JSON.stringify(recorder.paramsOf("turn.append"));
     assert.match(said, /out of sight/, "the check says where it looked");
     assert.doesNotMatch(said, /loads[^.]* in the preview/, "the person's own preview is Live");
+    // Genex's own chat model reads the same, then what a web page is: never that its preview is the person's.
+    const web = await readFile("src/harness-seed/prompts/identity-web.md", "utf8");
+    assert.doesNotMatch(web, /preview window beside this conversation/);
   });
 });
