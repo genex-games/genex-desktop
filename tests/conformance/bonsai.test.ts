@@ -28,6 +28,7 @@ import { EngineError, DelegateEventType, type DelegateEvent } from "../../src/su
 import type { CompleteRequest, CompleteResponse } from "../../src/substrate/engines/types.ts";
 import { withRoles } from "../../src/harness-seed/loop/model-roles.ts";
 import { running } from "../helpers/processes.ts";
+import { InstallPhase, ModelInstallProblem } from "../../src/shared/model-install.ts";
 const model = BONSAI_MODELS[0].id;
 const reply = (
   content: string,
@@ -1142,6 +1143,32 @@ it("install never reports Ready when the native server fails its startup", STAGE
     const job = await runtime.installStatus();
     assert.equal(job?.phase, "failed");
     assert.equal(runtime.processId, null);
+  } finally {
+    await runtime.dispose();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+it("a file refused before its first byte fails the install in the download phase", STAGED_RUNTIME, async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "bonsai-install-refused-"));
+  const weights = BONSAI_MODELS[0].file;
+  // Files already here verify at once; the weights' address answers 404 before a byte arrives.
+  const runtime = await stagedRuntime(root, FAKE_LLAMA_SERVER, {
+    download: async (file, directory, _signal, progress) => {
+      if (file === weights) throw new Error("HTTP 404");
+      progress({ status: DownloadStatus.Verified, completed: file.bytes, total: file.bytes });
+      return path.join(directory, file.name);
+    },
+  });
+  try {
+    await assert.rejects(
+      runtime.install(model, () => {}),
+      /HTTP 404/,
+    );
+    const job = await runtime.installStatus();
+    assert.equal(job?.phase, InstallPhase.Failed);
+    assert.equal(job?.failedPhase, InstallPhase.Downloading, "not the phase the previous file ended in");
+    assert.equal(job?.problem, ModelInstallProblem.Download);
   } finally {
     await runtime.dispose();
     await rm(root, { recursive: true, force: true });
