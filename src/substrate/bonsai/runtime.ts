@@ -709,6 +709,9 @@ export class BonsaiRuntime {
     let completed = 0;
     const unpacked: string[] = [];
     for (const file of files) {
+      // Each file starts in Downloading: a fetch refused before its first byte (a 404) fails in this
+      // phase, not in the one the previous file ended in (Verifying, Extracting).
+      await this.#updateJob({ phase: InstallPhase.Downloading, completed, total });
       const downloaded = await this.#download(file, this.#directoryFor(file), signal, (p) => {
         progress({ ...p, total, completed: completed + p.completed });
         void this.#updateJob({

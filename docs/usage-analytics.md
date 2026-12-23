@@ -151,6 +151,9 @@ stops recording, opts out and resets the id.
   `refusal`, an `OllamaPullRefusal` main reads from Ollama's answer: an unknown tag, an Ollama too
   old for the model, a full disk, a digest mismatch, its own files denied or held, an untrusted
   certificate, the network, the registry refusing, a bad name), never Ollama's words.
+  A managed model's failed download names the phase it failed in (`failed_phase`): each file
+  starts in `downloading`, so a file whose address is refused (a 404) reads as a download, not as
+  the extraction or verification of the file before it.
 - **Long tasks**: `ui_stall_summarized` sums each five minutes of the window's long tasks per
   screen, with `chat_log_events`, the size of the open chat's log then, so a stall that grows
   with a long Loop reads apart from one that does not, and `held_records`, every record the window
