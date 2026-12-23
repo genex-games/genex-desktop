@@ -7,7 +7,7 @@
  */
 
 import { LiveBehindReason, type LiveBehindEvent } from "../shared/live-behind.ts";
-import { type FactRef, type FolderHolds, kindPending } from "../shared/project-facts.ts";
+import { CoreFact, type FactRef, type FolderHolds, kindPending } from "../shared/project-facts.ts";
 
 /**
  * What the stage shows. `File` is a file opened from the chat; it is never remembered across
@@ -152,16 +152,42 @@ export function kindPendingGame(game: { facts?: readonly FactRef[]; holds?: Fold
   return Array.isArray(game?.facts) && kindPending({ facts: game.facts, holds: game.holds });
 }
 
-/** The game on the stage as one render saw it: which game, and whether it had no kind yet. */
-export interface StageGameKind {
+/** The game on the stage as one render saw it, and the games Live waits on to take a kind. */
+export interface KindWait {
   project: string | null;
-  pending: boolean;
+  waiting: ReadonlySet<string>;
+}
+
+/** Whether a listing says nothing of a game's kind: no facts, or only models, which a game of any kind may hold. */
+const kindUnsaid = (game: { facts?: readonly FactRef[] } | null | undefined): boolean =>
+  !game || game.facts?.every((fact) => fact.id === CoreFact.BlenderAssets) === true;
+
+/**
+ * The games Live waits on, after `before`: the stage's game joins them while it has no kind yet
+ * (`kindPendingGame`) and leaves once it takes one. An agent's first files are not always the page (a
+ * folder of studies, a module, a model), so a game that had no kind is waited on until its files say
+ * one, also while another game is on the stage. A game that had a kind never starts waiting that way.
+ */
+export function kindWait(
+  before: KindWait,
+  project: string | null,
+  game: Parameters<typeof kindPendingGame>[0],
+): KindWait {
+  if (project === null) return { project, waiting: before.waiting };
+  const waiting = new Set(before.waiting);
+  const waits = kindPendingGame(game) || (waiting.has(project) && kindUnsaid(game));
+  if (waits) waiting.add(project);
+  else waiting.delete(project);
+  return { project, waiting };
 }
 
 /**
- * Whether the stage's game took its kind between two renders (its first message started it as a
- * web game): Live, which loaded nothing while it had none, loads its page now. A new game on the
- * stage loads through the stage follower instead.
+ * Whether the stage's game took its kind between two renders (`kindWait`): Live, which loaded
+ * nothing while it had none, loads its page now. A new game on the stage loads through the stage
+ * follower instead.
  */
-export const gameStartedSince = (before: StageGameKind, now: StageGameKind): boolean =>
-  now.project !== null && before.project === now.project && before.pending && !now.pending;
+export const gameStartedSince = (before: KindWait, now: KindWait): boolean =>
+  now.project !== null &&
+  before.project === now.project &&
+  before.waiting.has(now.project) &&
+  !now.waiting.has(now.project);

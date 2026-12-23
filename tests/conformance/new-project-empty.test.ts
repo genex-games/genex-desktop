@@ -22,7 +22,7 @@ import { ProjectTool } from "../../src/shared/project-tools.ts";
 import { openOptions } from "../../src/shared/shape-words.ts";
 import type { DelegateRequest } from "../../src/substrate/engines/types.ts";
 import { stageFlags } from "../../src/renderer/panels/stage/stage-flags.ts";
-import { gameStartedSince, kindPendingGame, StageView } from "../../src/renderer/stage.ts";
+import { gameStartedSince, type KindWait, kindPendingGame, kindWait, StageView } from "../../src/renderer/stage.ts";
 import { ObserverLive } from "../../src/shared/observers.ts";
 import { type CoreLite, coreLite } from "../helpers/core-lite.ts";
 import { ctxRecorder } from "../helpers/ctx-recorder.ts";
@@ -584,10 +584,49 @@ describe("new projects start empty", () => {
     assert.equal(emptyScene.showEmpty, true, "a web game with an empty scene still shows it");
 
     // Once its first message starts it, Live loads its page; a new game on the stage loads as before.
-    assert.equal(gameStartedSince({ project: "kite", pending: true }, { project: "kite", pending: false }), true);
-    assert.equal(gameStartedSince({ project: "kite", pending: true }, { project: "kite", pending: true }), false);
-    assert.equal(gameStartedSince({ project: "kite", pending: false }, { project: "kite", pending: false }), false);
-    assert.equal(gameStartedSince({ project: "other", pending: true }, { project: "kite", pending: false }), false);
+    const page = [{ id: CoreFact.WebGame, path: "." }];
+    const none = { facts: [] };
+    const ownFiles = { facts: [], holds: FolderHolds.OwnFiles };
+    const unreadable = { facts: [], holds: FolderHolds.Unreadable };
+    const godot = { facts: [{ id: CoreFact.GodotProject, path: "." }] };
+    const blender = { facts: [{ id: CoreFact.BlenderAssets, path: "." }] };
+    const noWait: KindWait = { project: null, waiting: new Set() };
+    /** Whether Live loads the game at the last of these listings of it, seen one after the other. */
+    const loadsAtLast = (...listings: Array<object | null>) => {
+      let wait = noWait;
+      let loads = false;
+      for (const listed of listings) {
+        const next = kindWait(wait, "kite", listed);
+        loads = gameStartedSince(wait, next);
+        wait = next;
+      }
+      return loads;
+    };
+    assert.equal(loadsAtLast(none, { facts: page }), true);
+    assert.equal(loadsAtLast(none, none), false);
+    assert.equal(loadsAtLast({ facts: page }, { facts: page }), false);
+    assert.equal(loadsAtLast(none, { facts: page }, { facts: page }), false, "once");
+    // The agent's first files are not always the page: a folder of its own ideas, then the game.
+    assert.equal(loadsAtLast(none, ownFiles), false, "nothing to load yet");
+    assert.equal(loadsAtLast(none, ownFiles, { facts: page }), true, "the page came after other files");
+    assert.equal(loadsAtLast(none, unreadable, ownFiles, { facts: page }), true);
+    // A game that had its page is not started again by a moment without one, nor one opened as files.
+    assert.equal(loadsAtLast({ facts: page }, ownFiles, { facts: page }), false);
+    assert.equal(loadsAtLast({ facts: page }, unreadable, { facts: page }), false);
+    assert.equal(loadsAtLast(ownFiles, { facts: page }), false, "opened, never started: it waits for Play");
+    assert.equal(loadsAtLast(none, godot, { facts: [...godot.facts, ...page] }), false, "it took another kind first");
+    // A model saved before the page says nothing of the game's kind.
+    assert.equal(loadsAtLast(none, blender), false);
+    assert.equal(loadsAtLast(none, blender, { facts: [...blender.facts, ...page] }), true);
+    // The person looks at another game meanwhile: the wait is kept, and a page made while they were away waits for Play.
+    const other = kindWait(noWait, "other", none);
+    assert.equal(gameStartedSince(other, kindWait(other, "kite", { facts: page })), false);
+    const away = kindWait(kindWait(kindWait(noWait, "kite", none), "kite", ownFiles), "other", { facts: page });
+    const back = kindWait(away, "kite", ownFiles);
+    assert.equal(gameStartedSince(back, kindWait(back, "kite", { facts: page })), true, "back before the page came");
+    const late = kindWait(away, "kite", { facts: page });
+    assert.equal(gameStartedSince(away, late), false, "opening a game starts nothing");
+    assert.equal(gameStartedSince(late, kindWait(late, "kite", { facts: page })), false);
 
     // The stage's load of a game's page (`studio:preview.load`) loads nothing for one with no kind.
     const loads: string[] = [];

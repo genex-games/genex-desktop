@@ -231,7 +231,7 @@ model runs inside Genex, which folder the game is and what it holds (`appIdentit
 the kind tool of an engine plugin on offer, from `plugins.tools`' `kinds`, or `plugins_find` for an
 engine), and a folder of its own files of a kind no rule knows that it is
 looked through first. A web game's (`holdsWebGame`: `web-game` at its root, a game with no
-kind yet not included) adds `prompts/identity-web.md` (three.js, the preview window), and its rules
+kind yet not included) adds `prompts/identity-web.md` (Live is the person's, the preview a copy), and its rules
 add `prompts/operating-rules-web.md` (the preview's controls, `window.__studio`) to
 `prompts/operating-rules.md`, which every turn reads.
 Interrupted tool calls receive an explicit unknown-result marker and are never replayed

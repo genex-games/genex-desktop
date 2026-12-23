@@ -19,11 +19,11 @@ hidden at Live's size, shown at its first frame (≤3 s). Opened tabs stay. The 
 holds Live/Builds/[Design](../design-board.md)/Assets, Reload, Play/Stop and Sound (⌥⌘M; heard when shown) once the
 game has content, Full screen (hold Esc), plugin actions, Multiplayer, Publish. Stop halts it until
 Play/Reload. An empty scaffold shows “Ready for your first idea”, or
-“Building your game” with Watch progress, then Play latest; the first healthy build shows itself.
+“Building your game” with Watch progress, then Play latest; the first page or healthy build shows itself.
 Opening a game starts nothing; otherwise only the user changes Live (Play,
 Reload, Make live) or a finished engine `web/` build. A changed game folder or a broken shown
 build lights Reload; hidden and not stopped, they go in at once. Its
-network is open as a page's. Other folders:
+network is a page's. Other folders:
 [views](projects-engines.md#lives-views).
 
 Previews and Unreal's [editor Play](../plugins.md#a-games-engine) answer model calls with free
