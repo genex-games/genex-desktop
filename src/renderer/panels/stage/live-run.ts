@@ -38,7 +38,7 @@ export function fullScreenOffered(stage: { run: LiveRun; live: boolean; loading:
  * Play/Stop and the sound wait for a game with something to run: while the first plan is written,
  * the scene is empty or the game has no kind yet, a running page has nothing to stop or hear. A
  * stopped game keeps its Play, and a press under way keeps its spinner; a game with no page to load
- * (`noPage`: no kind yet, so Live holds none) offers neither.
+ * (`noPage`: no kind yet) offers neither.
  */
 export function gameControlsShown(stage: { run: LiveRun; nothingYet: boolean; noPage?: boolean }): boolean {
   if (stage.noPage) return false;
@@ -98,20 +98,19 @@ export function useLiveRun(
  * The game's controls on the stage: Play/Stop, the sound, whether either shows
  * (`gameControlsShown`), full screen while the running game is on the stage, and the loader over a
  * load (`loader-presence.ts`). `stage` says what the stage shows: Live in sight, a page still
- * loading, the empty scaffold, the first plan being written.
+ * loading, the empty scaffold, a game with no kind yet (`pending`), the first plan being written.
  */
 export function useStageControls(
   project: string | null,
   live: ReturnType<typeof useLiveLoad>,
-  stage: { onLive: boolean; loading: boolean; empty: boolean; firstPlan: boolean },
+  stage: { onLive: boolean; loading: boolean; empty: boolean; pending: boolean; firstPlan: boolean },
   onNotice: Notify,
 ) {
   const { run, toggle } = useLiveRun(project, live, onNotice);
   const sound = useGameSound();
   const loader = useLoaderPresence(stage.loading);
   const { onLive, empty } = stage;
-  // Empty with no page of it in Live: a game with no kind yet, which Play could not load either.
-  const noPage = empty && live.idle;
+  const noPage = stage.pending;
   const covering = loader.covering;
   // The Planner covers an empty stage, or a page still loading, while the first plan is written.
   const nothingYet = empty || (stage.firstPlan && stage.loading);

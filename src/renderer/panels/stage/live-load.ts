@@ -120,7 +120,7 @@ export function useLoadOnceStarted(
   loadLive: ReturnType<typeof useLiveLoad>["loadLive"],
 ): boolean {
   const { project, game, noPage } = stage;
-  const seen = useRef<KindWait>({ project: null, waits: false });
+  const seen = useRef<KindWait>({ project: null, waiting: new Set() });
   useEffect(() => {
     const before = seen.current;
     const now = kindWait(before, project, game);

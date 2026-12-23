@@ -912,7 +912,7 @@ export function PreviewPanel({
   // Only the web preview is a game to watch or a page to probe; beside any other view, what waits goes in.
   const watch: StageWatch = { view: stageView, visible, showEmpty, preview };
   const firstPlan = useFirstPlan(project, status, runGraph);
-  const shown = { onLive: previewOnStage && visible, loading: liveLoading, empty: showEmpty };
+  const shown = { onLive: previewOnStage && visible, loading: liveLoading, empty: showEmpty, pending };
   const controls = useStageControls(project, live, { ...shown, firstPlan: Boolean(firstPlan) }, onNotice);
   const cover = { ...flags, liveLoading: controls.loader.covering, project, visible, sidebarOverlay, toolbarOpen };
   useNativeViewBounds(slot, cover);

@@ -589,9 +589,11 @@ describe("new projects start empty", () => {
     const ownFiles = { facts: [], holds: FolderHolds.OwnFiles };
     const unreadable = { facts: [], holds: FolderHolds.Unreadable };
     const godot = { facts: [{ id: CoreFact.GodotProject, path: "." }] };
+    const blender = { facts: [{ id: CoreFact.BlenderAssets, path: "." }] };
+    const noWait: KindWait = { project: null, waiting: new Set() };
     /** Whether Live loads the game at the last of these listings of it, seen one after the other. */
     const loadsAtLast = (...listings: Array<object | null>) => {
-      let wait: KindWait = { project: null, waits: false };
+      let wait = noWait;
       let loads = false;
       for (const listed of listings) {
         const next = kindWait(wait, "kite", listed);
@@ -613,8 +615,18 @@ describe("new projects start empty", () => {
     assert.equal(loadsAtLast({ facts: page }, unreadable, { facts: page }), false);
     assert.equal(loadsAtLast(ownFiles, { facts: page }), false, "opened, never started: it waits for Play");
     assert.equal(loadsAtLast(none, godot, { facts: [...godot.facts, ...page] }), false, "it took another kind first");
-    const other = kindWait({ project: null, waits: false }, "other", none);
+    // A model saved before the page says nothing of the game's kind.
+    assert.equal(loadsAtLast(none, blender), false);
+    assert.equal(loadsAtLast(none, blender, { facts: [...blender.facts, ...page] }), true);
+    // The person looks at another game meanwhile: the wait is kept, and a page made while they were away waits for Play.
+    const other = kindWait(noWait, "other", none);
     assert.equal(gameStartedSince(other, kindWait(other, "kite", { facts: page })), false);
+    const away = kindWait(kindWait(kindWait(noWait, "kite", none), "kite", ownFiles), "other", { facts: page });
+    const back = kindWait(away, "kite", ownFiles);
+    assert.equal(gameStartedSince(back, kindWait(back, "kite", { facts: page })), true, "back before the page came");
+    const late = kindWait(away, "kite", { facts: page });
+    assert.equal(gameStartedSince(away, late), false, "opening a game starts nothing");
+    assert.equal(gameStartedSince(late, kindWait(late, "kite", { facts: page })), false);
 
     // The stage's load of a game's page (`studio:preview.load`) loads nothing for one with no kind.
     const loads: string[] = [];

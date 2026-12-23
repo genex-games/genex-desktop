@@ -7,7 +7,7 @@
  */
 
 import { LiveBehindReason, type LiveBehindEvent } from "../shared/live-behind.ts";
-import { type FactRef, type FolderHolds, kindPending } from "../shared/project-facts.ts";
+import { CoreFact, type FactRef, type FolderHolds, kindPending } from "../shared/project-facts.ts";
 
 /**
  * What the stage shows. `File` is a file opened from the chat; it is never remembered across
@@ -152,26 +152,33 @@ export function kindPendingGame(game: { facts?: readonly FactRef[]; holds?: Fold
   return Array.isArray(game?.facts) && kindPending({ facts: game.facts, holds: game.holds });
 }
 
-/** The game on the stage as one render saw it: which game, and whether Live waits for it to take a kind. */
+/** The game on the stage as one render saw it, and the games Live waits on to take a kind. */
 export interface KindWait {
   project: string | null;
-  waits: boolean;
+  waiting: ReadonlySet<string>;
 }
 
+/** Whether a listing says nothing of a game's kind: no facts, or only models, which a game of any kind may hold. */
+const kindUnsaid = (game: { facts?: readonly FactRef[] } | null | undefined): boolean =>
+  !game || game.facts?.every((fact) => fact.id === CoreFact.BlenderAssets) === true;
+
 /**
- * Whether Live waits for the stage's game to take a kind, after `before`: it has none yet
- * (`kindPendingGame`), or it had none and still lists no facts. An agent's first files are not always
- * the page (a folder of studies, a module), and until the page comes the folder holds files of no
- * kind Genex knows, so the wait goes on. A game that had a kind never starts waiting that way.
+ * The games Live waits on, after `before`: the stage's game joins them while it has no kind yet
+ * (`kindPendingGame`) and leaves once it takes one. An agent's first files are not always the page (a
+ * folder of studies, a module, a model), so a game that had no kind is waited on until its files say
+ * one, also while another game is on the stage. A game that had a kind never starts waiting that way.
  */
 export function kindWait(
   before: KindWait,
   project: string | null,
   game: Parameters<typeof kindPendingGame>[0],
 ): KindWait {
-  const kindless = !game || game.facts?.length === 0;
-  const stillWaits = before.project === project && before.waits && kindless;
-  return { project, waits: kindPendingGame(game) || stillWaits };
+  if (project === null) return { project, waiting: before.waiting };
+  const waiting = new Set(before.waiting);
+  const waits = kindPendingGame(game) || (waiting.has(project) && kindUnsaid(game));
+  if (waits) waiting.add(project);
+  else waiting.delete(project);
+  return { project, waiting };
 }
 
 /**
@@ -180,4 +187,7 @@ export function kindWait(
  * follower instead.
  */
 export const gameStartedSince = (before: KindWait, now: KindWait): boolean =>
-  now.project !== null && before.project === now.project && before.waits && !now.waits;
+  now.project !== null &&
+  before.project === now.project &&
+  before.waiting.has(now.project) &&
+  !now.waiting.has(now.project);
