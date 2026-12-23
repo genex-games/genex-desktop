@@ -95,7 +95,9 @@ b12631's Vulkan build for that platform (about 37 MB; one archive that runs on N
 Intel graphics with the driver the PC already has; Linux also needs the system's Vulkan loader,
 `libvulkan1`), then AtomicChat's `Inkling-2-Mini-AD-Q4_K.gguf` (16.5 GB, plain k-quants, 96.3% of
 next tokens the same as the BF16 original) and its Q8_0 projector, at a pinned Hugging Face
-revision. Windows unpacks the zip with its own `System32\tar.exe`; each archive's listing is
+revision (a repository that rewrites its history drops the old one, and every download then fails
+with HTTP 404: `managed-model-downloads-live.test.ts`, opt-in with `STUDIO_NETWORK_TESTS=1`, checks
+each pinned file's address and size). Windows unpacks the zip with its own `System32\tar.exe`; each archive's listing is
 checked first, and an entry that is absolute, names a drive or climbs with `..` refuses the
 install, unpacking nothing. The server runs with `--jinja`, a 65,536-token window and no
 `--n-gpu-layers`: llama-server's `--fit` keeps on the card what fits and the rest of the experts in

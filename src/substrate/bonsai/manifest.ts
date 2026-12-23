@@ -19,8 +19,12 @@ export const LLAMA_CPP_RELEASE = "b12631";
  * installed keeps the build its receipt names.
  */
 export const MAINLINE_LLAMA_CPP_RELEASE = "b13511";
-/** AtomicChat's Inkling 2 Mini GGUF: requantized from BF16 to plain k-quants, so no NVFP4 tensor needs a GPU that runs it. */
-export const INKLING_REVISION = "4f0c56af7e0c242e620be6394983d245b8c3fd27";
+/**
+ * AtomicChat's Inkling 2 Mini GGUF: requantized from BF16 to plain k-quants, so no NVFP4 tensor needs
+ * a GPU that runs it. On 2026-12-08 the repository rewrote its history into this one commit, with
+ * the same files (sizes and digests unchanged); the revision before it no longer resolves.
+ */
+export const INKLING_REVISION = "412917a4dbf42232b5366e00e5913926e63f2973";
 /** Unsloth's Qwen4-35B-A3B GGUF: per quant, the weights then the n-gram (Engram) table as a second shard. */
 export const QWEN4_REVISION = "85a51187d937d87d799be9a10fa30732ee31432c";
 /** Unsloth's Muse Glimmer 1.5 GGUF: the weights of every version and the projector. */
