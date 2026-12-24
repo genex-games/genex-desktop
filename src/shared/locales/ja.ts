@@ -1818,6 +1818,7 @@ export default {
   "Hide {app}": "{app}を隠す",
   "Hold {key} to exit full screen": "{key}を長押しすると全画面表示を終了します",
   "Holding {input}": "{input}を押し続けています",
+  "Holiday look": "ホリデーの見た目",
   "Holo foil": "ホロ箔",
   Hologram: "ホログラム",
   Home: "ホーム",
@@ -3530,6 +3531,7 @@ export default {
   "Smallest dot": "最小ドット",
   Smarter: "賢い",
   "Snapshot: {snapshot}": "スナップショット：{snapshot}",
+  Snow: "雪",
   "Some are already in {folder}. Try again to finish moving them.":
     "一部はすでに{folder}にあります。「もう一度試す」で残りを移動してください。",
   "Some of them may have changed outside this chat.": "一部はこのチャットの外で変更されている可能性があります。",

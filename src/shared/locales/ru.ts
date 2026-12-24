@@ -1830,6 +1830,7 @@ export default {
   "Hide {app}": "Скрыть {app}",
   "Hold {key} to exit full screen": "Удерживай {key}, чтобы выйти из полноэкранного режима",
   "Holding {input}": "Зажимает {input}",
+  "Holiday look": "Праздничное оформление",
   "Holo foil": "Голофольга",
   Hologram: "Голограмма",
   Home: "Главная",
@@ -3513,6 +3514,7 @@ export default {
   "Smallest dot": "Мин. точка",
   Smarter: "Умнее",
   "Snapshot: {snapshot}": "Снимок: {snapshot}",
+  Snow: "Снег",
   "Some are already in {folder}. Try again to finish moving them.":
     "Часть уже в {folder}. Нажми «Попробовать снова», чтобы перенести остальное.",
   "Some of them may have changed outside this chat.": "Некоторые из них могли измениться вне этого чата.",

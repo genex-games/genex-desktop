@@ -41,7 +41,7 @@ import type { BesideTarget } from "../open-beside.ts";
 import { OPEN_BUILD_EVENT } from "../open-build.ts";
 import { replyAbout } from "../reply-about.ts";
 import { type RunGraph as RunGraphModel, runBuilding, runIdOf } from "../run-graph.ts";
-import { kindPendingGame, type StageWatch, StageView } from "../stage.ts";
+import { type StageWatch, StageView } from "../stage.ts";
 import { threadLog } from "../state/event-log.ts";
 import { useEventLog, useLaunch, useShallow, useThreads } from "../state/hooks.ts";
 import { isWorkingStatus } from "../state/threads.ts";
@@ -895,7 +895,7 @@ export function PreviewPanel({
   const slot = useRef<HTMLDivElement>(null);
   const holds = useThreads((s) => project !== null && s.liveProject === project);
   const live = useLiveLoad(project, holds);
-  const pending = useLoadOnceStarted({ project, pending: kindPendingGame(loaded), noPage: !preview }, live.loadLive);
+  const pending = useLoadOnceStarted({ project, game: loaded, noPage: !preview }, live.loadLive);
   const { run, flags, pressedView, shop, design } = useStageSurface({
     view,
     visible,
@@ -912,7 +912,7 @@ export function PreviewPanel({
   // Only the web preview is a game to watch or a page to probe; beside any other view, what waits goes in.
   const watch: StageWatch = { view: stageView, visible, showEmpty, preview };
   const firstPlan = useFirstPlan(project, status, runGraph);
-  const shown = { onLive: previewOnStage && visible, loading: liveLoading, empty: showEmpty };
+  const shown = { onLive: previewOnStage && visible, loading: liveLoading, empty: showEmpty, pending };
   const controls = useStageControls(project, live, { ...shown, firstPlan: Boolean(firstPlan) }, onNotice);
   const cover = { ...flags, liveLoading: controls.loader.covering, project, visible, sidebarOverlay, toolbarOpen };
   useNativeViewBounds(slot, cover);

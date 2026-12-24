@@ -95,7 +95,9 @@ b12631's Vulkan build for that platform (about 37 MB; one archive that runs on N
 Intel graphics with the driver the PC already has; Linux also needs the system's Vulkan loader,
 `libvulkan1`), then AtomicChat's `Inkling-2-Mini-AD-Q4_K.gguf` (16.5 GB, plain k-quants, 96.3% of
 next tokens the same as the BF16 original) and its Q8_0 projector, at a pinned Hugging Face
-revision. Windows unpacks the zip with its own `System32\tar.exe`; each archive's listing is
+revision (a repository that rewrites its history drops the old one, and every download then fails
+with HTTP 404: `managed-model-downloads-live.test.ts`, opt-in with `STUDIO_NETWORK_TESTS=1`, checks
+each pinned file's address and size). Windows unpacks the zip with its own `System32\tar.exe`; each archive's listing is
 checked first, and an entry that is absolute, names a drive or climbs with `..` refuses the
 install, unpacking nothing. The server runs with `--jinja`, a 65,536-token window and no
 `--n-gpu-layers`: llama-server's `--fit` keeps on the card what fits and the rest of the experts in
@@ -229,7 +231,7 @@ model runs inside Genex, which folder the game is and what it holds (`appIdentit
 the kind tool of an engine plugin on offer, from `plugins.tools`' `kinds`, or `plugins_find` for an
 engine), and a folder of its own files of a kind no rule knows that it is
 looked through first. A web game's (`holdsWebGame`: `web-game` at its root, a game with no
-kind yet not included) adds `prompts/identity-web.md` (three.js, the preview window), and its rules
+kind yet not included) adds `prompts/identity-web.md` (Live is the person's, the preview a copy), and its rules
 add `prompts/operating-rules-web.md` (the preview's controls, `window.__studio`) to
 `prompts/operating-rules.md`, which every turn reads.
 Interrupted tool calls receive an explicit unknown-result marker and are never replayed

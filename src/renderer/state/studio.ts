@@ -110,7 +110,7 @@ import {
   Room,
   roomOf,
   liveIdentified,
-  liveLoadFailed,
+  liveHoldsNoPage,
   stageProjectSet,
   statusBootstrapped,
   personFirstReported,
@@ -643,9 +643,13 @@ async function enterProject(
   }
   void api
     .loadPreview(name)
-    .then(() => stores.library.refreshGames())
+    .then((page) => {
+      // Main loads nothing for a game with no kind yet, and answers no address: its page loads once it has one.
+      if (page === "") stores.threads.setState((state) => liveHoldsNoPage(state, name), true);
+      return stores.library.refreshGames();
+    })
     .catch((error: unknown) => {
-      if (start) stores.threads.setState((state) => liveLoadFailed(state, name), true);
+      if (start) stores.threads.setState((state) => liveHoldsNoPage(state, name), true);
       notifyProblem(notify)(error);
     });
   return record;

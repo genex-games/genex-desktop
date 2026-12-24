@@ -36,6 +36,7 @@ import {
   readStaged,
   windowsRunner,
 } from "../../src/plugins/godot/godot-run.ts";
+import { GodotFailure } from "../../src/plugins/godot/failure.ts";
 import { unzipCall } from "../../src/plugins/godot/multiplayer.ts";
 import { InstallPhase, type RuntimeInstallPhase } from "../../src/shared/model-install.ts";
 import type { PluginSandboxRunArgs } from "../../src/shared/plugins.ts";
@@ -702,7 +703,12 @@ describe("Godot on Windows: jobs in Genex's sandbox", () => {
 
   it("names why the sandbox didn't start Godot", async () => {
     const fixture = await windowsProject({ sandbox: () => ({ state: "failed", reason: "ENOENT" }) });
-    await assert.rejects(tool(fixture, GodotTool.RunScene), /Genex's sandbox didn't start Godot \(ENOENT\)/);
+    await assert.rejects(
+      tool(fixture, GodotTool.RunScene),
+      (error: Error & { code?: unknown }) =>
+        /Genex's sandbox didn't start Godot \(ENOENT\)/.test(error.message) &&
+        error.code === GodotFailure.SandboxNotStarted,
+    );
   });
 });
 

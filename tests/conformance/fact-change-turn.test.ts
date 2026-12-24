@@ -595,7 +595,7 @@ describe("the end of a turn whose game was linked to Unreal during it", () => {
       const { previewCalls, observations, said } = await linkedTurn(WEB_RALLY, UNREAL_RALLY, answer);
       assert.deepEqual(previewCalls, [], label);
       assert.equal(observations, 0, label);
-      assert.doesNotMatch(said, /black screen|loads clean|console error/, label);
+      assert.doesNotMatch(said, /black screen|loads with no errors|console error/, label);
       assert.ok(said.includes(REPORT), `${label}: the builder's report still reaches the chat`);
     }
   });

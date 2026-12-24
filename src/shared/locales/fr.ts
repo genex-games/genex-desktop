@@ -1881,6 +1881,7 @@ export default {
   "Hide {app}": "Masquer {app}",
   "Hold {key} to exit full screen": "Maintiens {key} pour quitter le plein écran",
   "Holding {input}": "Maintient {input}",
+  "Holiday look": "Look des fêtes",
   "Holo foil": "Feuille holo",
   Hologram: "Hologramme",
   Home: "Accueil",
@@ -3591,6 +3592,7 @@ export default {
   "Smallest dot": "Plus petit point",
   Smarter: "Plus intelligent",
   "Snapshot: {snapshot}": "Instantané : {snapshot}",
+  Snow: "Neige",
   "Some are already in {folder}. Try again to finish moving them.":
     "Certains sont déjà dans {folder}. Appuie sur « Réessayer » pour finir de les déplacer.",
   "Some of them may have changed outside this chat.": "Certains ont peut-être changé en dehors de ce chat.",

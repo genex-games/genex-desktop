@@ -110,7 +110,7 @@ const MESSAGE = {
     `⚠ The game loads but ${reasons.join(" and ")} — say "fix the black screen" and I'll send the contractor back in.`,
   consoleErrors: (count: number) =>
     `⚠ The preview shows ${count} console error${count === 1 ? "" : "s"} — say "fix the console errors" and I'll send the contractor back in.`,
-  loadsClean: "The game loads clean in the preview.",
+  loadsClean: "Genex checked the game out of sight: it loads with no errors.",
   done: "Done.",
   pickUp: " — send a message to pick up where it left off",
 } as const;

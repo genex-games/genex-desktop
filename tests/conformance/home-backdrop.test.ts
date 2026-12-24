@@ -263,7 +263,8 @@ describe("choosing a bundled live background", () => {
   it("draws it in the default colours, keeping the strength, speed, size and glow set", () => {
     const tuned = { strength: 0.25, speed: 0.2, scale: 2, glow: 0.9 };
     const picked = { ...DEFAULT_BACKDROP, ...tuned, shaderColors: { light: "#ff00aa", dark: "#00ffaa" } };
-    for (const preset of SHADER_PRESETS) {
+    // Snow brings a look of its own (`holiday-look.test.ts`); every other one keeps what is set.
+    for (const preset of SHADER_PRESETS.filter((entry) => !entry.look)) {
       const chosen = withPreset(picked, preset);
       assert.equal(chosen.source, BackdropSource.Shader);
       assert.equal(chosen.shader, preset.id);
