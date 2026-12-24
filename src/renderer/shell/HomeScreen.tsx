@@ -17,6 +17,7 @@ import { UserMessage } from "../chat/UserMessage.tsx";
 import { chatPlaceholder, HOME_PLACEHOLDER } from "../composer-placeholder.ts";
 import { ShowSidebarButton } from "../panels/ChatHeader.tsx";
 import type { AppDialogs as Dialogs } from "../panels/AppDialogs.tsx";
+import { useHolidayLook } from "../holiday/store.ts";
 import { HomeBackground } from "../home-backdrop/HomeBackdrop.tsx";
 import { PlanningBuild } from "../panels/stage/StageBody.tsx";
 import { useEngines, useLaunch, useLibrary, usePlay, useSessionView, useThreads } from "../state/hooks.ts";
@@ -30,6 +31,7 @@ import { pickPromptIdea } from "../prompt-ideas.ts";
 import { prefersReducedMotion } from "../ui/media-queries.ts";
 import { PromptBar, type ComposerExtras } from "../ui/PromptBar.tsx";
 import { withViewTransition } from "../ui/view-transition.ts";
+import { ComposerSnow } from "./ComposerSnow.tsx";
 import type { ComposerHandoff } from "./use-composer-handoff.ts";
 import { type HomeVisitAnalytics, useHomeVisit } from "./use-home-analytics.ts";
 import { useHomeComposerModel } from "./use-home-composer.ts";
@@ -114,6 +116,7 @@ function HomeScreen({
   const model = useHomeComposerModel(engines, app.engines.refresh);
   const [location, setLocation] = useState<GameLocation | null>(null);
   const [draft, setDraft] = useState("");
+  const holiday = useHolidayLook();
   const visit = useHomeVisit(app, draft);
   const suggestion = useSuggestion(draft, setDraft, handoff, visit);
   const leaving = launch?.phase === LaunchPhase.Handed;
@@ -151,6 +154,8 @@ function HomeScreen({
         mentionSide="bottom"
         room={ComposerRoom.Home}
       />
+      {/* Home at rest only: a launch takes the composer to its chat bare. */}
+      {holiday && launch === null && <ComposerSnow melted={draft.trim() !== ""} />}
     </div>
   );
   if (launch)

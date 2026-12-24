@@ -26,8 +26,6 @@ import {
   type BackdropSettings,
   BackdropSource,
   backdropDecimals,
-  DEFAULT_BACKDROP,
-  EFFECT_LOOKS,
   DEFAULT_BACKDROP_IMAGE,
   DotGrid,
 } from "./settings.ts";
@@ -37,7 +35,7 @@ import { BackdropGallery } from "./BackdropGallery.tsx";
 import type { GenerationModel } from "./generation-model.ts";
 import { MakeBackground } from "./MakeBackground.tsx";
 import { useMadeShaders } from "./made-shaders.ts";
-import { shaderFor } from "./presets.ts";
+import { resetLook, shaderFor } from "./presets.ts";
 import { updateBackdrop } from "./store.ts";
 import { Button } from "../ui/Button.tsx";
 import { Icon } from "../ui/icons.tsx";
@@ -464,14 +462,7 @@ export function BackdropControls({
   );
 }
 
-/** Back to the defaults and the effect's tuned look, keeping the source, the effect, the picture and the shader. */
+/** Back to the look the background on home ships in (`resetLook`). */
 export function resetBackdrop(): void {
-  updateBackdrop(({ source, effect, image, shader }) => ({
-    ...DEFAULT_BACKDROP,
-    ...EFFECT_LOOKS[effect],
-    source,
-    effect,
-    image,
-    shader,
-  }));
+  updateBackdrop(resetLook);
 }

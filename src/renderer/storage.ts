@@ -30,6 +30,10 @@ export const STORAGE_KEYS = {
   homeBackdropShaders: "studio.homeBackdropShaders.v1",
   /** Set ("1") once home's Background panel has been opened: its button stops glinting. */
   homeBackdropFound: "studio.homeBackdropFound",
+  /** The holiday look switched off on this computer: "off" (`holiday/season.ts` owns the value). */
+  holidayLook: "studio.holidayLook",
+  /** The season the standard background was chosen over the snow in (`holiday/season.ts` owns the value). */
+  holidayBackground: "studio.holidayBackground",
   /** The notifications feed (`notifications.ts` owns the format). */
   notifications: "studio.notifications",
   /** Set once the first-launch welcome is finished or skipped on this profile. */

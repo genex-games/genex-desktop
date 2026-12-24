@@ -217,6 +217,25 @@
   --select-share: 10%;
   --select-edge-share: 35%;
 }
+/* The holiday look's snow (renderer/holiday/), on the wordmark and on home's composer. White snow
+   needs an edge to read on a light surface and none on a dark one; clumps in the air are shaded on
+   a light page for the same reason. */
+:root {
+  --snow: #f4f7fb;
+  --snow-shade: #c9d4e6;
+  --snow-edge: transparent;
+  --snow-clump: #f4f7fb;
+  --logo-snow-shade: #b9c6e0;
+  --logo-snow-edge: transparent;
+}
+:root[data-theme="light"] {
+  --snow: #ffffff;
+  --snow-shade: #dfe7f6;
+  --snow-edge: #7086b299;
+  --snow-clump: #b4c3e0;
+  --logo-snow-shade: #cfdbf1;
+  --logo-snow-edge: #627aacbf;
+}
 
 /* Source vocabulary and Studio aliases share the same semantic values. */
 @theme inline {
@@ -1535,6 +1554,80 @@
 .home-suggest:disabled {
   visibility: hidden;
   opacity: 0;
+}
+/* Holiday snow lying on home's composer (shell/ComposerSnow.tsx), its foot on the composer's top
+   edge. Once there are words in the box it slides off and a few clumps fall past the box; it
+   settles back when the box is empty. */
+.home-composer {
+  position: relative;
+}
+.composer-snow {
+  position: absolute;
+  inset-inline: 0;
+  top: -19px;
+  height: 21px;
+  pointer-events: none;
+}
+.composer-snow-cap {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 100%;
+  transition:
+    opacity var(--duration-fast),
+    transform var(--duration-medium) var(--ease-smooth-out);
+}
+.composer-snow-top {
+  fill: var(--snow);
+  stroke: var(--snow-edge);
+  stroke-width: 1;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.composer-snow-shade {
+  fill: var(--snow-shade);
+  opacity: 0.7;
+}
+.composer-snow[data-melted] .composer-snow-cap {
+  opacity: 0;
+  transform: translateY(12px) scaleY(0.5);
+}
+.composer-snow-clump {
+  position: absolute;
+  top: 12px;
+  border-radius: 50%;
+  background: var(--snow-clump);
+  opacity: 0;
+}
+.composer-snow[data-melted] .composer-snow-clump {
+  animation: composer-snow-fall 760ms cubic-bezier(0.45, 0, 0.85, 0.6) both;
+}
+@keyframes composer-snow-fall {
+  0% {
+    opacity: 0;
+    translate: 0 0;
+  }
+  18% {
+    opacity: 0.95;
+  }
+  70% {
+    opacity: 0.8;
+  }
+  100% {
+    opacity: 0;
+    translate: 0 150px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .composer-snow-cap {
+    transition: opacity var(--duration-quick);
+  }
+  .composer-snow[data-melted] .composer-snow-cap {
+    transform: none;
+  }
+  .composer-snow[data-melted] .composer-snow-clump {
+    animation: none;
+  }
 }
 /* Home on its way to the game it launched: the chat and stage it is becoming, then a fade over them. */
 .home-launching {

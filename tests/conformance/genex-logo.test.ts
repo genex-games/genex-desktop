@@ -24,9 +24,13 @@ const CELL = { width: 180, height: 40, margin: 8 };
 /** Anti-aliasing moves a little ink between edge pixels; a cut edge lost one to ten percent. */
 const INK_TOLERANCE = 0.01;
 
-/** Each logo as the app draws it: the sidebar's 80px wordmark, onboarding's 142px one, the 14px G. */
+/**
+ * Each logo as the app draws it: the sidebar's 80px wordmark, the same under the holidays' snow
+ * (which rises above its box), onboarding's 142px one, the 14px G.
+ */
 const LOGOS = [
   { name: "sidebar wordmark", element: "GenexLogo", props: {}, css: "width:80px;height:auto" },
+  { name: "sidebar wordmark under snow", element: "GenexLogo", props: { snow: true }, css: "width:80px;height:auto" },
   { name: "onboarding wordmark", element: "GenexLogo", props: {}, css: "width:142px;height:auto" },
   { name: "G beside a name", element: "GenexMark", props: { size: 14 }, css: "" },
 ] as const;

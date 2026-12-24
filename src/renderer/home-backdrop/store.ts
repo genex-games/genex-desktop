@@ -1,17 +1,25 @@
 /**
  * Home's background settings, remembered on this Mac: Settings changes them, home and the Settings
  * preview draw them. A preference like the appearance, so it lives beside it rather than in a
- * domain store.
+ * domain store. Over the holidays what is shown can differ from what is saved (`seasonal.ts`):
+ * everyone here reads and changes what is shown.
  */
 import { useEffect, useSyncExternalStore } from "react";
+import { keepStandardBackground, standardBackgroundKept } from "../holiday/season.ts";
+import { holidayLookNow, subscribeHolidayLook } from "../holiday/store.ts";
 import { browserStorage, type KeyValueStorage, readText, STORAGE_KEYS, writeText } from "../storage.ts";
+import { seasonSave, shownBackdrop } from "./seasonal.ts";
 import { type BackdropSettings, DEFAULT_BACKDROP, normalizeBackdrop } from "./settings.ts";
 
 let current: BackdropSettings | null = null;
+/** Whether the person picked the standard background over this season's snow; read once. */
+let standard: boolean | null = null;
+/** What was last shown, and what it was shown for: the same settings back while neither changes. */
+let shown: { saved: BackdropSettings; seasonal: boolean; settings: BackdropSettings } | null = null;
 const listeners = new Set<() => void>();
 
 /** The saved settings, read once; anything unreadable is the default. */
-function settings(): BackdropSettings {
+function saved(): BackdropSettings {
   if (current) return current;
   try {
     current = normalizeBackdrop(JSON.parse(readText(STORAGE_KEYS.homeBackdrop) ?? "null"));
@@ -21,17 +29,39 @@ function settings(): BackdropSettings {
   return current;
 }
 
+/** The settings home shows: the saved ones, or the season's look in place of the default. */
+function settings(): BackdropSettings {
+  const stored = saved();
+  standard ??= standardBackgroundKept(new Date());
+  const seasonal = holidayLookNow() && !standard;
+  if (shown?.saved !== stored || shown.seasonal !== seasonal)
+    shown = { saved: stored, seasonal, settings: shownBackdrop(stored, seasonal) };
+  return shown.settings;
+}
+
+/** What a change keeps: as made, or over the holidays what `seasonSave` makes of it. */
+function kept(next: BackdropSettings): BackdropSettings {
+  if (!holidayLookNow()) return next;
+  const save = seasonSave(next);
+  standard = save.standard;
+  keepStandardBackground(save.standard, new Date());
+  return save.saved;
+}
+
 /** Change the settings, show the change everywhere, and remember it. */
 export function updateBackdrop(update: (previous: BackdropSettings) => BackdropSettings): void {
-  current = normalizeBackdrop(update(settings()));
+  current = kept(normalizeBackdrop(update(settings())));
   writeText(STORAGE_KEYS.homeBackdrop, JSON.stringify(current));
   for (const listener of listeners) listener();
 }
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
+  // The holiday look coming or going changes what is shown without a change here.
+  const unsubscribe = subscribeHolidayLook(listener);
   return () => {
     listeners.delete(listener);
+    unsubscribe();
   };
 }
 

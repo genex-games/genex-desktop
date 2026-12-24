@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { LOGO_SNOW } from "./genex-logo-snow.ts";
 
 /** The wordmark's G, also drawn alone by `GenexMark`. */
 const G_PATH =
@@ -10,8 +11,9 @@ const G_PATH =
  * size: at 80px the wordmark is 12.625px tall, and the sidebar centres it at a fractional top, so the
  * snap cut the letters' edges at every display scale, plainest at 100% (most Windows PCs). Its paths
  * stay inside the viewBox, so `overflow="visible"` draws exactly the logo, whole, wherever layout puts it.
+ * `snow` lays the holidays' snow on the letters' tops; it rises a little above the box.
  */
-export function GenexLogo({ className = "" }: { className?: string }) {
+export function GenexLogo({ className = "", snow = false }: { className?: string; snow?: boolean }) {
   return (
     <svg
       className={className}
@@ -41,6 +43,7 @@ export function GenexLogo({ className = "" }: { className?: string }) {
         fill="url(#paint3_linear_1520_2271)"
       />
       <path d={G_PATH} fill="url(#paint4_linear_1520_2271)" />
+      {snow && <LogoSnow />}
       <defs>
         <linearGradient
           id="paint0_linear_1520_2271"
@@ -104,6 +107,26 @@ export function GenexLogo({ className = "" }: { className?: string }) {
         </linearGradient>
       </defs>
     </svg>
+  );
+}
+
+/**
+ * The holidays' snow on the wordmark's tops: white caps, a shaded band along their foot and, on a
+ * light sidebar only, their crest line (theme.css sets the two colours for each theme).
+ */
+function LogoSnow() {
+  return (
+    <g data-logo-snow>
+      <path d={LOGO_SNOW.cap} fill="#ffffff" />
+      <path d={LOGO_SNOW.shade} fill="var(--logo-snow-shade, #b9c6e0)" />
+      <path
+        d={LOGO_SNOW.crest}
+        stroke="var(--logo-snow-edge, transparent)"
+        strokeWidth="0.34"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </g>
   );
 }
 

@@ -11,6 +11,7 @@ import type { ConversationRecord, GameProject, ThreadMeta } from "../types.ts";
 import { Dot, IconButton } from "../ui/kit.tsx";
 import { Icon, type IconName } from "../ui/icons.tsx";
 import { GenexLogo } from "../ui/GenexLogo.tsx";
+import { useHolidayLook } from "../holiday/store.ts";
 import { GameAvatar } from "../ui/GameAvatar.tsx";
 import { projectKindLabel } from "../project-kind.ts";
 import { Shortcut } from "../ui/Shortcut.tsx";
@@ -500,6 +501,7 @@ function SidebarTop(props: Props & { studio: ConversationRecord | undefined; har
   const studioStatus = studio ? threadStatus[studio.id]?.status : undefined;
   const studioBusy = Boolean(studio && busyThreads.has(studio.id));
   const hasRecent = usePlay((s) => s.recent.length > 0);
+  const holiday = useHolidayLook();
   const press = counted(onNav);
   // The Games heading's +; the New game row counts as its own.
   const onNewGame = press(NavItem.GamesPlus, newGame);
@@ -514,7 +516,7 @@ function SidebarTop(props: Props & { studio: ConversationRecord | undefined; har
           aria-current={atHome && !playOpen ? "page" : undefined}
           onClick={press(NavItem.Home, onHome)}
         >
-          <GenexLogo className="brand sidebar-wordmark" />
+          <GenexLogo className="brand sidebar-wordmark" snow={holiday} />
         </button>
         <PlaySwitch playing={playOpen} onChange={(play) => onPlayMode(play, PlayModeVia.Switch)} />
       </div>

@@ -1777,6 +1777,7 @@ export default {
   "Hide {app}": "{app} 가리기",
   "Hold {key} to exit full screen": "전체 화면을 끝내려면 {key} 키를 길게 누르세요",
   "Holding {input}": "{input} 누르고 있는 중",
+  "Holiday look": "연말 분위기",
   "Holo foil": "홀로 포일",
   Hologram: "홀로그램",
   Home: "홈",
@@ -3446,6 +3447,7 @@ export default {
   "Smallest dot": "최소 도트",
   Smarter: "더 똑똑하게",
   "Snapshot: {snapshot}": "스냅샷: {snapshot}",
+  Snow: "눈",
   "Some are already in {folder}. Try again to finish moving them.":
     "일부는 이미 {folder} 폴더에 있어요. ‘다시 시도’를 눌러 마저 옮기세요.",
   "Some of them may have changed outside this chat.": "일부는 이 채팅 밖에서 바뀌었을 수 있어요.",
