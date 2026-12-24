@@ -79,6 +79,8 @@ const SEATBELT = process.platform === "win32" && "the build sandbox is macOS's S
 const PROCESS_GROUPS = process.platform === "win32" && "process groups are POSIX";
 /** How long a forked backend may take to import itself and start its job (a slow CI runner included). */
 const BACKEND_START_MS = 20_000;
+/** How long a background job may take to settle before a test calls it stuck (a slow CI runner included). */
+const SETTLE_LIMIT_MS = 20_000;
 
 /** Automation's report: two passes and a failure with its error. */
 const REPORT = {
@@ -124,12 +126,17 @@ type Options = {
   newerUnreal?: boolean;
 };
 
-/** Settles a background job: yields until `done` says so. */
+/**
+ * Settles a background job: yields until `done` says so. The limit is time on the wall clock, never
+ * a count of turns: the jobs do real file work, and a fast machine spends 20,000 turns of the event
+ * loop in about 20 ms, less than a busy disk takes to write a module's files.
+ */
 async function until(done: () => Promise<boolean>) {
-  for (let i = 0; i < 20_000; i++) {
+  const giveUpAt = performance.now() + SETTLE_LIMIT_MS;
+  do {
     if (await done()) return;
     await new Promise((resolve) => setImmediate(resolve));
-  }
+  } while (performance.now() < giveUpAt);
   throw new Error("never settled");
 }
 
