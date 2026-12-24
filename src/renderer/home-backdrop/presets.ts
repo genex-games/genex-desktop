@@ -1,8 +1,8 @@
 /**
  * The live backgrounds Genex ships, each a shader body. Choosing one puts the default colours back
  * and keeps everything else set (strength, speed, size, glow, the effect over it, the picture), so
- * a quiet look stays quiet. Snow is the exception: it was drawn for one look, large dots in its own
- * colours, and brings that look whenever it is chosen.
+ * a quiet look stays quiet. Snow is the exception: it was drawn for one look, its own pixels in its
+ * own colours with no effect over them, and brings that look whenever it is chosen.
  */
 import { readsPicture } from "../../shared/backdrop-shader.ts";
 import { t } from "../../shared/i18n.ts";
