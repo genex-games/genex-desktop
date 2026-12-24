@@ -21,7 +21,7 @@ import {
   BackdropEffect,
   BackdropSource,
   DEFAULT_BACKDROP,
-  DotGrid,
+  EFFECT_LOOKS,
   normalizeBackdrop,
 } from "../../src/renderer/home-backdrop/settings.ts";
 import type { KeyValueStorage } from "../../src/renderer/storage.ts";
@@ -200,14 +200,13 @@ describe("the Snow background", () => {
     assert.equal(snow.readsPicture, false);
   });
 
-  it("brings its own look when chosen: large Ben-Day dots, in colours for each page", () => {
+  it("brings its own look when chosen: its pixels as drawn, no effect over them, in colours for each page", () => {
     assert.ok(snow);
     const chosen = withPreset(normalizeBackdrop({ ...DEFAULT_BACKDROP, source: BackdropSource.Picture }), snow);
     assert.equal(chosen.source, BackdropSource.Shader);
     assert.equal(chosen.shader, SNOW_PRESET);
-    assert.equal(chosen.effect, BackdropEffect.Dots);
-    assert.equal(chosen.dotGrid, DotGrid.Benday);
-    assert.ok(chosen.dotMax > chosen.dotMin, "dots grow with the snow under them");
+    assert.equal(chosen.effect, BackdropEffect.None, "an effect would redraw the pixel snowflakes as its own marks");
+    assert.equal(chosen.strength, 1);
     assert.notEqual(chosen.shaderColors.light, chosen.shaderColors.dark);
     assert.deepEqual(withPreset(DEFAULT_BACKDROP, snow), SEASON_BACKDROP);
   });
@@ -220,10 +219,19 @@ describe("the Snow background", () => {
     const moved = normalizeBackdrop({ ...SEASON_BACKDROP, effect: BackdropEffect.Lines, strength: 0.2, dotStep: 3 });
     assert.deepEqual(resetLook(moved), SEASON_BACKDROP);
     assert.deepEqual(seasonSave(normalizeBackdrop(resetLook(moved))).saved, DEFAULT_BACKDROP);
+    // An effect put over the snow leaves nothing of its own tuning behind either.
+    for (const effect of [BackdropEffect.Dots, BackdropEffect.Ascii]) {
+      const under = normalizeBackdrop({ ...SEASON_BACKDROP, ...EFFECT_LOOKS[effect], effect });
+      assert.deepEqual(resetLook(under), SEASON_BACKDROP, effect);
+    }
     const lines = normalizeBackdrop({ ...DEFAULT_BACKDROP, strength: 0.9, shader: "preset:thermal" });
     assert.deepEqual(resetLook(lines), { ...DEFAULT_BACKDROP, shader: "preset:thermal" });
     const picture = normalizeBackdrop({ ...SEASON_BACKDROP, source: BackdropSource.Picture, strength: 0.2 });
-    assert.equal(resetLook(picture).dotStep, DEFAULT_BACKDROP.dotStep, "a picture takes the effect's look, not Snow's");
+    assert.equal(
+      resetLook(picture).strength,
+      DEFAULT_BACKDROP.strength,
+      "a picture takes the default look, not Snow's",
+    );
   });
 
   it("takes its look away with it: the next background starts in the look home ships in", () => {
@@ -243,8 +251,7 @@ describe("the Snow background", () => {
     const quieter = normalizeBackdrop({ ...SEASON_BACKDROP, strength: 0.4 });
     const chosen = withPreset(quieter, thermal);
     assert.equal(chosen.strength, 0.4);
-    assert.equal(chosen.effect, BackdropEffect.Dots);
-    assert.equal(chosen.dotGrid, DotGrid.Benday);
+    assert.equal(chosen.effect, BackdropEffect.None);
   });
 
   it("leaves the other bundled backgrounds as they were: they keep what is set", () => {

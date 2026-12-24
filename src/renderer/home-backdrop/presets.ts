@@ -15,7 +15,6 @@ import {
   BackdropSource,
   DEFAULT_BACKDROP,
   DEFAULT_BACKDROP_SHADER,
-  DotGrid,
   EFFECT_LOOKS,
   sameBackdrop,
 } from "./settings.ts";
@@ -49,30 +48,19 @@ function preset(id: string, name: string, body: string, look?: PresetLook): Shad
 export const SNOW_PRESET = "preset:snow";
 
 /**
- * Snow's look: every flake a small cluster of dots that grow towards its heart, on a Ben-Day grid,
- * falling at its own pace; white and a pale steel blue on a dark page, two steel blues on a light
- * one, where white would not show.
+ * Snow's look: its pixels as it draws them, with no effect over them (an effect would redraw every
+ * pixel snowflake as its own marks). Its colours: two blues on a light page, where white would not
+ * show (the shader inks them in thinly, so the snow stays quiet), near white and a dim steel blue
+ * on a dark one.
  */
 const SNOW_LOOK: PresetLook = Object.freeze({
-  effect: BackdropEffect.Dots,
+  effect: BackdropEffect.None,
   strength: 1,
   speed: 1,
   scale: 1,
   glow: 0,
-  threshold: 26,
-  grain: 0.1,
-  gamma: 1.05,
-  blackPoint: 128,
-  whitePoint: 233,
-  dotStep: 7,
-  dotMin: 0,
-  dotMax: 6,
-  dotGrid: DotGrid.Benday,
-  dotAngle: 23,
-  dotCorner: 11,
-  dotNoise: 0.1,
-  shaderColors: Object.freeze({ [Scheme.Light]: "#546a9e", [Scheme.Dark]: "#ffffff" }),
-  shaderAccents: Object.freeze({ [Scheme.Light]: "#889eca", [Scheme.Dark]: "#a9bad6" }),
+  shaderColors: Object.freeze({ [Scheme.Light]: "#5f86e6", [Scheme.Dark]: "#e6ecf7" }),
+  shaderAccents: Object.freeze({ [Scheme.Light]: "#6a8ad6", [Scheme.Dark]: "#8698bd" }),
 });
 
 /** The bundled live backgrounds, in the gallery's order. */
@@ -139,7 +127,7 @@ function withoutOwnLook(settings: BackdropSettings): BackdropSettings {
 /**
  * Settings showing a bundled background in the default colours, everything else as it was set;
  * one with a look of its own in that look. A look the background before it brought leaves with
- * it: the next one starts in the look home ships in, not under Snow's large dots.
+ * it: the next one starts in the look home ships in, not in Snow's.
  */
 export function withPreset(previous: BackdropSettings, chosen: ShaderPreset): BackdropSettings {
   const { shaderColors, shaderAccents } = DEFAULT_BACKDROP;
@@ -151,6 +139,9 @@ export function withPreset(previous: BackdropSettings, chosen: ShaderPreset): Ba
  * the shader; a bundled background with a look of its own goes back to that look.
  */
 export function resetLook(settings: BackdropSettings): BackdropSettings {
-  const { source, effect, image, shader } = settings;
-  return { ...DEFAULT_BACKDROP, ...EFFECT_LOOKS[effect], source, effect, image, shader, ...ownLook(settings) };
+  const { source, image, shader } = settings;
+  const own = ownLook(settings);
+  // The effect the look goes back to decides whose tuning comes with it, not the one being left.
+  const effect = own?.effect ?? settings.effect;
+  return { ...DEFAULT_BACKDROP, ...EFFECT_LOOKS[effect], source, effect, image, shader, ...own };
 }
