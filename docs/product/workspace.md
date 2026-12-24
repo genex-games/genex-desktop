@@ -3,22 +3,23 @@
 ## What the user sees
 
 The sidebar holds Search, Notifications, Send feedback
-([data](../../PRIVACY.md#send-feedback)), the Play/Create switch, New game, Plugins,
+([data](../../PRIVACY.md#send-feedback)), Play/Create switch, New game, Plugins,
 Settings, Games, Friends and, once they wait, **Genex terms updated**,
 **plugin updates** and **Relaunch to update** (Linux: **Download**). Pinned games lead, then recent activity. Every launch
-opens **home** (also the wordmark): one composer over an optional picture. A game opens its
+opens **home** (also the wordmark): one composer over an optional background, snow over the
+holidays (**Settings → Appearance**). A game opens its
 conversation beside the stage (Live, Builds once planned, Assets), Harness its conversation
 and Activity; Plugins fills the workspace; Items and Harness rows are
 [hidden for now](https://github.com/genex-games/genex-desktop/issues/654).
 
-Settings is a modal (narrow: drawer).
+Settings: modal (narrow: drawer).
 
 The bell keeps unanswered questions, plans, permissions and Genex reviews (taken down, not
 approved: **Fix**), then build endings, sign-outs and review news, each opening where answered;
-unfocused, macOS notifications and the Dock badge carry them; another game's review toasts. The
+unfocused, macOS notifications and Dock badge carry them; another game's review toasts. The
 sidebar shows each game's review state.
 
-**Play** shows genex.games' games, their [Stores](../play.md#the-item-store), the Genex account and
+**Play** shows genex.games' games, their [Stores](../play.md#the-item-store), Genex account and
 nickname (kept offline), **Friends** with invites, profiles, **Stats** and
 [game analytics](../play.md#a-games-analytics).
 
@@ -37,7 +38,7 @@ administrator prompt, two with Secondary Logon off).
 ## Main actions
 
 - **Home's first message** starts a game the model names, where the chip says
-  ([its kind](projects-engines.md)). Duplicates never overwrite; a greeting stays **Untitled game** until an idea. **New game**, Games **+** and Command-N open home.
+  ([its kind](projects-engines.md)). Duplicates never overwrite; a greeting stays **Untitled game** until an idea. **New game**, Games **+**, Command-N open home.
 - **Settings → Games** moves new games to an empty folder (default `~/AI Games`);
   **Storage** frees older builds (keeps paused, latest) and [moves data](../windows-sandbox.md#data-folder-on-another-drive) (Windows).
 - **Settings → Privacy**: Share usage data, Share build metrics (off by default) with preview
@@ -65,6 +66,6 @@ Live is a native view; under an overlay the stage holds its frame.
   selected conversation, stage, [notification feed](../../src/renderer/notifications.ts).
 - [Onboarding](../../src/renderer/onboarding/Onboarding.tsx): first launch; [Play](../../src/renderer/play);
   [Items](../../src/renderer/panels/items).
-- [Chat header](../../src/renderer/panels/ChatHeader.tsx) and
+- [Chat header](../../src/renderer/panels/ChatHeader.tsx),
   [Settings](../../src/renderer/panels/SettingsDialog.tsx): workspace actions.
 - [Architecture](../agent/architecture.md); [Feature Map](../agent/feature-map.md).

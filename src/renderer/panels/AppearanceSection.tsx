@@ -33,6 +33,7 @@ import { track } from "../analytics/client.ts";
 import { AnalyticsEvent } from "../analytics/events.ts";
 import { trackSettingChanged } from "../analytics/workspace-track.ts";
 import { SettingKey, ThemeImportOutcome } from "../analytics/workspace-vocabulary.ts";
+import { setHolidayLook, useHolidaySwitch } from "../holiday/store.ts";
 import { HomeBackdropSection } from "./HomeBackdropSection.tsx";
 import { t } from "../../shared/i18n.ts";
 import { isLanguageChoice, LOCALE_NAMES, LOCALES, SYSTEM_LANGUAGE } from "../../shared/locale.ts";
@@ -40,6 +41,7 @@ import { languageChoice, switchLanguage, windowLanguage } from "../language.ts";
 import { Button } from "../ui/Button.tsx";
 import { Icon } from "../ui/icons.tsx";
 import { Input } from "../ui/input.tsx";
+import { Switch } from "../ui/switch.tsx";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -724,6 +726,25 @@ function LanguageSection() {
     </section>
   );
 }
+/**
+ * Over the holidays only: the season's snow on home, the wordmark and the composer. It is on by
+ * itself and leaves with the season; this is where it is switched off sooner.
+ */
+function HolidayLookSection() {
+  const { offered, on } = useHolidaySwitch();
+  const id = useId();
+  if (!offered) return null;
+  return (
+    <section className="appearance-theme settings-rows" data-holiday-setting>
+      <div className="appearance-row">
+        <label htmlFor={id} className="flex min-w-0 flex-col">
+          <span className="text-ink">{t("Holiday look")}</span>
+        </label>
+        <Switch id={id} checked={on} onCheckedChange={setHolidayLook} />
+      </div>
+    </section>
+  );
+}
 /** The mode hint while the theme follows the Mac: which of its two themes shows now. */
 function followsMacHint(scheme: Scheme): string {
   return scheme === Scheme.Light
@@ -750,6 +771,7 @@ export function AppearanceSection() {
           ? followsMacHint(scheme)
           : t("Changes apply immediately and save on this Mac.")}
       </p>
+      <HolidayLookSection />
       <HomeBackdropSection />
       <ThemeEditor scheme={Scheme.Light} />
       <ThemeEditor scheme={Scheme.Dark} />

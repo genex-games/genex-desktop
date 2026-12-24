@@ -1712,6 +1712,7 @@ export default {
   "Hide {app}": "隐藏 {app}",
   "Hold {key} to exit full screen": "按住 {key} 退出全屏",
   "Holding {input}": "正在按住 {input}",
+  "Holiday look": "节日外观",
   "Holo foil": "全息箔",
   Hologram: "全息",
   Home: "首页",
@@ -3339,6 +3340,7 @@ export default {
   "Smallest dot": "最小点",
   Smarter: "更聪明",
   "Snapshot: {snapshot}": "快照：{snapshot}",
+  Snow: "雪",
   "Some are already in {folder}. Try again to finish moving them.":
     "部分文件已在 {folder} 中。点“重试”完成剩余的移动。",
   "Some of them may have changed outside this chat.": "其中一些可能在此对话之外被修改过。",

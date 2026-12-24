@@ -198,6 +198,14 @@ export const DEFAULT_BACKDROP: Readonly<BackdropSettings> = Object.freeze({
   shaderAccents: Object.freeze({ [Scheme.Light]: "#a9bad6", [Scheme.Dark]: "#a9bad6" }),
 });
 
+/** Every setting's name. */
+export const BACKDROP_KEYS = Object.keys(DEFAULT_BACKDROP) as ReadonlyArray<keyof BackdropSettings>;
+
+/** Do two settings draw the same thing: every setting equal, the colours for each theme included? */
+export function sameBackdrop(a: BackdropSettings, b: BackdropSettings): boolean {
+  return BACKDROP_KEYS.every((key) => JSON.stringify(a[key]) === JSON.stringify(b[key]));
+}
+
 /** Settings drawing `effect`, in its tuned look when it is a new choice. */
 export function withEffect(previous: BackdropSettings, effect: BackdropEffect): BackdropSettings {
   const look = previous.effect === effect ? null : EFFECT_LOOKS[effect];
