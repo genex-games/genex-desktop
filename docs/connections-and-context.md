@@ -831,7 +831,9 @@ Resetting policy also refreshes the displayed threshold to its effective inherit
   A copy's context counts as no more than its model's own maximum (qwen3's 40,960 tokens), so a
   model whose Modelfile already sets that much is refused a larger copy with a message naming it.
   The engines' list is read again first (`chat/raise-context.ts`), so the pick is never taken for a
-  dropped model; `context_raise_finished` counts the presses with the copy's `tokens`,
+  dropped model; `context_raise_offered` counts each line once when it comes up within ten minutes of
+  its refusal (a chat reread from history counts nothing), with its `tokens` and `again` for a copy's
+  own refusal, `context_raise_finished` counts the presses with the copy's `tokens`,
   `chat_turn_ended`'s `raised_context` marks turns on a copy (any size) and its `context_needed`
   says how much context a refused turn needed.
 

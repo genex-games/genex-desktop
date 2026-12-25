@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { ChatEvent } from "../../src/renderer/analytics/events/chat.ts";
 import { ContextRaiseOutcome } from "../../src/renderer/analytics/chat-vocabulary.ts";
-import { raiseContext } from "../../src/renderer/chat/raise-context.ts";
+import { countRaiseOffer, raiseContext } from "../../src/renderer/chat/raise-context.ts";
 
 describe("Raise context", () => {
   it("lists the models again before the chat switches to the copy, and counts how it went", async () => {
@@ -64,5 +64,41 @@ describe("Raise context", () => {
       now: () => 0,
     });
     assert.equal(key, "ollama::llama3.1:latest-32k");
+  });
+});
+
+describe("Raise context offered", () => {
+  const MINUTE = 60_000;
+  const counter = (now: number) => {
+    const tracked: { event: string; properties: Record<string, unknown> }[] = [];
+    const deps = {
+      track: (event: string, properties: Record<string, unknown>) => tracked.push({ event, properties }),
+      now: () => now,
+      counted: new Set<string>(),
+    };
+    return { tracked, deps };
+  };
+
+  // Field, 12-24: a person whose turns Ollama refused three times never pressed Raise context, and
+  // nothing said whether the line had come up at all.
+  it("counts a fresh offer once, however often its line renders, with its size and whether it is a copy's", () => {
+    const { tracked, deps } = counter(10 * MINUTE);
+    const offer = { model: "qwen3:8b", tokens: 32_768, copiedAt: null, refusedAt: 10 * MINUTE - 2_000 } as const;
+    countRaiseOffer("e1", offer, deps);
+    countRaiseOffer("e1", offer, deps);
+    countRaiseOffer("e2", { ...offer, model: "qwen3:8b-32k", tokens: 65_536, copiedAt: 32_768 }, deps);
+    assert.deepEqual(tracked, [
+      { event: ChatEvent.ContextRaiseOffered, properties: { tokens: 32_768, again: false } },
+      { event: ChatEvent.ContextRaiseOffered, properties: { tokens: 65_536, again: true } },
+    ]);
+  });
+
+  it("does not count a line reread from history, or one whose refusal has no readable time", () => {
+    const { tracked, deps } = counter(60 * MINUTE);
+    const offer = { model: "qwen3:8b", tokens: 32_768, copiedAt: null } as const;
+    countRaiseOffer("old", { ...offer, refusedAt: 60 * MINUTE - 11 * MINUTE }, deps);
+    countRaiseOffer("undated", { ...offer, refusedAt: Number.NaN }, deps);
+    assert.deepEqual(tracked, []);
+    assert.equal(deps.counted.size, 0, "a skipped line can still count if it comes up fresh");
   });
 });
