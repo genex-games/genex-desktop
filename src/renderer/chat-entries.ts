@@ -188,6 +188,8 @@ export interface ContextRaise {
   model: string;
   tokens: RaisedContextSize;
   copiedAt: number | null;
+  /** When the refusal was logged (epoch ms), so a line reread from history is not counted as offered again. */
+  refusedAt: number;
 }
 
 export type Entry =
@@ -1570,7 +1572,7 @@ function contextRaise(chat: ChatDraft, event: EventEnvelope): ContextRaise | nul
   if (turn?.engine !== EngineId.Ollama || !turn.model) return null;
   const copiedAt = raisedContextOf(turn.model);
   const tokens = raiseSizeFor(Math.max(failure.contextNeeded ?? 0, (copiedAt ?? 0) + 1));
-  return tokens === null ? null : { model: turn.model, tokens, copiedAt };
+  return tokens === null ? null : { model: turn.model, tokens, copiedAt, refusedAt: Date.parse(event.created_at) };
 }
 
 /** A model's context refused a turn: one line under the error, with Raise context to the size it needs. */

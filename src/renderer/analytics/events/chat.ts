@@ -95,6 +95,7 @@ export const ChatEvent = {
   ModelSettingsChanged: "model_settings_changed",
   ModelPickReplaced: "model_pick_replaced",
   ModelListReread: "model_list_reread",
+  ContextRaiseOffered: "context_raise_offered",
   ContextRaiseFinished: "context_raise_finished",
   ChatSignInNeeded: "chat_sign_in_needed",
   SignInCardAction: "sign_in_card_action",
@@ -306,6 +307,11 @@ export type ChatEventProperties = {
   [ChatEvent.ModelPickReplaced]: { engine: EngineRef; reason: ModelReplaced; listed_again: boolean };
   /** A provider's list left out a chat's saved pick, so its models are listed again before the pick counts as gone. */
   [ChatEvent.ModelListReread]: { engine: EngineRef };
+  /**
+   * Raise context came up under an Ollama turn its context refused, counted once a line and only while
+   * the refusal is fresh: the size it offers, and `again` when the model is already a copy it made.
+   */
+  [ChatEvent.ContextRaiseOffered]: { tokens: RaisedContextSize; again: boolean };
   /** A Raise context press under an Ollama turn its context refused: whether the copy was made, how long it took, and its context in tokens. */
   [ChatEvent.ContextRaiseFinished]: { outcome: ContextRaiseOutcome; duration_ms: number; tokens: RaisedContextSize };
   [ChatEvent.ChatSignInNeeded]: { engine: EngineRef; from: SignInFrom };

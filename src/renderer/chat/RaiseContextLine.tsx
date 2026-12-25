@@ -1,11 +1,11 @@
 /** A small Ollama context refused a turn: one quiet line offering Raise context to the size the turn needs. */
-import { type JSX, useState } from "react";
+import { type JSX, useEffect, useState } from "react";
 import type { Entry, EntryKind } from "../chat-entries.ts";
 import { parseModelKey } from "../model-key.ts";
 import { studio } from "../state/studio.ts";
 import { type Notify, notifyProblem } from "../state/toasts.ts";
 import { ResultButton } from "../ui/ResultButton.tsx";
-import { appRaiseContextDeps, raiseContext } from "./raise-context.ts";
+import { appRaiseContextDeps, appRaiseOfferDeps, countRaiseOffer, raiseContext } from "./raise-context.ts";
 import { raiseContextButton, raisedContextDone, TRANSCRIPT_WORDS } from "../words.ts";
 
 /**
@@ -25,6 +25,10 @@ export function RaiseContextLine({
   const [raising, setRaising] = useState(false);
   const [copy, setCopy] = useState<string | null>(null);
   const offer = entry.raiseContext;
+  const offersButton = Boolean(offer && onUseModel);
+  useEffect(() => {
+    if (offer && offersButton) countRaiseOffer(entry.id, offer, appRaiseOfferDeps);
+  }, [entry.id, offer, offersButton]);
   const raise = async (): Promise<void> => {
     if (!offer || raising) return;
     setRaising(true);

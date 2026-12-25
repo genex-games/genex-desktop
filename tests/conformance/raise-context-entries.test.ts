@@ -49,7 +49,7 @@ describe("raising a local model's context from the chat", () => {
     const entries = toEntries(refused("ollama", "qwen3:8b"));
     const [line] = raiseLines(refused("ollama", "qwen3:8b"));
     assert.equal(entries.at(-2)?.kind, EntryKind.System, "the error's own line comes first");
-    assert.deepEqual(line?.raiseContext, { model: "qwen3:8b", tokens: 32_768, copiedAt: null });
+    assert.deepEqual(line?.raiseContext, { model: "qwen3:8b", tokens: 32_768, copiedAt: null, refusedAt: 3 });
     assert.equal(
       line?.text,
       "Genex can copy qwen3:8b to run with a 32K context. The copy shares its files, so nothing is downloaded.",
@@ -63,7 +63,7 @@ describe("raising a local model's context from the chat", () => {
   // the refusal's advice, Ollama's own context setting, does not reach a copy's fixed context.
   it("offers the size the refusal says the turn needs, with a word on memory above 32K", () => {
     const [line] = raiseLines(refused("ollama", "qwen3:8b", "context_too_small", 65_536));
-    assert.deepEqual(line?.raiseContext, { model: "qwen3:8b", tokens: 65_536, copiedAt: null });
+    assert.deepEqual(line?.raiseContext, { model: "qwen3:8b", tokens: 65_536, copiedAt: null, refusedAt: 3 });
     assert.equal(
       line?.text,
       "Genex can copy qwen3:8b to run with a 64K context. The copy shares its files, so nothing is downloaded, but a context this large takes more memory and can run slower.",
@@ -75,7 +75,7 @@ describe("raising a local model's context from the chat", () => {
 
   it("offers a copy that is still too small a larger copy, saying Ollama's setting does not reach it", () => {
     const [line] = raiseLines(refused("ollama", "qwen3:8b-32k", "context_too_small", 65_536));
-    assert.deepEqual(line?.raiseContext, { model: "qwen3:8b-32k", tokens: 65_536, copiedAt: 32_768 });
+    assert.deepEqual(line?.raiseContext, { model: "qwen3:8b-32k", tokens: 65_536, copiedAt: 32_768, refusedAt: 3 });
     assert.equal(
       line?.text,
       "qwen3:8b-32k keeps the 32K context it was copied with, so Ollama's own context setting does not change it. Genex can copy it to run with 64K instead. Nothing is downloaded, but a larger context takes more memory and can run slower.",
