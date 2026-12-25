@@ -3975,6 +3975,8 @@ export default {
   "Theme copied.": "Тема скопирована.",
   "Theme reset to Genex.": "Тема сброшена на стандартную Genex.",
   'There is no game named "{game}".': "Игры с названием «{game}» нет.",
+  "There’s no room for a plan. Shorten your request or choose another model.":
+    "Для плана не хватает места. Сократи запрос или выбери другую модель.",
   "There is no saved copy of the game files from before this message.":
     "Нет сохранённой копии файлов игры до этого сообщения.",
   "There is nothing to set up: the protected workspace is not waiting on an install.":
@@ -4152,6 +4154,8 @@ export default {
     "Этот плейс уже в Roblox: нажми «Опубликовать обновление».",
   "This place isn't on Roblox yet: press Publish to Roblox to publish it the first time, as {name}.":
     "Этого плейса ещё нет в Roblox: нажми «Опубликовать в Roblox», чтобы впервые опубликовать его под именем «{name}».",
+  "This plan is incomplete. Try again or ask for a shorter plan.":
+    "План не дописан. Попробуй снова или попроси план покороче.",
   "This plan is no longer waiting for approval.": "Этот план больше не ждёт одобрения.",
   "This plugin has no releases, so Studio takes the newest code. It stays as installed until you update it.":
     "У этого плагина нет релизов, поэтому Studio берёт самый свежий код. Он останется таким, пока ты его не обновишь.",

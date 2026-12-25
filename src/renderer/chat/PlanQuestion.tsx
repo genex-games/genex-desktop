@@ -1,21 +1,20 @@
 import { useId, useRef, useState } from "react";
-import { type PlanReview, PlanReviewState } from "../../shared/composer.ts";
+import { canApprovePlan, type PlanReviewRecord, PlanReviewState } from "../../shared/composer.ts";
 import { EngineFailureKind } from "../../shared/engine-requests.ts";
 import { t } from "../../shared/i18n.ts";
 import { Markdown } from "../ui/Markdown.tsx";
 import { FileText } from "../ui/FileText.tsx";
-import { problemWords } from "../words.ts";
+import { NOTICE_WORDS, problemWords } from "../words.ts";
 import { answerKeys } from "./answer-keys.ts";
 import { AnswerKeyCaps, useAnswerKeys } from "./ChatQuestion.tsx";
 import { hostPlatform } from "../platform.ts";
 import { planAwaitsAnswer } from "./use-plan-review.ts";
 
-type Review = Omit<PlanReview, "options">;
-
 /** Why a plan could not be prepared, as its failure says: sign-in, the model, or anything else. */
 const Recovery = {
   Auth: "auth",
   Limited: "limited",
+  Context: "context",
   Other: "other",
 } as const;
 type Recovery = (typeof Recovery)[keyof typeof Recovery];
@@ -27,6 +26,7 @@ const FAILURE_RECOVERY: Partial<Record<EngineFailureKind, Recovery>> = {
   [EngineFailureKind.UsageLimit]: Recovery.Limited,
   [EngineFailureKind.Unavailable]: Recovery.Limited,
   [EngineFailureKind.OutOfMemory]: Recovery.Limited,
+  [EngineFailureKind.ContextOverflow]: Recovery.Context,
 };
 
 const RECOVERY_WORDS: Record<Recovery, { title: string; next: string }> = {
@@ -37,6 +37,10 @@ const RECOVERY_WORDS: Record<Recovery, { title: string; next: string }> = {
   [Recovery.Limited]: {
     title: t("This model is unavailable"),
     next: t("Choose another model or check your account in Model providers, then try again."),
+  },
+  [Recovery.Context]: {
+    title: t("Couldn’t prepare the plan"),
+    next: t("There’s no room for a plan. Shorten your request or choose another model."),
   },
   [Recovery.Other]: { title: t("Couldn’t prepare the plan"), next: t("Try again, or choose another model.") },
 };
@@ -69,7 +73,7 @@ function useSingleAction() {
 }
 
 interface PlanQuestionProps {
-  review: Review;
+  review: PlanReviewRecord;
   busy: boolean;
   revising?: boolean;
   onRetry?: () => Promise<void>;
@@ -79,13 +83,8 @@ interface PlanQuestionProps {
   onRevise: () => void;
 }
 
-/** Whether a plan can be approved now: it is written and waits, and no revision is under way. */
-const approvable = (review: Review, revising: boolean | undefined): boolean =>
-  !revising && review.state === PlanReviewState.Waiting && Boolean(review.plan);
-
 /**
- * The plan scrolls; its three explicit actions always remain in view, Approve first and filled,
- * pressed from anywhere in the chat by the answer keys.
+ * The plan scrolls; its actions always remain in view. Only a complete plan takes the answer keys.
  */
 export function PlanQuestion(props: PlanQuestionProps) {
   const titleId = useId();
@@ -96,43 +95,37 @@ export function PlanQuestion(props: PlanQuestionProps) {
     if (blocked) return;
     void action.run(() => props.onAnswer(approved));
   };
-  const { review } = props;
-  const canApprove = approvable(review, props.revising);
-  useAnswerKeys(card, planAwaitsAnswer(review) && canApprove && !blocked, () => answer(true));
+  const { review, onRetry } = props;
+  const canApprove = !props.revising && canApprovePlan(review);
+  useAnswerKeys(card, canApprove && !blocked, () => answer(true));
   if (!planAwaitsAnswer(review)) return null;
   if (review.state === PlanReviewState.Failed)
     return <PlanRecovery {...props} titleId={titleId} blocked={blocked} action={action} answer={answer} />;
-  const problem = action.failure || review.error;
   return (
     <section ref={card} data-plan-review aria-labelledby={titleId} aria-busy={blocked} className="chat-plan">
-      <div
-        data-plan-body
-        tabIndex={0}
-        role="region"
-        aria-label={t("Plan")}
-        className="min-h-0 overflow-y-auto px-4 py-3"
-      >
-        <h3 id={titleId} className="mb-3 text-chat font-medium">
-          {t("Review plan")}
-        </h3>
-        {review.plan && <Markdown text={review.plan} />}
-        {problem && (
-          <p role="alert" className="mt-2 text-chat text-red">
-            <FileText text={problem} />
-          </p>
-        )}
-      </div>
+      <PlanBody review={review} titleId={titleId} problem={action.failure || review.error} />
       <div data-plan-actions className="chat-answers shrink-0 border-t border-line">
+        {review.truncated && onRetry && (
+          <button
+            type="button"
+            data-plan-retry
+            className="chat-answer chat-answer-primary"
+            disabled={blocked || props.revising}
+            onClick={() => action.run(onRetry)}
+          >
+            {t("Try again")}
+          </button>
+        )}
         <button
           type="button"
           data-plan-approve
-          aria-keyshortcuts={answerKeys(hostPlatform()).aria}
-          className="chat-answer chat-answer-primary"
+          aria-keyshortcuts={canApprove ? answerKeys(hostPlatform()).aria : undefined}
+          className={review.truncated ? "chat-answer chat-answer-secondary" : "chat-answer chat-answer-primary"}
           disabled={blocked || !canApprove}
           onClick={() => answer(true)}
         >
           {t("Approve")}
-          <AnswerKeyCaps />
+          {!review.truncated && <AnswerKeyCaps />}
         </button>
         <button
           type="button"
@@ -154,6 +147,27 @@ export function PlanQuestion(props: PlanQuestionProps) {
         </button>
       </div>
     </section>
+  );
+}
+
+function PlanBody({ review, titleId, problem }: { review: PlanReviewRecord; titleId: string; problem?: string }) {
+  return (
+    <div data-plan-body tabIndex={0} role="region" aria-label={t("Plan")} className="min-h-0 overflow-y-auto px-4 py-3">
+      <h3 id={titleId} className="mb-3 text-chat font-medium">
+        {t("Review plan")}
+      </h3>
+      {review.truncated && (
+        <p role="alert" className="mb-3 text-chat text-red">
+          {NOTICE_WORDS.planIncomplete}
+        </p>
+      )}
+      {review.plan && <Markdown text={review.plan} />}
+      {problem && (
+        <p role="alert" className="mt-2 text-chat text-red">
+          <FileText text={problem} />
+        </p>
+      )}
+    </div>
   );
 }
 

@@ -14,7 +14,7 @@ function fixture() {
     save: async (t: string, r: PlanReview) => {
       records.set(t, structuredClone(r));
     },
-    generate: async () => "1. Build the scene.\n2. Verify controls.",
+    generate: async () => ({ plan: "1. Build the scene.\n2. Verify controls." }),
     dispatch: async (text: string, options: ComposerSendOptions) => {
       sent.push({ text, options });
     },
@@ -74,7 +74,7 @@ test("plan revisions receive the actual prior plan, not just the original reques
     ...f.host,
     generate: async (_text: string, _options: ComposerSendOptions, _signal: AbortSignal, prior?: PlanReview | null) => {
       received.push(prior);
-      return "Revised garden plan";
+      return { plan: "Revised garden plan" };
     },
   };
   await new PlanReviewController(host).request("chat", "Keep the layout and add blue flowers", {});
@@ -89,9 +89,10 @@ test("cancel interrupts planning and a late provider response cannot revive it",
   });
   f.host.generate = async () => {
     started();
-    return await new Promise<string>((r) => {
-      finish = r;
+    const plan = await new Promise<string>((resolve) => {
+      finish = resolve;
     });
+    return { plan };
   };
   const pending = f.controller.request("chat", "Build", { reviewPlan: true });
   await ready;
@@ -315,7 +316,7 @@ test("retrying an unavailable plan retains the request and changes the provider 
     generate: async (text: string) => {
       if (++calls === 1) throw new Error("Model unavailable");
       assert.equal(text, "Make a football game");
-      return "A football plan";
+      return { plan: "A football plan" };
     },
   };
   const controller = new PlanReviewController(host);
@@ -332,7 +333,7 @@ test("a Stop pressed after its message was sent keeps that message's plan from b
   let written = 0;
   f.host.generate = async () => {
     written++;
-    return "1. Build the scene.";
+    return { plan: "1. Build the scene." };
   };
   // The message was sent, then Stop was pressed before the plan request began.
   const sentAt = Date.now() - 1_000;

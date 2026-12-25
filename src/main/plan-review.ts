@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { type ComposerSendOptions, type PlanReview, PlanReviewState } from "../shared/composer.ts";
+import { canApprovePlan, type ComposerSendOptions, type PlanReview, PlanReviewState } from "../shared/composer.ts";
 import { EngineFailureKind } from "../shared/engine-requests.ts";
 import { errorMessage } from "../shared/errors.ts";
 import { t } from "../shared/i18n.ts";
@@ -22,6 +22,12 @@ const OPEN_REVIEW: ReadonlySet<PlanReviewState> = new Set([
   PlanReviewState.Failed,
 ]);
 
+/** The generated text and whether it still needs a continuation. */
+export interface PlanDraft {
+  plan: string;
+  truncated?: boolean;
+}
+
 interface ReviewHost {
   load: (thread: string) => Promise<PlanReview | null>;
   save: (thread: string, review: PlanReview) => Promise<void>;
@@ -30,7 +36,7 @@ interface ReviewHost {
     options: ComposerSendOptions,
     signal: AbortSignal,
     prior?: PlanReview | null,
-  ) => Promise<string>;
+  ) => Promise<PlanDraft>;
   dispatch: (text: string, options: ComposerSendOptions) => Promise<void>;
 }
 /**
@@ -105,10 +111,10 @@ export class PlanReviewController {
   }
   /** Generate the plan and leave it waiting for the user's answer, unless it was stopped meanwhile. */
   async #write(thread: string, review: PlanReview, prior: PlanReview | null, signal: AbortSignal): Promise<void> {
-    const plan = await this.host.generate(review.text, review.options, signal, prior);
+    const draft = await this.host.generate(review.text, review.options, signal, prior);
     if (signal.aborted) return;
-    if (!plan.trim()) throw new Error(MESSAGE.emptyPlan);
-    await this.host.save(thread, { ...review, plan, state: PlanReviewState.Waiting });
+    if (!draft.plan.trim()) throw new Error(MESSAGE.emptyPlan);
+    await this.host.save(thread, { ...review, ...draft, state: PlanReviewState.Waiting });
   }
   async answer(thread: string, id: string, approved: boolean): Promise<boolean> {
     if (this.#answering.has(thread)) return false;
@@ -122,7 +128,7 @@ export class PlanReviewController {
         await this.host.save(thread, { ...review, state: PlanReviewState.Cancelled });
         return true;
       }
-      if (review.state !== PlanReviewState.Waiting || !review.plan) return false;
+      if (!canApprovePlan(review)) return false;
       await this.host.save(thread, { ...review, state: PlanReviewState.Starting });
       const options = { ...review.options, reviewPlan: false };
       try {

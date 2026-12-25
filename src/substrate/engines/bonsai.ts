@@ -26,7 +26,7 @@ import { EngineFailureKind, StopReason } from "../../shared/engine-requests.ts";
 import { ReasoningEffort } from "../../shared/model-preferences.ts";
 import { EngineId } from "../../shared/providers.ts";
 import { t } from "../../shared/i18n.ts";
-import { DEFAULT_COMPACTION_PERCENT } from "./common.ts";
+import { DEFAULT_COMPACTION_PERCENT, replyTokenBudget } from "./common.ts";
 /** FIFO generation queue. Tool execution happens OUTSIDE this lease, so a waiting director
  * never holds the slot needed by its own workers. Aborted waiters leave immediately. */
 export class InferenceQueue {
@@ -275,9 +275,9 @@ export class BonsaiEngine implements Engine {
           headers: { "Content-Type": "application/json", ...this.runtime.authHeaders },
           body: JSON.stringify(value),
         });
-      await this.#preflight(request, model, body, post);
+      const maxTokens = await this.#preflight(request, model, body, post);
       request.onActivity?.(ChatActivityPhase.Thinking);
-      return await this.#generate(request, model, body, post);
+      return await this.#generate(request, model, { ...body, max_tokens: maxTokens }, post);
     } catch (err) {
       throw this.#failure(err, signal, request);
     } finally {
@@ -308,11 +308,13 @@ export class BonsaiEngine implements Engine {
    * Image embeddings are not text tokens; reserve room for each image separately and
    * retain the server overflow guard for image-size-dependent expansion.
    */
-  async #preflight(request: CompleteRequest, model: string, body: CompletionBody, post: Post): Promise<void> {
+  async #preflight(request: CompleteRequest, model: string, body: CompletionBody, post: Post): Promise<number> {
     const imageCount = request.messages.reduce((n, m) => n + (m.images?.length ?? 0), 0);
     const tokens = await this.#countPromptTokens(request, body, post);
     const contextWindow = this.runtime.contextWindowFor(model);
-    const required = tokens + imageCount * IMAGE_RESERVE_TOKENS + body.max_tokens + TEMPLATE_SLACK_TOKENS;
+    const input = tokens + imageCount * IMAGE_RESERVE_TOKENS + TEMPLATE_SLACK_TOKENS;
+    const maxTokens = replyTokenBudget(body.max_tokens, contextWindow - input, request.fitReplyToContext);
+    const required = input + maxTokens;
     const percent =
       request.contextPolicy?.mode === "custom"
         ? Number(request.contextPolicy.thresholdPercent)
@@ -324,7 +326,7 @@ export class BonsaiEngine implements Engine {
       requestedModel: model,
       promptTokens: tokens,
       contextWindow,
-      reservedOutputTokens: body.max_tokens,
+      reservedOutputTokens: maxTokens,
       imageReserveTokens: imageCount * IMAGE_RESERVE_TOKENS,
       source: ContextSource.NativeTokenizer,
       thresholdTokens: request.contextPolicy ? threshold : undefined,
@@ -342,6 +344,7 @@ export class BonsaiEngine implements Engine {
         this.id,
         `Local request needs ${required} tokens including output/image reserves; configured compaction threshold is ${threshold} (${percent}%).`,
       );
+    return maxTokens;
   }
 
   /** The prompt's exact token count, through the runtime's own chat template and tokenizer. */

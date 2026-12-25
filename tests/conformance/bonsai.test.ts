@@ -827,6 +827,7 @@ it("two compactions never replay completed host actions and retain the checkpoin
 it("native preflight counts chat template and tools and reserves output before generation", async () => {
   let generated = 0,
     templated: any;
+  let sentTokens = 0;
   const server = createServer(async (req, res) => {
     let input = "";
     for await (const c of req) input += c;
@@ -839,7 +840,8 @@ it("native preflight counts chat template and tools and reserves output before g
       res.end(JSON.stringify({ tokens: Array(bonsaiContextWindow() - 2000).fill(1) }));
     } else {
       generated++;
-      res.end("{}");
+      sentTokens = data.max_tokens;
+      res.end('data: {"choices":[{"delta":{"content":"Plan"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n');
     }
   });
   server.listen(0, "127.0.0.1");
@@ -862,6 +864,8 @@ it("native preflight counts chat template and tools and reserves output before g
     assert.equal(generated, 0);
     assert.equal(templated.messages[0].content, "keep user data");
     assert.equal(templated.tools[0].function.name, "inspect");
+    await engine.complete({ model, messages: [{ role: "user", content: "build" }], fitReplyToContext: true });
+    assert.equal(sentTokens, 2000 - 256);
   } finally {
     server.close();
     await rm(root, { recursive: true, force: true });

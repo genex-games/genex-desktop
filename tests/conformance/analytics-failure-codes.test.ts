@@ -912,7 +912,7 @@ describe("phase 2 analytics: a chat says how it failed", () => {
       save: async (_thread, next) => {
         saved.push(next);
       },
-      generate: async () => "",
+      generate: async () => ({ plan: "" }),
       dispatch: async () => undefined,
     });
     await unknown.request(THREAD, "plan a rainy city", {});

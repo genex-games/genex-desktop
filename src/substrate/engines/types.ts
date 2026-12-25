@@ -118,6 +118,8 @@ export interface CompleteRequest {
   messages: Message[];
   tools?: ToolDefinition[];
   maxTokens?: number;
+  /** Allow preflight to shrink the reply to fit a known context window. */
+  fitReplyToContext?: boolean;
   temperature?: number;
   /**
    * Reasoning effort ("low" | "medium" | "high" | "max") for models that think. Local thinking

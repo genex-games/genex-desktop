@@ -88,6 +88,16 @@ describe("notifications", () => {
     assert.equal(waitingNotices(decided.state.items).length, 0);
   });
 
+  it("flags an incomplete draft until a complete plan replaces it", () => {
+    const cut = run(EMPTY_NOTICES, [custom("t1", "plan_review", { id: "p1", state: "waiting", truncated: true })]);
+    assert.match(cut.arrived[0]?.text ?? "", /plan is incomplete/);
+    const ready = run(cut.state, [custom("t1", "plan_review", { id: "p2", state: "waiting" })]);
+    assert.deepEqual(
+      waitingNotices(ready.state.items).map((item) => item.text),
+      ["A plan is ready for your review."],
+    );
+  });
+
   it("lets a plan that starts by itself stop waiting", () => {
     const { state } = run(EMPTY_NOTICES, [custom("t1", "autopilot_plan_review", { runId: "r1", waitMinutes: 20 })]);
     const created = Date.parse(at);

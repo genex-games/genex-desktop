@@ -3998,6 +3998,8 @@ export default {
   "Theme copied.": "テーマをコピーしました。",
   "Theme reset to Genex.": "テーマをGenexに戻しました。",
   'There is no game named "{game}".': "「{game}」というゲームはありません。",
+  "There’s no room for a plan. Shorten your request or choose another model.":
+    "プランを生成する余地がありません。リクエストを短くするか、別のモデルを選んでください。",
   "There is no saved copy of the game files from before this message.":
     "このメッセージより前のゲームファイルの保存コピーはありません。",
   "There is nothing to set up: the protected workspace is not waiting on an install.":
@@ -4182,6 +4184,8 @@ export default {
     "このプレイスはすでにRobloxにあります。代わりに「アップデートを公開」を押してください。",
   "This place isn't on Roblox yet: press Publish to Roblox to publish it the first time, as {name}.":
     "このプレイスはまだRobloxにありません。「Robloxに公開」を押すと、{name}として初めて公開されます。",
+  "This plan is incomplete. Try again or ask for a shorter plan.":
+    "プランが途中で途切れました。もう一度試すか、より短いプランを依頼してください。",
   "This plan is no longer waiting for approval.": "このプランはもう承認を待っていません。",
   "This plugin has no releases, so Studio takes the newest code. It stays as installed until you update it.":
     "このプラグインにはリリースがないため、Studioは最新のコードを使います。アップデートするまでインストール時のままです。",

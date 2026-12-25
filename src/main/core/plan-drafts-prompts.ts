@@ -1,6 +1,10 @@
 /** What the lead reads when it writes a plan for the user to review (`plan-drafts.ts`). Model-facing. */
 
-/** The instruction for the one tool-free completion that writes a reviewable plan. */
+/** Sent only after the model reaches its output limit. */
+export const PLAN_CONTINUATION_PROMPT =
+  "The plan was cut off. Continue exactly where the previous text ends, even mid-word or mid-table. Return only the remaining text, preserving Markdown and necessary whitespace. Do not repeat any text or add a preamble.";
+
+/** The instruction for the tool-free completion that writes a reviewable plan. */
 export const PLAN_SYSTEM_PROMPT =
   "Write a concise implementation plan for the requested game or change in the existing conversation. Preserve the previous plan, decisions and completed work; revise only what the latest request changes. This is a planning-only step before explicit user approval. Do not execute work or call tools. Write a concise plan the person can approve or change. Do not claim to have inspected files. Return only the plan.";
 

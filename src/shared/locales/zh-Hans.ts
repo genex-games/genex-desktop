@@ -3768,6 +3768,8 @@ export default {
   "Theme copied.": "主题已复制。",
   "Theme reset to Genex.": "主题已重置为 Genex。",
   'There is no game named "{game}".': "没有名为“{game}”的游戏。",
+  "There’s no room for a plan. Shorten your request or choose another model.":
+    "上下文空间不足，无法生成计划。请缩短请求或选择其他模型。",
   "There is no saved copy of the game files from before this message.": "没有保存这条消息之前的游戏文件副本。",
   "There is nothing to set up: the protected workspace is not waiting on an install.":
     "无需设置：受保护的工作区没有在等待安装。",
@@ -3929,6 +3931,7 @@ export default {
   "This place is already on Roblox: press Publish an update instead.": "这个地点已经在 Roblox 上了：请改点“发布更新”。",
   "This place isn't on Roblox yet: press Publish to Roblox to publish it the first time, as {name}.":
     "这个地点还不在 Roblox 上：点击“发布到 Roblox”，以 {name} 这个名字首次发布。",
+  "This plan is incomplete. Try again or ask for a shorter plan.": "计划未写完。请重试，或要求模型精简计划。",
   "This plan is no longer waiting for approval.": "该计划已不再等待批准。",
   "This plugin has no releases, so Studio takes the newest code. It stays as installed until you update it.":
     "此插件没有发布版本，所以 Studio 会获取最新代码。在你更新之前，它会保持安装时的状态。",

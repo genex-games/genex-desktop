@@ -4062,6 +4062,8 @@ export default {
   "Theme copied.": "Thème copié.",
   "Theme reset to Genex.": "Thème réinitialisé sur Genex.",
   'There is no game named "{game}".': "Aucun jeu ne s’appelle « {game} ».",
+  "There’s no room for a plan. Shorten your request or choose another model.":
+    "Il ne reste plus de place pour le plan. Raccourcis ta demande ou choisis un autre modèle.",
   "There is no saved copy of the game files from before this message.":
     "Il n’y a pas de copie enregistrée des fichiers du jeu d’avant ce message.",
   "There is nothing to set up: the protected workspace is not waiting on an install.":
@@ -4245,6 +4247,8 @@ export default {
     "Ce lieu est déjà sur Roblox : appuie plutôt sur « Publier une mise à jour ».",
   "This place isn't on Roblox yet: press Publish to Roblox to publish it the first time, as {name}.":
     "Ce lieu n’est pas encore sur Roblox : appuie sur « Publier sur Roblox » pour le publier une première fois sous le nom {name}.",
+  "This plan is incomplete. Try again or ask for a shorter plan.":
+    "Ce plan est incomplet. Réessaie ou demande un plan plus court.",
   "This plan is no longer waiting for approval.": "Ce plan n’attend plus de validation.",
   "This plugin has no releases, so Studio takes the newest code. It stays as installed until you update it.":
     "Ce plugin n’a pas de version publiée, donc Studio prend le code le plus récent. Il reste tel quel jusqu’à ce que tu le mettes à jour.",

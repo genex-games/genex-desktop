@@ -1,24 +1,25 @@
 /**
- * The plan a reviewed request waits on: the lead writes it in one tool-free completion, and the
+ * The plan a reviewed request waits on: the lead writes it without tools, and the
  * thread's metadata keeps it (with a `plan_review` record in the log) until the user answers.
  * `PlanReviewController` (`../plan-review.ts`) owns the approval gate; this module is its host.
  */
 import { type ComposerSendOptions, type PlanReview, PlanReviewState } from "../../shared/composer.ts";
 import { conversationThrough, latestRun, runSnapshot } from "../../shared/chat-run.ts";
 import { CustomEvent, customEventData, ENGINE_TELEMETRY } from "../../shared/custom-events.ts";
+import { StopReason } from "../../shared/engine-requests.ts";
 import { EventKind, type Message } from "../../shared/event-log.ts";
 import { WorkClass } from "../../shared/harness-api.ts";
 import { t } from "../../shared/i18n.ts";
 import { UiEvent } from "../../shared/ui-events.ts";
 import type { Engine } from "../../substrate/engines/types.ts";
 import type { EventEnvelope } from "../../substrate/types.ts";
-import { PlanReviewController } from "../plan-review.ts";
+import { type PlanDraft, PlanReviewController } from "../plan-review.ts";
 import type { StudioCore } from "../studio-core.ts";
 import type { CoreInternals } from "./internals.ts";
-import { PLAN_SYSTEM_PROMPT, planContext } from "./plan-drafts-prompts.ts";
+import { PLAN_CONTINUATION_PROMPT, PLAN_SYSTEM_PROMPT, planContext } from "./plan-drafts-prompts.ts";
 
-/** The longest plan the lead may write, in tokens. */
-const PLAN_MAX_TOKENS = 4096;
+/** Additional calls allowed when the engine cuts a plan short. */
+const MAX_PLAN_CONTINUATIONS = 3;
 /** How many of the conversation's last messages the plan is written from. */
 const PLAN_RECENT_MESSAGES = 20;
 /** The most of that conversation, in characters, counted from its end. */
@@ -65,30 +66,55 @@ async function saveReview(core: PlanCore, thread: string, review: PlanReview): P
   core.emit(UiEvent.ThreadUpdated, { threadId: thread });
 }
 
-/** One tool-free completion, billed as user work, that returns the plan's text. */
-async function draftPlan(core: PlanCore, x: PlanFacts, ask: PlanAsk): Promise<string> {
+/** Each tool-free completion is billed separately, with the original context and one copy of the draft. */
+async function draftPlan(core: PlanCore, x: PlanFacts, ask: PlanAsk): Promise<PlanDraft> {
   const engine = await planningEngine(core, ask.options.engine);
-  const response = await core.budget.run(
-    WorkClass.User,
-    async () => {
-      const context = await planRequest(core, x, engine.id, ask);
-      return engine.complete({
-        model: ask.options.model,
-        effort: ask.options.effort,
-        preferences: ask.options.preferences,
-        signal: ask.signal,
-        maxTokens: PLAN_MAX_TOKENS,
-        systemPrompt: PLAN_SYSTEM_PROMPT,
-        messages: [
-          { role: "user", content: context, ...(ask.options.frames?.length ? { images: ask.options.frames } : {}) },
-        ],
-        tools: [],
-      });
-    },
-    engine.id,
-  );
-  const content = response.message.content;
-  return typeof content === "string" ? content : JSON.stringify(content);
+  const context = await planRequest(core, x, engine.id, ask);
+  const { model, effort, preferences, frames } = ask.options;
+  const original: Message = { role: "user", content: context, ...(frames?.length ? { images: frames } : {}) };
+  const complete = (messages: Message[]) =>
+    core.budget.run(
+      WorkClass.User,
+      () =>
+        engine.complete({
+          model,
+          effort,
+          preferences,
+          signal: ask.signal,
+          fitReplyToContext: true,
+          systemPrompt: PLAN_SYSTEM_PROMPT,
+          messages,
+          tools: [],
+        }),
+      engine.id,
+    );
+  let plan = "";
+  let previous = "";
+  for (let attempt = 0; attempt <= MAX_PLAN_CONTINUATIONS; attempt++) {
+    ask.signal.throwIfAborted();
+    let response;
+    try {
+      response = await complete(planMessages(original, plan));
+    } catch (error) {
+      if (!plan || ask.signal.aborted) throw error;
+      break;
+    }
+    const content = response.message.content;
+    const part = typeof content === "string" ? content : JSON.stringify(content);
+    const trimmed = part.trim();
+    const stalled = !trimmed || trimmed === previous || trimmed === plan.trim();
+    if (stalled) break;
+    plan += part;
+    if (response.stopReason !== StopReason.Length) return { plan };
+    previous = trimmed;
+  }
+  return { plan, truncated: true };
+}
+
+/** Continue from the accumulated Markdown without replaying earlier requests to continue. */
+function planMessages(original: Message, plan: string): Message[] {
+  if (!plan) return [original];
+  return [original, { role: "assistant", content: plan }, { role: "user", content: PLAN_CONTINUATION_PROMPT }];
 }
 
 /** The engine the user picked, or the first one ready; it must be able to answer a completion. */
@@ -127,11 +153,12 @@ async function planRequest(core: PlanCore, x: PlanFacts, engineId: string, ask: 
     ],
     thread,
   );
+  const retryingPartial = ask.prior?.truncated && ask.text === ask.prior.text;
   return planContext({
     capabilities,
     originalRequest: conversation.find((m) => m.role === "user")?.content ?? ask.prior?.text ?? ask.text,
     recentConversation: recentLines(conversation),
-    ...(ask.prior?.plan
+    ...(ask.prior?.plan && !retryingPartial
       ? { previous: { plan: ask.prior.plan, approved: ask.prior.state === PlanReviewState.Approved } }
       : {}),
     ...(run
