@@ -47,7 +47,7 @@ export interface GenexModel {
 export const GENEX_DEFAULT_MODEL = "gemini-4-hydrogen-medium-or";
 
 /** Sonnet, the Loop's workers' and reviewers' model whatever the lead runs on (owner, 2026-10-28). */
-export const GENEX_HELPER_MODEL = "sonnet-5.5-medium-or";
+export const GENEX_HELPER_MODEL = "sonnet-5.6-medium-or";
 
 /**
  * The models genex.games offers, in its order (owner: Gemini 4 Hydrogen by default, then Sonnet,
@@ -56,10 +56,49 @@ export const GENEX_HELPER_MODEL = "sonnet-5.5-medium-or";
  */
 export const GENEX_MODELS: readonly GenexModel[] = [
   { id: GENEX_DEFAULT_MODEL, label: "Gemini 4 Hydrogen" },
-  { id: GENEX_HELPER_MODEL, label: "Sonnet 5.5" },
-  { id: "opus-5.5-medium-or", label: "Opus 5.5" },
+  { id: GENEX_HELPER_MODEL, label: "Sonnet 5.6" },
+  { id: "opus-5.6-medium-or", label: "Opus 5.6" },
   { id: "gpt-6-sol-medium-or", label: "GPT-6 Sol" },
 ];
+
+/** A genex.games model id opens with its family and version: `sonnet-5.6-medium-or`, `gpt-6-sol-medium-or`. */
+const FAMILY_VERSION = /^([a-z]+)-(\d+)(?:\.(\d+))?-/;
+
+/** A model's family and version, read from its genex.games id. */
+interface GenexVersion {
+  family: string;
+  major: number;
+  minor: number;
+}
+
+function versionOf(id: string): GenexVersion | undefined {
+  const match = FAMILY_VERSION.exec(id);
+  if (!match) return undefined;
+  return { family: match[1] ?? "", major: Number(match[2]), minor: Number(match[3] ?? 0) };
+}
+
+const isNewer = (a: GenexVersion, b: GenexVersion): boolean =>
+  a.major !== b.major ? a.major > b.major : a.minor > b.minor;
+
+/**
+ * The model among `listed` that a chat, worker or reviewer naming `id` runs on: `id` itself while
+ * genex.games lists it, else the newest version of its family there. genex.games replaces a model
+ * by listing the next one under a new id (Sonnet 5.5, then Sonnet 5.6), and a stand that has not
+ * moved yet still lists the old one; either way the pick stays in its family. Undefined when the
+ * family is not listed or the id cannot be read: the default takes over then.
+ */
+export function genexModelFor(id: string, listed: readonly string[]): string | undefined {
+  if (listed.includes(id)) return id;
+  const named = versionOf(id);
+  if (!named) return undefined;
+  let newest: { id: string; version: GenexVersion } | undefined;
+  for (const candidate of listed) {
+    const version = versionOf(candidate);
+    if (version?.family !== named.family) continue;
+    if (!newest || isNewer(version, newest.version)) newest = { id: candidate, version };
+  }
+  return newest?.id;
+}
 
 /**
  * The build page on `web`: with the app's sign-in `code` while it is not signed in, and the

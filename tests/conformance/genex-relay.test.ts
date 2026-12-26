@@ -51,13 +51,13 @@ after(async () => {
 });
 
 /** A relay over a fake genex.games, with a lease open; `token` is the person's, null while signed out. */
-async function relayOver(token: string | null = TOKEN) {
+async function relayOver(token: string | null = TOKEN, models: readonly string[] = MODELS) {
   const genex = await fakeGenex();
   const refusals: Array<{ reason: string; token: string | undefined }> = [];
   const relay = createGenexRelay({
     api: genex.api,
     token: async () => token ?? undefined,
-    models: () => MODELS,
+    models: () => [...models],
     onRefusal: (reason, refused) => refusals.push({ reason, token: refused }),
   });
   closers.push(genex.close, relay.close);
@@ -140,6 +140,29 @@ describe("Genex relay", () => {
         ["/api/desktop/llm/v1/messages", GENEX_DEFAULT_MODEL],
         ["/api/desktop/llm/v1/messages/count_tokens", GENEX_DEFAULT_MODEL],
       ],
+    );
+  });
+
+  it("keeps a model genex.games replaced in its family: the version it lists now", async () => {
+    // genex.games listed Sonnet 5.6 and Opus 5.6 where the 5.5 ones were (2026-12): a chat, a worker
+    // or a reviewer still naming a 5.5 one must not fall to the default model.
+    const moved = await relayOver(TOKEN, [GENEX_DEFAULT_MODEL, "sonnet-5.6-medium-or", "opus-5.6-medium-or"]);
+    const headers = { "x-api-key": moved.key, "content-type": "application/json" };
+    for (const named of ["sonnet-5.5-medium-or", "opus-5.5-medium-or", "sonnet-5.6-medium-or"])
+      assert.equal((await send(moved.base, { path: "/v1/messages", headers, body: call(named) })).status, 200);
+    assert.deepEqual(
+      moved.genex.seen.map((seen) => seen.headers["x-genex-model"]),
+      ["sonnet-5.6-medium-or", "opus-5.6-medium-or", "sonnet-5.6-medium-or"],
+    );
+    // A stand that has not moved yet lists the older version: the newer name runs on that one.
+    const behind = await relayOver(TOKEN, [GENEX_DEFAULT_MODEL, "sonnet-5.5-medium-or"]);
+    const behindHeaders = { "x-api-key": behind.key, "content-type": "application/json" };
+    for (const named of ["sonnet-5.6-medium-or", "opus-5.6-medium-or"])
+      await send(behind.base, { path: "/v1/messages", headers: behindHeaders, body: call(named) });
+    assert.deepEqual(
+      behind.genex.seen.map((seen) => seen.headers["x-genex-model"]),
+      ["sonnet-5.5-medium-or", GENEX_DEFAULT_MODEL],
+      "a family the stand does not list runs on the default",
     );
   });
 });

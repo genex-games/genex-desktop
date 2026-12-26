@@ -244,6 +244,79 @@ describe("a saved model its ready provider no longer offers", () => {
     const needsPlan = { ...genex, status: { code: "needs_login" as const, detail: "", reason: "needs_plan" as const } };
     assert.equal(view([needsPlan]).selected, pick);
   });
+
+  // genex.games listed Sonnet 5.6 and Opus 5.6 where the 5.5 ones were (2026-12).
+  const moved: EngineDescriptor = {
+    ...genex,
+    defaultModel: "gemini-4-hydrogen-medium-or",
+    models: [model("gemini-4-hydrogen-medium-or"), model("sonnet-5.6-medium-or"), model("opus-5.6-medium-or")],
+  };
+
+  it("stays in its family when genex.games lists the next version in its place", () => {
+    const opened = (modelKey: string, engines: EngineDescriptor[]) =>
+      resolveComposerModel({ studio: false, engines, modelKey, effort: null });
+    assert.equal(opened("genex::opus-5.5-medium-or", [moved]).selected, "genex::opus-5.6-medium-or");
+    const besidePlan = opened("genex::sonnet-5.5-medium-or", [codex, moved]);
+    assert.equal(
+      besidePlan.selected,
+      "genex::sonnet-5.6-medium-or",
+      "the person chose to build on credits: their other plan does not take the chat",
+    );
+    assert.equal(sendBlockOf(besidePlan, "genex::sonnet-5.5-medium-or"), null, "a send on the saved pick goes");
+    assert.equal(
+      opened("genex::sonnet-5.6-medium-or", [genex]).selected,
+      "genex::sonnet-5.5-medium-or",
+      "a stand that still lists the older version runs the pick on that one",
+    );
+  });
+
+  it("does so before the account can build: out of credits, the chat still names its model", () => {
+    const outOfCredits = {
+      ...moved,
+      status: { code: "needs_login" as const, detail: "", reason: "out_of_credits" as const },
+    };
+    const view = resolveComposerModel({
+      studio: false,
+      engines: [outOfCredits],
+      modelKey: "genex::sonnet-5.5-medium-or",
+      effort: null,
+    });
+    assert.equal(view.selected, "genex::sonnet-5.6-medium-or");
+    assert.equal(sendBlockOf(view, view.selected), null, "the send goes and asks for credits itself");
+  });
+
+  it("moves the workers' and reviewers' replaced models the same way", () => {
+    const roles = {
+      planner: "gemini-4-hydrogen-medium-or",
+      builder: "sonnet-5.5-medium-or",
+      judge: "opus-5.5-medium-or",
+    };
+    const view = resolveComposerModel({
+      studio: false,
+      engines: [moved],
+      modelKey: "genex::gemini-4-hydrogen-medium-or",
+      effort: null,
+      roles,
+    });
+    assert.equal(view.roles?.builder, "sonnet-5.6-medium-or");
+    assert.equal(view.roles?.judge, "opus-5.6-medium-or", "a reviewer picked on Opus stays on Opus");
+  });
+
+  it("sends new workers and reviewers to the Sonnet genex.games lists", () => {
+    const helpers = (engine: EngineDescriptor) => {
+      const sent = resolveComposerModel({
+        studio: false,
+        engines: [engine],
+        modelKey: "genex::gemini-4-hydrogen-medium-or",
+        effort: null,
+        roles: presetRoles("genex", "gemini-4-hydrogen-medium-or", toChoices([engine])),
+      }).roles;
+      return [sent?.builder, sent?.judge];
+    };
+    assert.deepEqual(helpers(moved), ["sonnet-5.6-medium-or", "sonnet-5.6-medium-or"]);
+    const behind = { ...genex, models: [model("gemini-4-hydrogen-medium-or"), ...genex.models] };
+    assert.deepEqual(helpers(behind), ["sonnet-5.5-medium-or", "sonnet-5.5-medium-or"], "a stand not moved yet");
+  });
 });
 
 describe("a saved model one listing left out", () => {
