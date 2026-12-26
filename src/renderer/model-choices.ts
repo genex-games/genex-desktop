@@ -4,7 +4,6 @@ import { ModelCatalogState } from "../shared/model-catalog.ts";
  * effort each role runs at once a model is picked.
  */
 import { EngineKind, EngineStatusReason, isEngineReady, needsSignIn } from "../shared/engine-descriptor.ts";
-import { genexModelFor } from "../shared/genex-build.ts";
 import { t } from "../shared/i18n.ts";
 import { ReasoningEffort } from "../shared/model-preferences.ts";
 import { crossesTo, resolveRoles, roleEffortCap } from "../shared/model-roles.ts";
@@ -254,7 +253,7 @@ function asReviewer(choice: ModelChoice): ModelChoice {
 /**
  * The row a key names. An unset or default pick is the provider's default: the model its catalog
  * names, else its default row. A saved model the CLI now lists under another id is that model's
- * row, and one genex.games replaced is the row of the version it lists now (`sameModelChoice`).
+ * row (`sameModelChoice`).
  */
 export function findChoice(choices: ModelChoice[], key: string | null | undefined): ModelChoice | undefined {
   const exact = choices.find((choice) => choice.key === key);
@@ -268,30 +267,14 @@ export function findChoice(choices: ModelChoice[], key: string | null | undefine
 
 /**
  * One provider's row for a saved model id: the same id but for a context variant, else the alias
- * the CLI resolves to that model, else on Genex the version of its family that genex.games lists
- * (`genexFamilyChoice`). The default row never stands in for a named model.
+ * the CLI resolves to that model. The default row never stands in for a named model.
  */
 function sameModelChoice(rows: ModelChoice[], saved: string): ModelChoice | undefined {
   const wanted = modelBase(saved);
   const models = rows.filter((choice) => parseModelKey(choice.key).model !== DEFAULT_MODEL);
   const sameId = models.find((choice) => modelBase(parseModelKey(choice.key).model) === wanted);
   const alias = sameId ?? models.find((choice) => choice.resolvedModel && modelBase(choice.resolvedModel) === wanted);
-  const level = alias ?? models.find((choice) => savedLevel(keyOfSaved(choice, saved), choice) !== undefined);
-  return level ?? genexFamilyChoice(models, saved);
-}
-
-/**
- * Genex's row for a saved model genex.games no longer lists: the version of the model's family it
- * lists now (`genexModelFor`: Sonnet 5.6 where Sonnet 5.5 was), so the chat, worker or reviewer
- * picked on the old one keeps its model instead of falling to another. Undefined on other providers.
- */
-function genexFamilyChoice(rows: ModelChoice[], saved: string): ModelChoice | undefined {
-  const genex = rows.filter((choice) => parseModelKey(choice.key).engine === EngineId.Genex);
-  const listed = genexModelFor(
-    saved,
-    genex.map((choice) => parseModelKey(choice.key).model),
-  );
-  return genex.find((choice) => parseModelKey(choice.key).model === listed);
+  return alias ?? models.find((choice) => savedLevel(keyOfSaved(choice, saved), choice) !== undefined);
 }
 
 /** `saved` as a key on `choice`'s provider. */

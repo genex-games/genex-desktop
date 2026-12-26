@@ -15,7 +15,7 @@ import http, { type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { GenexAccess, GenexBuildRoute, genexModelFor, isGenexAccess } from "../../shared/genex-build.ts";
+import { GenexAccess, GenexBuildRoute, isGenexAccess } from "../../shared/genex-build.ts";
 
 const LOOPBACK = "127.0.0.1";
 /** The most of a request the relay reads; genex.games refuses more than this anyway. */
@@ -202,10 +202,8 @@ async function forward(call: RelayCall, deps: GenexRelayDeps, doFetch: typeof fe
     return answer(res, 401, anthropicError("authentication_error", MESSAGE.SignIn, GenexAccess.SignIn));
   }
   const offered = deps.models();
-  // A model genex.games replaced runs on its family's listed version. Claude Code's helpers name
-  // its own aliases; every other name genex.games does not offer runs on the default.
-  const listed = typeof named.model === "string" ? genexModelFor(named.model, offered) : undefined;
-  const model = listed ?? offered[0] ?? "";
+  // Claude Code's helpers name its own aliases; every name genex.games does not offer runs on the default.
+  const model = offered.find((id) => id === named.model) ?? offered[0] ?? "";
   const controller = new AbortController();
   res.on("close", () => {
     if (!res.writableFinished) controller.abort();

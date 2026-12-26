@@ -556,14 +556,12 @@ are the session's whole account); it takes the key off, puts the person's Genex 
 model and the chat (`x-genex-model`, `x-genex-chat`) and passes only the two Messages routes
 (`GenexBuildRoute`). The token never enters an agent's environment, and nothing a session holds can
 spend once it ends. genex.games owns the price, the plan and the models; the app shows the ones it
-ships with (`GENEX_MODELS`, Gemini 4 Hydrogen first) until genex.games lists its own. That list is
-the engine's whole answer (no CLI catalog). A saved model genex.games replaced with the next version
-of its family is that version's row (`genexModelFor`: Sonnet 5.6 where Sonnet 5.5 was, and the older
-one on a stand that has not moved), for a chat's pick, a worker's or reviewer's model and every call
-the relay passes. A chat whose saved model's family the list leaves out opens on a model that runs:
-one the person runs without credits if there is one, else Genex's own default
-(`resolveComposerModel`). Claude Code's own helpers run on the first model listed; the Loop's workers
-and reviewers run on the Sonnet genex.games lists.
+ships with (`GENEX_MODELS`, Gemini Helium first) until genex.games lists its own. A model's id is a
+handle: genex.games keeps it when it replaces the model and sends the new name, so a saved pick and
+the workers' Sonnet follow to the new model without an app update. That list is
+the engine's whole answer (no CLI catalog), so a chat whose saved model it leaves out opens on a model
+that runs: one the person runs without credits if there is one, else Genex's own default
+(`resolveComposerModel`). Claude Code's own helpers run on the first model listed; the Loop's workers and reviewers run on Sonnet.
 
 The lane ([genex.ts](../src/substrate/engines/genex.ts)) reads `GET /api/desktop/llm/status` (reused
 for 5 seconds, joined while in flight) and maps its access word to the engine's status: ready, or a

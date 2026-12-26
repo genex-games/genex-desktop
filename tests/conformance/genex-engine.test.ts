@@ -17,7 +17,6 @@ import {
   GENEX_MODELS,
   GenexAccess,
   GenexBuildRoute,
-  genexModelFor,
 } from "../../src/shared/genex-build.ts";
 import { EngineId } from "../../src/shared/providers.ts";
 import { ClaudeCodeEngine, type ClaudeGateway } from "../../src/substrate/engines/claude-code.ts";
@@ -113,41 +112,6 @@ describe("Genex lane", () => {
       [["opus-5.5-medium-or", "Opus 5.5"]],
     );
     assert.equal(lane.defaultModel(), "opus-5.5-medium-or");
-  });
-});
-
-describe("a model genex.games no longer lists", () => {
-  const listed = ["gemini-4-hydrogen-medium-or", "sonnet-5.6-medium-or", "opus-5.6-medium-or", "gpt-6-sol-medium-or"];
-
-  it("runs on its family's listed version, and a listed model on itself", () => {
-    assert.equal(genexModelFor("sonnet-5.5-medium-or", listed), "sonnet-5.6-medium-or");
-    assert.equal(genexModelFor("opus-5.5-medium-or", listed), "opus-5.6-medium-or");
-    assert.equal(genexModelFor("opus-5.6-medium-or", listed), "opus-5.6-medium-or");
-    assert.equal(genexModelFor("gpt-5-sol-medium-or", listed), "gpt-6-sol-medium-or");
-    assert.equal(
-      genexModelFor("sonnet-5.6-medium-or", ["sonnet-5-medium-or", "sonnet-5.5-medium-or", "sonnet-4.9-medium-or"]),
-      "sonnet-5.5-medium-or",
-      "the newest version of the family that is listed",
-    );
-  });
-
-  it("has no stand-in when its family is not listed or its id cannot be read", () => {
-    for (const id of ["haiku-5.5-medium-or", "sonnet", "claude-sonnet-5-6", "", "sonnet-5.5", "5.5-sonnet-medium-or"])
-      assert.equal(genexModelFor(id, listed), undefined, id);
-    assert.equal(genexModelFor("sonnet-5.5-medium-or", []), undefined);
-  });
-
-  it("ships the current Sonnet and Opus for the menu before genex.games answers", () => {
-    assert.deepEqual(
-      GENEX_MODELS.map((model) => [model.id, model.label]),
-      [
-        [GENEX_DEFAULT_MODEL, "Gemini 4 Hydrogen"],
-        ["sonnet-5.6-medium-or", "Sonnet 5.6"],
-        ["opus-5.6-medium-or", "Opus 5.6"],
-        ["gpt-6-sol-medium-or", "GPT-6 Sol"],
-      ],
-    );
-    assert.equal(GENEX_HELPER_MODEL, "sonnet-5.6-medium-or", "workers and reviewers run on the current Sonnet");
   });
 });
 
