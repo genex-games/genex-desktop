@@ -35,7 +35,7 @@ Genex is early: expect rough edges, and tell us about them in
 The `.zip` is a portable folder with its own installer. No root is needed for Genex itself:
 
 ```sh
-sudo pacman -S bubblewrap socat ripgrep npm   # the agents' sandbox, and npm for web games
+sudo pacman -S bubblewrap socat ripgrep npm   # the agents' sandbox; npm is optional
 unzip Genex-linux-x64.zip -d ~/.local/opt
 ~/.local/opt/Genex-linux-x64/install.sh   # launcher entry, icon and a `genex` command
 ```

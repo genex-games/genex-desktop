@@ -63,6 +63,3 @@ done
 if [ -n "$missing" ]; then
   echo "Genex also needs bubblewrap, socat and ripgrep (not found:$missing). See README.txt."
 fi
-if ! command -v npm >/dev/null 2>&1; then
-  echo "Web games build with npm, which is not installed. See README.txt."
-fi

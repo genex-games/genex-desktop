@@ -21,8 +21,11 @@ import {
   readLoginPath,
   readLoginVariable,
   readRegistryPath,
+  resetToolchain,
   resolveToolchain,
+  toolchain,
   toolsFor,
+  setBuiltInTools,
   withEnvPath,
 } from "../../src/substrate/toolchain.ts";
 import { PackageManager } from "../../src/shared/boot.ts";
@@ -159,6 +162,72 @@ describe("the toolchain on Windows", () => {
     assert.ok(value, "the registry holds a PATH");
     assert.match(value, /\\system32/i);
     assert.doesNotMatch(value, /%SystemRoot%/i, "variables are expanded");
+  });
+});
+
+describe("Genex's own Node and npm on the toolchain", () => {
+  const builtIn = "/Users/ada/Library/Application Support/Genex/tools/bin";
+  const mac = {
+    platform: "darwin" as const,
+    home: "/Users/ada",
+    env: {},
+    envPath: "/usr/bin:/bin",
+    developerDir: async () => "/Library/Developer/CommandLineTools",
+  };
+
+  it("are found on a computer with none, their folder the last on PATH", async () => {
+    const tools = await resolveToolchain({
+      ...mac,
+      builtIn,
+      loginPath: async () => "/usr/bin:/bin",
+      executable: async (file) => [`${builtIn}/node`, `${builtIn}/npm`].includes(file),
+    });
+    assert.equal(tools.path.split(":").at(-1), builtIn);
+    assert.equal(tools.found.node, `${builtIn}/node`);
+    assert.equal(tools.found.npm, `${builtIn}/npm`);
+  });
+
+  it("never stand before the person's own, wherever theirs is found", async () => {
+    const own = ["/opt/homebrew/bin/node", "/usr/sbin/npm"];
+    const tools = await resolveToolchain({
+      ...mac,
+      builtIn,
+      // A login shell that already lists the folder still gets it last.
+      loginPath: async () => `${builtIn}:/usr/bin`,
+      executable: async (file) => ["/opt/homebrew/bin", ...own, `${builtIn}/node`, `${builtIn}/npm`].includes(file),
+    });
+    assert.equal(tools.path.split(":").at(-1), builtIn);
+    assert.equal(tools.path.split(":").filter((dir) => dir === builtIn).length, 1);
+    assert.deepEqual([tools.found.node, tools.found.npm], own);
+  });
+
+  it("go last on Windows too, found by their .cmd names", async () => {
+    const dir = "C:\\Users\\Ada\\AppData\\Roaming\\Genex\\tools\\bin";
+    const tools = await resolveToolchain({
+      platform: "win32",
+      home: "C:\\Users\\Ada",
+      env: WINDOWS_ENV,
+      builtIn: dir,
+      registryPath: async () => "C:\\Windows",
+      executable: async (file) => [`${dir}\\node.cmd`, `${dir}\\npm.cmd`].includes(file),
+    });
+    assert.equal(tools.path.split(";").at(-1), dir);
+    assert.equal(tools.found.node, `${dir}\\node.cmd`);
+    assert.equal(tools.found.npm, `${dir}\\npm.cmd`);
+  });
+
+  it("join every later answer once the app has written them, and leave when it has none", async () => {
+    const deps = { ...mac, loginPath: async () => "/usr/bin", executable: async () => false };
+    try {
+      setBuiltInTools(builtIn);
+      assert.equal((await toolchain(deps)).path.split(":").at(-1), builtIn);
+      assert.equal((await resolveToolchain({ ...deps, builtIn: null })).path.includes(builtIn), false);
+      setBuiltInTools(null);
+      assert.equal((await toolchain(deps)).path.includes(builtIn), false);
+    } finally {
+      setBuiltInTools(null);
+      resetToolchain();
+    }
   });
 });
 

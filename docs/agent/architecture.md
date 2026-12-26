@@ -665,7 +665,10 @@ beside a real entry; an own game gets `CLAUDE.md`/`NOTES.md` from `game-template
 user owns: a shadow under `scratch/builds/<project>-<hash>/` mirrors Git's view of it plus `.env*`
 (`node_modules` linked, output in `last/`); a studio worktree under `scratch/` builds in place.
 Builds are memoised on a tree key; **Try again** (`reloadPreview({retry: true})`) forgets it and
-re-resolves the PATH ([`toolchain.ts`](../../src/substrate/toolchain.ts)). The lockfile names the
+re-resolves the PATH ([`toolchain.ts`](../../src/substrate/toolchain.ts)), whose last folder holds
+Genex's own `node`, `npm` and `npx` ([`built-in-node.ts`](../../src/substrate/built-in-node.ts): the
+app as Node with npm from `resources/npm`; on a Mac the official Node.js, downloaded once by
+[`node-download.ts`](../../src/substrate/node-download.ts)), found only on a computer with none. The lockfile names the
 package manager; only an install opens the network (`registry.npmjs.org`), and only the
 lockfile's own install line runs (`isInstallCommand`). Builds and installs write only their game and scratch (`confine`); an
 install that runs scripts keeps its own cache. A failed or empty build shows the last good output
