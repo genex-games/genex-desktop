@@ -43,21 +43,29 @@ export interface GenexModel {
   readonly label: string;
 }
 
-/** Gemini 4 Hydrogen, the default (owner, 2026-11-12). */
+/**
+ * genex.games's id for its default model (owner, 2026-11-12). An id is a handle, not a model's
+ * name: when genex.games replaces a model it keeps the id and sends the new model's name, so a
+ * saved pick outlives the model it was made on. Gemini Helium answers this one since 2026-12-26,
+ * where Gemini 4 Hydrogen did.
+ */
 export const GENEX_DEFAULT_MODEL = "gemini-4-hydrogen-medium-or";
 
-/** Sonnet, the Loop's workers' and reviewers' model whatever the lead runs on (owner, 2026-10-28). */
+/**
+ * genex.games's id for Sonnet, the Loop's workers' and reviewers' model whatever the lead runs on
+ * (owner, 2026-10-28). Sonnet 5.6 answers it since 2026-12-26.
+ */
 export const GENEX_HELPER_MODEL = "sonnet-5.5-medium-or";
 
 /**
- * The models genex.games offers, in its order (owner: Gemini 4 Hydrogen by default, then Sonnet,
- * Opus and GPT-6 Sol), for the menu before its first answer. genex.games's own list wins once it
- * has answered.
+ * The models genex.games offers, in its order (owner: Google's workhorse by default, then Sonnet,
+ * Opus and GPT-6 Sol), for the menu before its first answer: its ids, under the names of the
+ * models that answer them today. genex.games's own list wins once it has answered.
  */
 export const GENEX_MODELS: readonly GenexModel[] = [
-  { id: GENEX_DEFAULT_MODEL, label: "Gemini 4 Hydrogen" },
-  { id: GENEX_HELPER_MODEL, label: "Sonnet 5.5" },
-  { id: "opus-5.5-medium-or", label: "Opus 5.5" },
+  { id: GENEX_DEFAULT_MODEL, label: "Gemini Helium" },
+  { id: GENEX_HELPER_MODEL, label: "Sonnet 5.6" },
+  { id: "opus-5.5-medium-or", label: "Opus 5.6" },
   { id: "gpt-6-sol-medium-or", label: "GPT-6 Sol" },
 ];
 
