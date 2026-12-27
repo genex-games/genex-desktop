@@ -1,12 +1,12 @@
 {
-  "cliVersion": "1.46.7",
-  "skillMdVersion": "1.46.7",
+  "cliVersion": "1.46.10",
+  "skillMdVersion": "1.46.10",
   "url": "https://genex.games/SKILL.md",
   "files": {
     "genex/SKILL.md": {
       "source": "https://genex.games/SKILL.md",
-      "sha256": "a785b005e8188c8f31ed51d3c2d1a963f8e54a3ef0b14e284858fc326504eb28",
-      "bytes": 5698
+      "sha256": "851dc4ed38687c462a13b9980ee4ed5cc628ff560c0734774b4d38f4efe5cae7",
+      "bytes": 5699
     },
     "genex-threejs-multiplayer/SKILL.md": {
       "source": "@genex-ai/cli-demo/templates/skills/genex-threejs-multiplayer/SKILL.md",
@@ -120,8 +120,8 @@
     },
     "genex-tool-character/SKILL.md": {
       "source": "@genex-ai/cli-demo/templates/skills/genex-tool-character/SKILL.md",
-      "sha256": "71593811f2d7c72736b130523548742b26b53f0e8fe85c9d470f2155c56ed795",
-      "bytes": 8278
+      "sha256": "a5816417f9f436427b79c8afea617fac393b25180e3a51879191517abe3c7cba",
+      "bytes": 8776
     },
     "genex-tool-texture/SKILL.md": {
       "source": "@genex-ai/cli-demo/templates/skills/genex-tool-texture/SKILL.md",

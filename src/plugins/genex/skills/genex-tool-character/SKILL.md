@@ -24,7 +24,7 @@ this preface wins.
 - These lanes are Meshy; Studio has no provider option. A prop, vehicle or building is the model
   card's lane (Tripo), or Local Blender's.
 
-<!-- upstream @genex-ai/cli-demo/templates/skills/genex-tool-character/SKILL.md v1.46.7 sha256 71593811f2d7c72736b130523548742b26b53f0e8fe85c9d470f2155c56ed795 -->
+<!-- upstream @genex-ai/cli-demo/templates/skills/genex-tool-character/SKILL.md v1.46.10 sha256 a5816417f9f436427b79c8afea617fac393b25180e3a51879191517abe3c7cba -->
 ---
 name: genex-tool-character
 description: Generate a rigged, animated 3D character or creature with `npx genex character` and `npx genex creature`, then give it any move in plain words with `npx genex character animate`. Covers the guided concept-to-final flow, the one-shot direct path, the 8-way locomotion set, and searching the ready-made animation library. Files download to ./assets.
@@ -188,6 +188,7 @@ pick one up. **Re-running a character command bills a NEW character.**
 
 - **A four-legged prompt came back upright** — the rig here is biped-shaped only. Generate the body with `npx genex model` and rig it with `npx genex model rig --type quadruped` (see `$genex-tool-model`).
 - **"Rigged by Uthana instead" on a `character` / `creature` result** — Meshy's rig failed pose QA in both rest poses (armored and heavily clothed bodies do), so the platform auto-rigged the mesh. Nothing to redo: give it moves with `npx genex character animate <id> --locomotion` and plain-word verbs; the Meshy catalog does not apply.
+- **"Tripo built the mesh and Uthana rigged it" on a `character` / `creature` result** — Meshy could not take the job on Genex's side, so the platform built the same character another way and returned the price difference. Nothing to redo and nothing for the user to fix: it is a Uthana-rigged body, so give it moves with `npx genex character animate <id> --locomotion` and plain-word verbs; the Meshy catalog and the controller pack do not apply. From `--image`, only the first image shaped it.
 - **`character animate` says the character is still generating** — wait for it first (`npx genex wait <id>`); the animate door only opens on a finished rig.
 - **Rigs rest facing +Z.** Set yaw explicitly when you place one, and never mirror a skinned mesh with a negative scale — it inverts the whole thing silently.
 - **Out of credits** — Studio keeps the generation's card, which says so and offers Get credits. Never relay the balance, price or refill date, and don't retry.
