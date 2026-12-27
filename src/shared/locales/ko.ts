@@ -4076,8 +4076,6 @@ export default {
     "이 플레이스는 이미 Roblox에 있어요. 대신 ‘업데이트 게시하기’를 누르세요.",
   "This place isn't on Roblox yet: press Publish to Roblox to publish it the first time, as {name}.":
     "이 플레이스는 아직 Roblox에 없어요. ‘Roblox에 게시하기’를 눌러 {name} 이름으로 처음 게시하세요.",
-  "This plan is incomplete. Try again or ask for a shorter plan.":
-    "계획이 완성되지 않았어요. 다시 시도하거나 더 짧은 계획을 요청해 주세요.",
   "This plan is no longer waiting for approval.": "이 계획은 더 이상 승인을 기다리지 않아요.",
   "This plugin has no releases, so Studio takes the newest code. It stays as installed until you update it.":
     "이 플러그인에는 릴리스가 없어서 Studio가 최신 코드를 가져와요. 업데이트하기 전까지는 설치한 상태 그대로예요.",

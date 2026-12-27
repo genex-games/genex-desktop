@@ -2,7 +2,8 @@
  * A plan that could not be prepared says how to recover by its typed failure (`PlanReview.failure`),
  * never by reading its error's words: sign-in trouble asks to reconnect, a limit or an unavailable
  * model asks for another one, and anything else, or a record written before failures were kept, is
- * the plain Try again.
+ * the plain Try again. A plan the model never finished (`PlanReview.truncated`) shows none of its
+ * text and only the ways on that help.
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -57,28 +58,35 @@ async function planCard() {
   return import(`data:text/javascript;base64,${Buffer.from(code).toString("base64")}`);
 }
 
-test("a partial plan stays visible with recovery actions and no Approve button", async () => {
+test("a plan the model never finished shows no half plan: another model, Try again or Dismiss", async () => {
   const { PlanQuestion, createElement, renderToStaticMarkup } = await planCard();
-  const render = (truncated?: boolean) =>
+  const card = (review: Record<string, unknown>): string =>
     renderToStaticMarkup(
       createElement(PlanQuestion, {
-        review: { id: "review-1", state: PlanReviewState.Waiting, text: "plan", plan: "Partial plan", truncated },
+        review: { id: "review-1", text: "plan a rainy city", ...review },
         busy: false,
         onAnswer: async () => undefined,
         onRevise: () => undefined,
         onRetry: async () => undefined,
       }),
     );
-  const partial = render(true);
-  assert.match(partial, /Partial plan/);
-  assert.match(partial, /role="alert"/);
-  assert.doesNotMatch(partial, /data-plan-approve|aria-keyshortcuts/);
-  assert.match(partial, /Try again/);
-  assert.match(partial, /Make changes/);
-  assert.match(partial, /Cancel/);
-  const complete = render();
-  assert.doesNotMatch(complete, /data-plan-approve[^>]*disabled|Try again/);
+  const unfinished = card({ state: PlanReviewState.Failed, failure: EngineFailureKind.Other, truncated: true });
+  assert.match(unfinished, /Couldn’t prepare the plan/);
+  assert.match(unfinished, /Try again, or choose another model\./);
+  assert.deepEqual(
+    [...unfinished.matchAll(/<button[^>]*>([^<]+)<\/button>/g)].map((button) => button[1]),
+    ["Choose model", "Try again", "Dismiss"],
+  );
+  assert.doesNotMatch(unfinished, /Details|data-plan-approve|data-plan-review/);
+  const failed = card({ state: PlanReviewState.Failed, failure: EngineFailureKind.Other, error: "Request failed" });
+  assert.deepEqual(
+    [...failed.matchAll(/<button[^>]*>([^<]+)<\/button>/g)].map((button) => button[1]),
+    ["Choose model", "Model providers", "Try again", "Dismiss"],
+  );
+  assert.match(failed, /Details/);
+  const complete = card({ state: PlanReviewState.Waiting, plan: "Whole plan" });
   assert.match(complete, /data-plan-approve[^>]*aria-keyshortcuts/);
+  assert.doesNotMatch(complete, /data-plan-approve[^>]*disabled|Try again|role="alert"/);
 });
 
 test("a failed plan's recovery follows its failure kind, and words alone decide nothing", async () => {

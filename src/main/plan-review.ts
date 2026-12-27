@@ -22,7 +22,7 @@ const OPEN_REVIEW: ReadonlySet<PlanReviewState> = new Set([
   PlanReviewState.Failed,
 ]);
 
-/** The generated text and whether it still needs a continuation. */
+/** What a plan request wrote. `truncated`: no attempt reached the plan's end, and `plan` is empty. */
 export interface PlanDraft {
   plan: string;
   truncated?: boolean;
@@ -109,12 +109,24 @@ export class PlanReviewController {
     if (sentAt === undefined) return false;
     return (this.#stoppedAt.get(thread) ?? Number.NEGATIVE_INFINITY) >= sentAt;
   }
-  /** Generate the plan and leave it waiting for the user's answer, unless it was stopped meanwhile. */
+  /**
+   * Generate the plan and leave it waiting for the user's answer, unless it was stopped meanwhile.
+   * A plan no attempt finished is a failure that keeps none of its text: half a plan is never shown.
+   */
   async #write(thread: string, review: PlanReview, prior: PlanReview | null, signal: AbortSignal): Promise<void> {
     const draft = await this.host.generate(review.text, review.options, signal, prior);
     if (signal.aborted) return;
+    if (draft.truncated) {
+      await this.host.save(thread, {
+        ...review,
+        state: PlanReviewState.Failed,
+        failure: EngineFailureKind.Other,
+        truncated: true,
+      });
+      return;
+    }
     if (!draft.plan.trim()) throw new Error(MESSAGE.emptyPlan);
-    await this.host.save(thread, { ...review, ...draft, state: PlanReviewState.Waiting });
+    await this.host.save(thread, { ...review, plan: draft.plan, state: PlanReviewState.Waiting });
   }
   async answer(thread: string, id: string, approved: boolean): Promise<boolean> {
     if (this.#answering.has(thread)) return false;

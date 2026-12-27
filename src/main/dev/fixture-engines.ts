@@ -119,6 +119,8 @@ const BACKDROP_DELAY_MS = 1500;
 const BROKEN_BACKDROP_MARKER = "fixture:broken";
 /** How long a scripted plan takes to come back, so its progress can be seen. */
 const PLAN_DELAY_MS = 1200;
+/** A plan request holding this is cut short on every attempt, so a plan that never finishes can be seen. */
+const CUT_PLAN_MARKER = "fixture:plan-cut";
 /** Pauses between streamed pieces: a Studio reply, a slow one, and a game chat's. */
 const STUDIO_PIECE_MS = 25;
 const SLOW_PIECE_MS = 60;
@@ -391,11 +393,16 @@ async function streamChatReply(id: EngineId, request: DelegateRequest, content: 
   return content;
 }
 
-/** A plan for review: blue, or purple once the user asked for purple; `fixture:plan-unavailable` hits a limit. */
+/**
+ * A plan for review: blue, or purple once the user asked for purple; `fixture:plan-unavailable`
+ * hits a limit and `fixture:plan-cut` runs out of reply space every time.
+ */
 async function planReply(id: EngineId, transcript: string) {
   await sleep(PLAN_DELAY_MS);
   if (id === EngineId.ClaudeCode && transcript.includes("fixture:plan-unavailable"))
     throw new EngineError(EngineFailureKind.UsageLimit, id, MESSAGE.modelLimit);
+  if (transcript.includes(CUT_PLAN_MARKER))
+    return { ...reply(id, "### A rotating cube\n- Use the existing `<can"), stopReason: StopReason.Length };
   const revised = transcript.includes("purple");
   const plan = [
     "### A rotating cube",

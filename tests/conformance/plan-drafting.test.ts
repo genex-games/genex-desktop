@@ -7,8 +7,8 @@ import assert from "node:assert/strict";
 import { fixtureEngines } from "../../src/main/dev/fixtures.ts";
 import { pendingPlanReview } from "../../src/renderer/chat/transcript.ts";
 import { APPROVED_PLAN_HEADING, type PlanReview, PlanReviewState } from "../../src/shared/composer.ts";
-import { StopReason } from "../../src/shared/engine-requests.ts";
-import type { CompleteRequest } from "../../src/substrate/engines/types.ts";
+import { EngineFailureKind, StopReason } from "../../src/shared/engine-requests.ts";
+import { type CompleteRequest, EngineError } from "../../src/substrate/engines/types.ts";
 import { coreLite } from "../helpers/core-lite.ts";
 
 const SYSTEM_PROMPT =
@@ -112,63 +112,108 @@ test("a plan cut inside a table continues from its exact text and approval sends
   assert.deepEqual(sent, ["Make a map" + APPROVED_PLAN_HEADING + parts.join("") + "\n\nProceed with this plan."]);
 });
 
-test("three continuations are the limit, and a cut plan cannot start a build even through the host", async (context) => {
+test("a plan still cut after three continuations is asked for once more, shorter, from the request alone", async (context) => {
   const parts = ["one ", "two ", "three ", "four"];
-  const { core, thread, engine, requests } = await planningCore([...parts, "Complete replacement"], 4);
+  const { core, thread, engine, requests } = await planningCore([...parts, "Short plan"], 4);
+  const sent: string[] = [];
+  context.mock.method(core.host, "dispatch", async (action: { text: string }) => sent.push(action.text));
+  await core.sendUserMessage("Make a garden", { thread, engine: engine.id, reviewPlan: true });
+  assert.equal(requests.length, 5);
+  const shorter = requests[4];
+  assert.deepEqual(shorter?.messages, [requests[0]?.messages[0]]);
+  assert.ok(shorter?.systemPrompt?.startsWith(SYSTEM_PROMPT));
+  assert.notEqual(shorter?.systemPrompt, SYSTEM_PROMPT);
+  assert.equal(shorter?.fitReplyToContext, true);
+  assert.deepEqual(shorter?.tools, []);
+  const review = (await core.store.getRecord(thread)).metadata?.planReview as PlanReview;
+  assert.equal(review.state, PlanReviewState.Waiting);
+  assert.equal(review.plan, "Short plan");
+  assert.ok(!review.truncated);
+  assert.equal(await core.answerPlan(thread, review.id, true), true);
+  assert.deepEqual(sent, ["Make a garden" + APPROVED_PLAN_HEADING + "Short plan\n\nProceed with this plan."]);
+});
+
+test("a plan no attempt finished fails with none of its text, cannot start a build, and Try again starts over", async (context) => {
+  const cut = ["Lay the hedges ", "then the pond ", "then the paths ", "then the gate", "Hedges, pond, pa"];
+  const { core, thread, engine, requests } = await planningCore([...cut, "Complete replacement"], 5);
   const dispatch = context.mock.method(core.host, "dispatch", async () => {});
   const options = { thread, engine: engine.id, reviewPlan: true };
   await core.sendUserMessage("Make a garden", options);
   const review = (await core.store.getRecord(thread)).metadata?.planReview as PlanReview;
-  assert.equal(requests.length, 4);
-  assert.equal(review.plan, parts.join(""));
-  assert.equal(review.truncated, true);
+  assert.equal(requests.length, 5);
   const recorded = pendingPlanReview(await core.store.listEvents(thread));
-  assert.equal(recorded?.truncated, true);
-  assert.equal(recorded?.plan, review.plan);
+  assert.deepEqual(recorded, {
+    id: review.id,
+    state: PlanReviewState.Failed,
+    text: "Make a garden",
+    failure: EngineFailureKind.Other,
+    truncated: true,
+  });
+  assert.equal(review.plan, undefined);
   assert.equal(await core.answerPlan(thread, review.id, true), false);
   assert.equal(dispatch.mock.callCount(), 0);
   await core.sendUserMessage(review.text, options);
-  assert.ok(!requests.at(-1)?.messages[0]?.content.includes(parts.join("")));
+  assert.equal(requests.length, 6);
+  assert.equal(requests[5]?.systemPrompt, SYSTEM_PROMPT);
+  assert.equal(requests[5]?.messages.length, 1);
+  for (const part of cut) assert.ok(!requests[5]?.messages[0]?.content.includes(part.trim()));
   const retried = (await core.store.getRecord(thread)).metadata?.planReview as PlanReview;
+  assert.equal(retried.state, PlanReviewState.Waiting);
   assert.equal(retried.plan, "Complete replacement");
   assert.ok(!retried.truncated);
   assert.equal(await core.answerPlan(thread, retried.id, false), true);
 });
 
-test("a blank, repeated or failed continuation leaves the partial plan readable but not approvable", async () => {
+test("a blank, repeated or failed continuation goes on to the shorter plan, never to a half plan", async () => {
   for (const reply of ["   ", "Partial", "\nPartial ", new Error("busy")]) {
-    const { core, thread, engine, requests } = await planningCore(["Partial", reply], 1);
+    const { core, thread, engine, requests } = await planningCore(["Partial", reply, "Short plan"], 1);
     await core.sendUserMessage("Make a garden", { thread, engine: engine.id, reviewPlan: true });
     const review = (await core.store.getRecord(thread)).metadata?.planReview as PlanReview;
-    assert.equal(requests.length, 2);
-    assert.equal(review.plan, "Partial");
-    assert.equal(review.truncated, true);
-    assert.equal(await core.answerPlan(thread, review.id, false), true);
+    assert.equal(requests.length, 3);
+    assert.deepEqual(requests[2]?.messages, [requests[0]?.messages[0]]);
+    assert.equal(review.state, PlanReviewState.Waiting);
+    assert.equal(review.plan, "Short plan");
+    assert.ok(!review.truncated);
   }
 });
 
-test("cancelling during continuation prevents a late reply from reopening the plan", async () => {
-  const { core, thread, engine } = await fixtureCore();
-  let signal: AbortSignal | undefined;
-  let calls = 0;
-  engine.complete = async (request) => {
-    if (++calls === 2) {
-      signal = request.signal;
-      const review = pendingPlanReview(await core.store.listEvents(thread));
-      if (review) await core.answerPlan(thread, review.id, false);
-    }
-    return {
-      message: { role: "assistant", content: `Part ${calls}` },
-      usage: { input_tokens: 10, output_tokens: 5 },
-      stopReason: StopReason.Length,
-      model: "fixture",
-      engine: engine.id,
-    };
-  };
+test("an engine failure on the shorter attempt is the plan's failure, with its own recovery", async () => {
+  const limit = new EngineError(EngineFailureKind.RateLimit, "fixture", "Too many requests");
+  const { core, thread, engine, requests } = await planningCore(["Partial", new Error("busy"), limit], 1);
   await core.sendUserMessage("Make a garden", { thread, engine: engine.id, reviewPlan: true });
-  assert.equal(signal?.aborted, true);
-  assert.equal(calls, 2);
-  assert.equal(pendingPlanReview(await core.store.listEvents(thread))?.state, PlanReviewState.Cancelled);
+  const review = (await core.store.getRecord(thread)).metadata?.planReview as PlanReview;
+  assert.equal(requests.length, 3);
+  assert.equal(review.state, PlanReviewState.Failed);
+  assert.equal(review.failure, EngineFailureKind.RateLimit);
+  assert.equal(review.error, "Too many requests");
+  assert.equal(review.plan, undefined);
+  assert.ok(!review.truncated);
+});
+
+test("cancelling while a cut plan is continued stops there: no later reply, no shorter plan", async () => {
+  for (const cancelAt of [2, 4]) {
+    const { core, thread, engine } = await fixtureCore();
+    let signal: AbortSignal | undefined;
+    let calls = 0;
+    engine.complete = async (request) => {
+      if (++calls === cancelAt) {
+        signal = request.signal;
+        const review = pendingPlanReview(await core.store.listEvents(thread));
+        if (review) await core.answerPlan(thread, review.id, false);
+      }
+      return {
+        message: { role: "assistant", content: `Part ${calls}` },
+        usage: { input_tokens: 10, output_tokens: 5 },
+        stopReason: StopReason.Length,
+        model: "fixture",
+        engine: engine.id,
+      };
+    };
+    await core.sendUserMessage("Make a garden", { thread, engine: engine.id, reviewPlan: true });
+    assert.equal(signal?.aborted, true);
+    assert.equal(calls, cancelAt);
+    assert.equal(pendingPlanReview(await core.store.listEvents(thread))?.state, PlanReviewState.Cancelled);
+  }
 });
 
 test("a revision carries the previous proposed plan, and a long conversation is cut to its end", async () => {
@@ -191,6 +236,15 @@ test("a revision carries the previous proposed plan, and a long conversation is 
     "Latest request:\nMake a garden",
     "Requested revision:\nMake the flowers blue",
   ]);
+});
+
+test("the fixture's cut-plan script ends as a plan no attempt finished", async () => {
+  const { core, thread, engine } = await fixtureCore();
+  await core.sendUserMessage("fixture:plan-cut make a garden", { thread, engine: engine.id, reviewPlan: true });
+  const review = (await core.store.getRecord(thread)).metadata?.planReview as PlanReview;
+  assert.equal(review.state, PlanReviewState.Failed);
+  assert.equal(review.truncated, true);
+  assert.equal(review.plan, undefined);
 });
 
 test("a provider without completions cannot plan, and the review says so", async () => {

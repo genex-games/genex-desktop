@@ -4154,8 +4154,6 @@ export default {
     "Этот плейс уже в Roblox: нажми «Опубликовать обновление».",
   "This place isn't on Roblox yet: press Publish to Roblox to publish it the first time, as {name}.":
     "Этого плейса ещё нет в Roblox: нажми «Опубликовать в Roblox», чтобы впервые опубликовать его под именем «{name}».",
-  "This plan is incomplete. Try again or ask for a shorter plan.":
-    "План не дописан. Попробуй снова или попроси план покороче.",
   "This plan is no longer waiting for approval.": "Этот план больше не ждёт одобрения.",
   "This plugin has no releases, so Studio takes the newest code. It stays as installed until you update it.":
     "У этого плагина нет релизов, поэтому Studio берёт самый свежий код. Он останется таким, пока ты его не обновишь.",

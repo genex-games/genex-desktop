@@ -64,19 +64,22 @@ export interface PlanReview {
   state: PlanReviewState;
   text: string;
   plan?: string;
-  /** The model ran out of space and the plan could not be completed. */
-  truncated?: boolean;
   error?: string;
   /** Why the plan could not be written, when it failed (`error` holds the words). */
   failure?: EngineFailureKind;
+  /**
+   * The failure was the plan itself: the model ran out of reply space on every attempt, a shorter
+   * plan included. Such a review keeps no `plan` and no `error`.
+   */
+  truncated?: boolean;
   options: ComposerSendOptions;
 }
 /** A plan review as the log records it (`plan_review`): the whole review except its send options. */
 export type PlanReviewRecord = Omit<PlanReview, "options">;
 
-/** Only a complete, waiting draft can start work, including on older records without a truncation flag. */
+/** Only a waiting plan can start work. */
 export function canApprovePlan(review: PlanReviewRecord): review is PlanReviewRecord & { plan: string } {
-  return review.state === PlanReviewState.Waiting && Boolean(review.plan) && !review.truncated;
+  return review.state === PlanReviewState.Waiting && Boolean(review.plan);
 }
 
 /** A recorded review the composer can act on: it names its id, its state and the request. */

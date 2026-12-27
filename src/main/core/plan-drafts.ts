@@ -11,12 +11,17 @@ import { EventKind, type Message } from "../../shared/event-log.ts";
 import { WorkClass } from "../../shared/harness-api.ts";
 import { t } from "../../shared/i18n.ts";
 import { UiEvent } from "../../shared/ui-events.ts";
-import type { Engine } from "../../substrate/engines/types.ts";
+import type { CompleteResponse, Engine } from "../../substrate/engines/types.ts";
 import type { EventEnvelope } from "../../substrate/types.ts";
 import { type PlanDraft, PlanReviewController } from "../plan-review.ts";
 import type { StudioCore } from "../studio-core.ts";
 import type { CoreInternals } from "./internals.ts";
-import { PLAN_CONTINUATION_PROMPT, PLAN_SYSTEM_PROMPT, planContext } from "./plan-drafts-prompts.ts";
+import {
+  PLAN_CONTINUATION_PROMPT,
+  PLAN_SHORTER_SYSTEM_PROMPT,
+  PLAN_SYSTEM_PROMPT,
+  planContext,
+} from "./plan-drafts-prompts.ts";
 
 /** Additional calls allowed when the engine cuts a plan short. */
 const MAX_PLAN_CONTINUATIONS = 3;
@@ -66,13 +71,20 @@ async function saveReview(core: PlanCore, thread: string, review: PlanReview): P
   core.emit(UiEvent.ThreadUpdated, { threadId: thread });
 }
 
-/** Each tool-free completion is billed separately, with the original context and one copy of the draft. */
+/** One tool-free completion of the plan's request, billed as user work. */
+type PlanCompletion = (messages: Message[], systemPrompt?: string) => Promise<CompleteResponse>;
+
+/**
+ * The plan, continued while the engine cuts it short; when it still has no end, asked for once
+ * more, shorter. A plan that never reached its end keeps none of its text. Each completion is
+ * billed separately, with the original context and one copy of the draft.
+ */
 async function draftPlan(core: PlanCore, x: PlanFacts, ask: PlanAsk): Promise<PlanDraft> {
   const engine = await planningEngine(core, ask.options.engine);
   const context = await planRequest(core, x, engine.id, ask);
   const { model, effort, preferences, frames } = ask.options;
   const original: Message = { role: "user", content: context, ...(frames?.length ? { images: frames } : {}) };
-  const complete = (messages: Message[]) =>
+  const complete: PlanCompletion = (messages, systemPrompt = PLAN_SYSTEM_PROMPT) =>
     core.budget.run(
       WorkClass.User,
       () =>
@@ -82,33 +94,54 @@ async function draftPlan(core: PlanCore, x: PlanFacts, ask: PlanAsk): Promise<Pl
           preferences,
           signal: ask.signal,
           fitReplyToContext: true,
-          systemPrompt: PLAN_SYSTEM_PROMPT,
+          systemPrompt,
           messages,
           tools: [],
         }),
       engine.id,
     );
+  const plan = (await continuedPlan(complete, original, ask.signal)) ?? (await shorterPlan(complete, original, ask));
+  return plan === null ? { plan: "", truncated: true } : { plan };
+}
+
+/**
+ * The plan with its continuations, or null when it has no end: still cut after the last
+ * continuation allowed, or a reply came back blank, repeated or failed on the way.
+ */
+async function continuedPlan(complete: PlanCompletion, original: Message, signal: AbortSignal): Promise<string | null> {
   let plan = "";
   let previous = "";
   for (let attempt = 0; attempt <= MAX_PLAN_CONTINUATIONS; attempt++) {
-    ask.signal.throwIfAborted();
-    let response;
+    signal.throwIfAborted();
+    let response: CompleteResponse;
     try {
       response = await complete(planMessages(original, plan));
     } catch (error) {
-      if (!plan || ask.signal.aborted) throw error;
+      if (!plan || signal.aborted) throw error;
       break;
     }
-    const content = response.message.content;
-    const part = typeof content === "string" ? content : JSON.stringify(content);
+    const part = replyText(response);
     const trimmed = part.trim();
     const stalled = !trimmed || trimmed === previous || trimmed === plan.trim();
     if (stalled) break;
     plan += part;
-    if (response.stopReason !== StopReason.Length) return { plan };
+    if (response.stopReason !== StopReason.Length) return plan;
     previous = trimmed;
   }
-  return { plan, truncated: true };
+  return null;
+}
+
+/** One fresh, shorter plan from the request alone, or null when that reply was cut short too. */
+async function shorterPlan(complete: PlanCompletion, original: Message, ask: PlanAsk): Promise<string | null> {
+  ask.signal.throwIfAborted();
+  const response = await complete([original], PLAN_SHORTER_SYSTEM_PROMPT);
+  return response.stopReason === StopReason.Length ? null : replyText(response);
+}
+
+/** A completion's reply as text. */
+function replyText(response: CompleteResponse): string {
+  const content = response.message.content;
+  return typeof content === "string" ? content : JSON.stringify(content);
 }
 
 /** Continue from the accumulated Markdown without replaying earlier requests to continue. */
@@ -153,12 +186,11 @@ async function planRequest(core: PlanCore, x: PlanFacts, engineId: string, ask: 
     ],
     thread,
   );
-  const retryingPartial = ask.prior?.truncated && ask.text === ask.prior.text;
   return planContext({
     capabilities,
     originalRequest: conversation.find((m) => m.role === "user")?.content ?? ask.prior?.text ?? ask.text,
     recentConversation: recentLines(conversation),
-    ...(ask.prior?.plan && !retryingPartial
+    ...(ask.prior?.plan
       ? { previous: { plan: ask.prior.plan, approved: ask.prior.state === PlanReviewState.Approved } }
       : {}),
     ...(run

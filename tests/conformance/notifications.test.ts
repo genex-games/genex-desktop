@@ -88,9 +88,9 @@ describe("notifications", () => {
     assert.equal(waitingNotices(decided.state.items).length, 0);
   });
 
-  it("flags an incomplete draft until a complete plan replaces it", () => {
-    const cut = run(EMPTY_NOTICES, [custom("t1", "plan_review", { id: "p1", state: "waiting", truncated: true })]);
-    assert.match(cut.arrived[0]?.text ?? "", /plan is incomplete/);
+  it("reports a plan the model never finished as one that could not be prepared", () => {
+    const cut = run(EMPTY_NOTICES, [custom("t1", "plan_review", { id: "p1", state: "failed", truncated: true })]);
+    assert.equal(cut.arrived[0]?.text, "The plan could not be prepared.");
     const ready = run(cut.state, [custom("t1", "plan_review", { id: "p2", state: "waiting" })]);
     assert.deepEqual(
       waitingNotices(ready.state.items).map((item) => item.text),

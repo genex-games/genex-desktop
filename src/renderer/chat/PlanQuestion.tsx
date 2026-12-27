@@ -4,7 +4,7 @@ import { EngineFailureKind } from "../../shared/engine-requests.ts";
 import { t } from "../../shared/i18n.ts";
 import { Markdown } from "../ui/Markdown.tsx";
 import { FileText } from "../ui/FileText.tsx";
-import { NOTICE_WORDS, problemWords } from "../words.ts";
+import { problemWords } from "../words.ts";
 import { answerKeys } from "./answer-keys.ts";
 import { AnswerKeyCaps, useAnswerKeys } from "./ChatQuestion.tsx";
 import { hostPlatform } from "../platform.ts";
@@ -84,8 +84,9 @@ interface PlanQuestionProps {
 }
 
 /**
- * The plan scrolls; its actions always remain in view. Only a complete plan offers Approve and
- * takes the answer keys; a plan cut short offers Try again in its place.
+ * The plan scrolls; its three explicit actions always remain in view, Approve first and filled,
+ * pressed from anywhere in the chat by the answer keys. A plan that could not be prepared shows
+ * its recovery in their place.
  */
 export function PlanQuestion(props: PlanQuestionProps) {
   const titleId = useId();
@@ -96,7 +97,7 @@ export function PlanQuestion(props: PlanQuestionProps) {
     if (blocked) return;
     void action.run(() => props.onAnswer(approved));
   };
-  const { review, onRetry } = props;
+  const { review } = props;
   const canApprove = !props.revising && canApprovePlan(review);
   useAnswerKeys(card, canApprove && !blocked, () => answer(true));
   if (!planAwaitsAnswer(review)) return null;
@@ -106,30 +107,17 @@ export function PlanQuestion(props: PlanQuestionProps) {
     <section ref={card} data-plan-review aria-labelledby={titleId} aria-busy={blocked} className="chat-plan">
       <PlanBody review={review} titleId={titleId} problem={action.failure || review.error} />
       <div data-plan-actions className="chat-answers shrink-0 border-t border-line">
-        {review.truncated && onRetry && (
-          <button
-            type="button"
-            data-plan-retry
-            className="chat-answer chat-answer-primary"
-            disabled={blocked || props.revising}
-            onClick={() => action.run(onRetry)}
-          >
-            {t("Try again")}
-          </button>
-        )}
-        {!review.truncated && (
-          <button
-            type="button"
-            data-plan-approve
-            aria-keyshortcuts={canApprove ? answerKeys(hostPlatform()).aria : undefined}
-            className="chat-answer chat-answer-primary"
-            disabled={blocked || !canApprove}
-            onClick={() => answer(true)}
-          >
-            {t("Approve")}
-            <AnswerKeyCaps />
-          </button>
-        )}
+        <button
+          type="button"
+          data-plan-approve
+          aria-keyshortcuts={canApprove ? answerKeys(hostPlatform()).aria : undefined}
+          className="chat-answer chat-answer-primary"
+          disabled={blocked || !canApprove}
+          onClick={() => answer(true)}
+        >
+          {t("Approve")}
+          <AnswerKeyCaps />
+        </button>
         <button
           type="button"
           data-plan-revise
@@ -159,11 +147,6 @@ function PlanBody({ review, titleId, problem }: { review: PlanReviewRecord; titl
       <h3 id={titleId} className="mb-3 text-chat font-medium">
         {t("Review plan")}
       </h3>
-      {review.truncated && (
-        <p role="alert" className="mb-3 text-chat text-orange">
-          {NOTICE_WORDS.planIncomplete}
-        </p>
-      )}
       {review.plan && <Markdown text={review.plan} />}
       {problem && (
         <p role="alert" className="mt-2 text-chat text-red">
@@ -174,7 +157,10 @@ function PlanBody({ review, titleId, problem }: { review: PlanReviewRecord; titl
   );
 }
 
-/** A plan that could not be prepared: why, and the ways on (another model, providers, again). */
+/**
+ * A plan that could not be prepared: why, and the ways on (another model, providers, again). A
+ * plan the model never finished is the model's own limit, so its card leaves out Model providers.
+ */
 function PlanRecovery({
   review,
   titleId,
@@ -216,9 +202,11 @@ function PlanRecovery({
         <button type="button" className="chat-question-submit" disabled={blocked} onClick={onChooseModel}>
           {t("Choose model")}
         </button>
-        <button type="button" className="chat-plan-secondary" disabled={blocked} onClick={onSettings}>
-          {t("Model providers")}
-        </button>
+        {!review.truncated && (
+          <button type="button" className="chat-plan-secondary" disabled={blocked} onClick={onSettings}>
+            {t("Model providers")}
+          </button>
+        )}
         <button
           type="button"
           className="chat-plan-secondary"

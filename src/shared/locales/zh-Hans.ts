@@ -3931,7 +3931,6 @@ export default {
   "This place is already on Roblox: press Publish an update instead.": "这个地点已经在 Roblox 上了：请改点“发布更新”。",
   "This place isn't on Roblox yet: press Publish to Roblox to publish it the first time, as {name}.":
     "这个地点还不在 Roblox 上：点击“发布到 Roblox”，以 {name} 这个名字首次发布。",
-  "This plan is incomplete. Try again or ask for a shorter plan.": "计划未写完。请重试，或要求模型精简计划。",
   "This plan is no longer waiting for approval.": "该计划已不再等待批准。",
   "This plugin has no releases, so Studio takes the newest code. It stays as installed until you update it.":
     "此插件没有发布版本，所以 Studio 会获取最新代码。在你更新之前，它会保持安装时的状态。",

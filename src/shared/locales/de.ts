@@ -4277,8 +4277,6 @@ export default {
     "Dieser Ort ist schon auf Roblox: Drücke stattdessen „Update veröffentlichen“.",
   "This place isn't on Roblox yet: press Publish to Roblox to publish it the first time, as {name}.":
     "Dieser Ort ist noch nicht auf Roblox: Drücke „Auf Roblox veröffentlichen“, um ihn zum ersten Mal als {name} zu veröffentlichen.",
-  "This plan is incomplete. Try again or ask for a shorter plan.":
-    "Der Plan ist unvollständig. Versuch es noch mal oder bitte um einen kürzeren Plan.",
   "This plan is no longer waiting for approval.": "Dieser Plan wartet nicht mehr darauf, angenommen zu werden.",
   "This plugin has no releases, so Studio takes the newest code. It stays as installed until you update it.":
     "Dieses Plugin hat keine Releases, daher nimmt Studio den neuesten Code. Es bleibt so installiert, bis du es aktualisierst.",

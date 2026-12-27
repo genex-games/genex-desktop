@@ -4184,8 +4184,6 @@ export default {
     "このプレイスはすでにRobloxにあります。代わりに「アップデートを公開」を押してください。",
   "This place isn't on Roblox yet: press Publish to Roblox to publish it the first time, as {name}.":
     "このプレイスはまだRobloxにありません。「Robloxに公開」を押すと、{name}として初めて公開されます。",
-  "This plan is incomplete. Try again or ask for a shorter plan.":
-    "プランが途中で途切れました。もう一度試すか、より短いプランを依頼してください。",
   "This plan is no longer waiting for approval.": "このプランはもう承認を待っていません。",
   "This plugin has no releases, so Studio takes the newest code. It stays as installed until you update it.":
     "このプラグインにはリリースがないため、Studioは最新のコードを使います。アップデートするまでインストール時のままです。",

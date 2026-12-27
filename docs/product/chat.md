@@ -36,8 +36,8 @@ quits; agents may [look at apps](projects-engines.md#plugins-on-or-off) in any m
 - A game reply's one-line `bash` block offers **Run** and **Copy**; output shows below and
   reaches the agent unseen, reopening no build.
 - **Plan mode** (Add's bulb, one message) requires **Approve** per Markdown draft.
-  Genex allows three continuations for truncated plans. Incomplete drafts allow only
-  **Try again**, **Make changes** or **Cancel**. Failures offer Choose model, Model providers, Try again, Dismiss.
+  Cut plans get three continuations, then one shorter attempt; half-plans never show.
+  Failures offer Choose model, Model providers (unless every attempt was cut), Try again, Dismiss.
 
 ## Sending, waiting and history
 

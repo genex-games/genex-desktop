@@ -4313,7 +4313,6 @@ export const MESSAGES = [
   "This paste has {count, plural, other {# servers}}. Pick one:",
   "This place is already on Roblox: press Publish an update instead.",
   "This place isn't on Roblox yet: press Publish to Roblox to publish it the first time, as {name}.",
-  "This plan is incomplete. Try again or ask for a shorter plan.",
   "This plan is no longer waiting for approval.",
   "This plugin has no releases, so Studio takes the newest code. It stays as installed until you update it.",
   "This plugin runs trusted code on your computer.",

@@ -8,6 +8,12 @@ export const PLAN_CONTINUATION_PROMPT =
 export const PLAN_SYSTEM_PROMPT =
   "Write a concise implementation plan for the requested game or change in the existing conversation. Preserve the previous plan, decisions and completed work; revise only what the latest request changes. This is a planning-only step before explicit user approval. Do not execute work or call tools. Write a concise plan the person can approve or change. Do not claim to have inspected files. Return only the plan.";
 
+/**
+ * The instruction for the one fresh attempt after the plan would not fit a reply, continuations
+ * included: the same plan, short enough to fit.
+ */
+export const PLAN_SHORTER_SYSTEM_PROMPT = `${PLAN_SYSTEM_PROMPT} An earlier attempt ran out of space before the plan ended, so write a much shorter plan: at most six numbered steps of one short sentence each, with no headings, tables or code.`;
+
 /** The pieces a plan request is written from, each already cut to size. */
 export interface PlanContextParts {
   /** The builders' plugins, accounts and connectors (`planning-capabilities.ts`). */
