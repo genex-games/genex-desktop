@@ -84,7 +84,8 @@ interface PlanQuestionProps {
 }
 
 /**
- * The plan scrolls; its actions always remain in view. Only a complete plan takes the answer keys.
+ * The plan scrolls; its actions always remain in view. Only a complete plan offers Approve and
+ * takes the answer keys; a plan cut short offers Try again in its place.
  */
 export function PlanQuestion(props: PlanQuestionProps) {
   const titleId = useId();
@@ -116,17 +117,19 @@ export function PlanQuestion(props: PlanQuestionProps) {
             {t("Try again")}
           </button>
         )}
-        <button
-          type="button"
-          data-plan-approve
-          aria-keyshortcuts={canApprove ? answerKeys(hostPlatform()).aria : undefined}
-          className={review.truncated ? "chat-answer chat-answer-secondary" : "chat-answer chat-answer-primary"}
-          disabled={blocked || !canApprove}
-          onClick={() => answer(true)}
-        >
-          {t("Approve")}
-          {!review.truncated && <AnswerKeyCaps />}
-        </button>
+        {!review.truncated && (
+          <button
+            type="button"
+            data-plan-approve
+            aria-keyshortcuts={canApprove ? answerKeys(hostPlatform()).aria : undefined}
+            className="chat-answer chat-answer-primary"
+            disabled={blocked || !canApprove}
+            onClick={() => answer(true)}
+          >
+            {t("Approve")}
+            <AnswerKeyCaps />
+          </button>
+        )}
         <button
           type="button"
           data-plan-revise
@@ -157,7 +160,7 @@ function PlanBody({ review, titleId, problem }: { review: PlanReviewRecord; titl
         {t("Review plan")}
       </h3>
       {review.truncated && (
-        <p role="alert" className="mb-3 text-chat text-red">
+        <p role="alert" className="mb-3 text-chat text-orange">
           {NOTICE_WORDS.planIncomplete}
         </p>
       )}

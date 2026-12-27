@@ -57,7 +57,7 @@ async function planCard() {
   return import(`data:text/javascript;base64,${Buffer.from(code).toString("base64")}`);
 }
 
-test("a partial plan stays visible with recovery actions and no approval shortcut", async () => {
+test("a partial plan stays visible with recovery actions and no Approve button", async () => {
   const { PlanQuestion, createElement, renderToStaticMarkup } = await planCard();
   const render = (truncated?: boolean) =>
     renderToStaticMarkup(
@@ -72,14 +72,13 @@ test("a partial plan stays visible with recovery actions and no approval shortcu
   const partial = render(true);
   assert.match(partial, /Partial plan/);
   assert.match(partial, /role="alert"/);
-  assert.match(partial, /data-plan-approve[^>]*disabled/);
-  assert.doesNotMatch(partial, /aria-keyshortcuts/);
+  assert.doesNotMatch(partial, /data-plan-approve|aria-keyshortcuts/);
   assert.match(partial, /Try again/);
   assert.match(partial, /Make changes/);
   assert.match(partial, /Cancel/);
   const complete = render();
   assert.doesNotMatch(complete, /data-plan-approve[^>]*disabled|Try again/);
-  assert.match(complete, /aria-keyshortcuts/);
+  assert.match(complete, /data-plan-approve[^>]*aria-keyshortcuts/);
 });
 
 test("a failed plan's recovery follows its failure kind, and words alone decide nothing", async () => {
