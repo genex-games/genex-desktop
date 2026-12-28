@@ -116,5 +116,7 @@ Per language:
 - **한국어**: 해요체; buttons as nouns ("게시하기"); a space after Latin words as Korean spacing needs.
 - **简体中文**: concise; full-width ，。：；a space between Chinese and Latin words or digits.
 
-The README has a copy per language (`README.<locale>.md`, with the same language line at the
-top of each): a README change updates every copy in the same pull request.
+The README has a copy per language (`README.<locale>.md`, with the same language line under the
+download buttons of each): a README change updates every copy in the same pull request. The copies
+share the pictures in `.github/media`, whose words are English; each copy translates their alt
+texts, and only the star button is drawn per language (`star-<language>-*.svg`).

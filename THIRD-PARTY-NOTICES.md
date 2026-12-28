@@ -60,16 +60,27 @@ licenses and terms of included third-party software.
   Linux version. Tux was drawn by Larry Ewing with The GIMP. Linux is a registered trademark of
   Linus Torvalds.
 
-## README banner
+## README pictures
 
-`.github/banner.png` names the engines Genex builds in and the tools it routes by their own
-logos, each only to identify that product: the Unreal Engine, Unity, Roblox and Three.js marks
-(paths from Simple Icons 16.33.0, CC0-1.0, in white), the Godot icon (by Andrea Calabró, CC BY
-4.0, unaltered), and the Blender, Tripo, Meshy, Uthana, ElevenLabs and fal marks as
-genex.games/tools shows them. Every mark is a trademark of its owner (Epic Games, Inc.; Unity
-Technologies; the Godot Foundation; Roblox Corporation; the three.js authors; the Blender
-Foundation; and the tool vendors). Genex is not affiliated with, sponsored by or endorsed by
-any of them.
+`.github/media` holds the README's pictures, shared by its nine languages. They show other
+products' marks only to say what Genex works with:
+
+- `engines.*` names five engines beside their marks, each in one color (paths from Simple Icons
+  16.33.0, CC0-1.0): Unreal Engine, Unity, Roblox and Three.js, and the Godot icon, by Andrea
+  Calabró, CC BY 4.0.
+- `ai.*` shows the marks of Claude Code and Codex. `assets.*` and `assets-phone.*` show the marks
+  of Meshy, Blender and ElevenLabs, and a Blender window.
+- `sky.*` and the download buttons (`macos-*.svg`, `linux-*.svg`, `windows-*.svg`) show the marks
+  of Apple and Windows, and Tux, drawn by Larry Ewing with The GIMP.
+
+Every mark is a trademark of its owner (Epic Games, Inc.; Unity Technologies; the Godot
+Foundation; Roblox Corporation; the three.js authors; Anthropic; OpenAI; Meshy; the Blender
+Foundation; ElevenLabs; Apple Inc.; Microsoft Corporation; Linus Torvalds for Linux). Genex is not
+affiliated with, sponsored by or endorsed by any of them.
+
+The games shown are published on genex.games: Hollowgrin (`play.*`, `play-phone.*`) and Snowball
+(`friends.*`) by @buzzybats; Lost Cathedral, Stick & Steel and SKATE by @rabneba. `quote-*.webp`
+are the profile pictures of the people the README quotes, each linked to that person's post on X.
 
 ## Routed tool marks
 
