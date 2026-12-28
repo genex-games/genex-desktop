@@ -175,6 +175,14 @@ counters carry the regression gates.
 - Concurrent run-summary readers share a matching evidence-version scan; a subsequent read
   still validates the files. Toolbar status batches run one at a time, with at most one queued
   refresh after a burst; teardown cancels timers and ignores late answers.
+- Listing the library (`GameWorkspaces.list`) reads every game's folder, up to 2,000 folders
+  each, and much of the host asks for it: the home screen, a chat's permissions, the harness's
+  `game.list` and the folder check before every `game.read`. Callers share: while one read runs,
+  everyone who asks gets the single read that starts when it ends, never the one under way (it may
+  have passed the folder the caller just changed), each as a copy of its own. Eight callers at once
+  read a library twice, not eight times, and listings the harness stopped waiting for no longer
+  pile up behind its retries. A read of five seconds or more writes one `studio.log` line with its
+  time, the number of game folders and the three slowest (`slowListingLine`).
 - Log email scrubbing begins only at the start of a possible local part, so long non-address
   words do not cause repeated scans. Job logs respect the writer's backpressure until their cap;
   their exit watcher distinguishes buffered output from an idle orphan pipe.
