@@ -24,13 +24,14 @@
   </picture></a>
 </p>
 
+<!-- On a phone the three buttons are 37 px high instead of 42, so they stay in one row. -->
 <p align="center">Télécharger pour<br>
-  <a href="https://github.com/genex-games/genex-desktop/releases/latest/download/Genex.dmg"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/media/macos-dark.svg"><img src=".github/media/macos-light.svg" height="42" alt="Télécharger Genex pour macOS"></picture></a>
-  <a href="https://github.com/genex-games/genex-desktop/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/media/linux-dark.svg"><img src=".github/media/linux-light.svg" height="42" alt="Télécharger Genex pour Linux"></picture></a>
-  <a href="https://github.com/genex-games/genex-desktop/releases/latest/download/Genex-Setup.exe"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/media/windows-dark.svg"><img src=".github/media/windows-light.svg" height="42" alt="Télécharger Genex pour Windows"></picture></a>
+  <a href="https://github.com/genex-games/genex-desktop/releases/latest/download/Genex.dmg"><picture><source media="(min-width: 481px) and (prefers-color-scheme: dark)" srcset=".github/media/macos-dark.svg"><source media="(prefers-color-scheme: dark)" srcset=".github/media/macos-dark.svg" height="37"><source media="(max-width: 480px)" srcset=".github/media/macos-light.svg" height="37"><img src=".github/media/macos-light.svg" height="42" alt="Télécharger Genex pour macOS"></picture></a>
+  <a href="https://github.com/genex-games/genex-desktop/releases/latest"><picture><source media="(min-width: 481px) and (prefers-color-scheme: dark)" srcset=".github/media/linux-dark.svg"><source media="(prefers-color-scheme: dark)" srcset=".github/media/linux-dark.svg" height="37"><source media="(max-width: 480px)" srcset=".github/media/linux-light.svg" height="37"><img src=".github/media/linux-light.svg" height="42" alt="Télécharger Genex pour Linux"></picture></a>
+  <a href="https://github.com/genex-games/genex-desktop/releases/latest/download/Genex-Setup.exe"><picture><source media="(min-width: 481px) and (prefers-color-scheme: dark)" srcset=".github/media/windows-dark.svg"><source media="(prefers-color-scheme: dark)" srcset=".github/media/windows-dark.svg" height="37"><source media="(max-width: 480px)" srcset=".github/media/windows-light.svg" height="37"><img src=".github/media/windows-light.svg" height="42" alt="Télécharger Genex pour Windows"></picture></a>
 </p>
 
-<p align="center"><a href="README.md">English</a> · <a href="README.ru.md">Русский</a> · <a href="README.es.md">Español</a> · <a href="README.pt-BR.md">Português</a> · <a href="README.de.md">Deutsch</a> · <b>Français</b> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.zh-Hans.md">简体中文</a></p>
+<p align="center"><a href="README.md">English</a> · <a href="README.ru.md">Русский</a> · <a href="README.es.md">Español</a> · <a href="README.pt-BR.md">Português</a> · <a href="README.de.md">Deutsch</a> · <b>Français</b> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.zh-Hans.md">中文</a></p>
 
 <!-- Every picture comes three ways: .mov for Safari, .avif for the other browsers and .webp, a still, for people who turned motion off. Two halves of a row keep their line breaks inside the tags: with a space between them they no longer fit. -->
 <p align="center">
