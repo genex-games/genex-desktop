@@ -1335,13 +1335,13 @@
   opacity: 0;
 }
 /* Over a picture, the words under the composer carry a soft halo of the page, so they read without a cut-out. */
-.home-layer:has(:is(.home-backdrop, .home-backdrop-live)) :is(.home-folder-chip, .home-suggest) {
+.home-layer:has(> .home-backdrop-frame) :is(.home-folder-chip, .home-suggest) {
   text-shadow:
     0 0 3px var(--page),
     0 0 8px var(--page),
     0 0 16px var(--page);
 }
-.home-layer:has(:is(.home-backdrop, .home-backdrop-live)) :is(.home-folder-chip, .home-suggest) svg {
+.home-layer:has(> .home-backdrop-frame) :is(.home-folder-chip, .home-suggest) svg {
   filter: drop-shadow(0 0 3px var(--page)) drop-shadow(0 0 6px var(--page));
 }
 /* A live background fills home and centres on it: its subject sits behind home's line and
@@ -1663,14 +1663,20 @@
   flex-direction: column;
   view-transition-name: launch-stage;
 }
+/*
+ * The two rules below ask whether home or a remix lies over the workspace. They ask the workspace
+ * about its own children (`:has(> …)`), never the shell about anything inside it: a `:has()` that
+ * looks through a whole screen has every element of that screen styled again whenever a node comes
+ * or goes anywhere in it, which was the whole window on each menu opened and each letter typed.
+ */
 /* One stage may carry the name: a remix shown over a launching home is the one on screen. */
-.studio-shell:has([data-remix-layer]) [data-home] .home-launch-stage {
+.studio-workspace:has(> [data-remix-layer]) [data-home] .home-launch-stage {
   view-transition-name: none;
 }
 /* Home ⇄ game (ui/view-transition.ts): the composer glides to its new place and the rest crossfades.
    Only one composer may carry the name, so the chat's has it only while home is not up. */
 .home-composer [data-promptbar],
-.studio-shell:not(:has(.home-layer)) [data-chat-composer] [data-promptbar] {
+.studio-workspace:not(:has(> :is([data-home-layer], [data-remix-layer]))) [data-chat-composer] [data-promptbar] {
   view-transition-name: composer;
 }
 /* biome-ignore lint/correctness/noUnknownTypeSelector: a view transition's name, not an element */
@@ -7349,8 +7355,16 @@ a:focus-visible {
   background: var(--control-hover, var(--hover));
   color: var(--control-text-hover, var(--ink));
 }
-.composer-icon:enabled:active {
+/*
+ * A panel hangs from the box of the button that opened it, and a press that shrinks that button
+ * moves the box: the panel followed it by a pixel. So a button holds still while its panel is open,
+ * and is at rest the moment the panel is placed instead of easing back under it.
+ */
+.composer-icon:enabled:active:not([aria-expanded="true"]) {
   transform: scale(0.94);
+}
+.composer-icon[aria-expanded="true"] {
+  transition-property: background-color, color;
 }
 .composer-icon:disabled {
   opacity: 0.45;

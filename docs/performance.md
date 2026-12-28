@@ -88,6 +88,12 @@ counters carry the regression gates.
   line without its transcript row taking it over in place, and a long chat drawing its rows
   more often than a short one. It bundles React DOM's profiling build (production React whose
   Profiler reports), so `TranscriptRow` counts every row drawn without development React's cost.
+- `npm run test:ui -- overlay-motion-ui`: opens and closes the production context and permissions
+  panels, a popover, a menu, a dialog and the Publish dialog with a held click, and records every
+  frame. It fails on a panel that moves or changes size while it is in the page, is taken out and
+  drawn anew, shows again after it faded out, or stays in the page after its close.
+- `npm run test:ui -- window-restyle-ui`: in an owned fixture chat, opens a composer menu and types a
+  letter while Chromium's trace counts the elements each style pass covered.
 - Fixture messages for journeys: `fixture:stream` (a short streamed reply) and `fixture:stream-long`
   (about ten thousand characters of Markdown and code, streamed at a fast model's pace, in a game chat).
 - `dist/renderer/bundle-report.json`: eager renderer bytes against the budget in
@@ -108,6 +114,8 @@ counters carry the regression gates.
 | Production React in a packaged app | required | `tests/e2e/run-packaged-smoke.mjs` |
 | Chat rows drawn again for a turn in a long chat, over a short one | 6 | `tests/e2e/run-chat-motion-ui.mjs` |
 | Chat parts drawn anew in place, shimmer restarts, blank sent pictures, work lost between the status line and its row | none | `tests/e2e/run-chat-motion-ui.mjs` |
+| Share of the window styled again in one pass when a composer menu opens or a letter is typed | 25% | `tests/e2e/window-restyle-driver.mjs` |
+| A panel that moves, changes size, is drawn anew or shows again after fading, while it opens and closes | none | `tests/e2e/run-overlay-motion-ui.mjs` |
 | sandbox-runtime, the Agent SDK or the MCP SDK imported at the top of main | none | `scripts/main-build.mjs` |
 | A language catalog inside `app.mjs` | none | `scripts/main-build.mjs` |
 | Chat typing commits | unchanged per key | `tests/e2e/run-chat-ui.mjs` |
@@ -130,6 +138,14 @@ counters carry the regression gates.
   screens ahead, and a cover the window has shown starts shown when Play opens again.
 - A size read in an effect waits for a ResizeObserver's first call instead of forcing a layout
   mid-commit.
+- A style rule asks a container only about its own children (`:has(> …)`), never a whole screen
+  about anything inside it: Chromium styles every element of that screen again whenever a node
+  comes or goes in it, which was the whole window for each menu opened and each letter typed.
+- A panel is placed against the box of the button that opened it, so that button holds still while
+  its panel is open: no press effect that resizes it, no boundary that changes as the panel closes.
+  A closing panel keeps its faded-out state until it leaves the page (`ui/popover.tsx`).
+- A dialog whose content is read first (Publish) waits a few frames for a quick read and opens once,
+  at the size of what it shows, rather than on a loading shape it replaces while still fading in.
 - Live's native view follows a resize in the window's own frame: main keeps the slot's right and
   bottom margins until the renderer measures again (`main/preview-anchor.ts`).
 - Coding-CLI discovery reads the login shell's PATH once and asks an unchanged binary for

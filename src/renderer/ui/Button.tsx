@@ -19,9 +19,14 @@ import { accentChipClass } from "./accent-chip.tsx";
  * `variant` take their defaults from `defaultVariants` BELOW and must never
  * carry a default in the parameter list. `data-size` restates the resolved
  * value for the drift gate, which is the only reason it needs the `??`.
+ *
+ * A PRESS SHRINKS IT, EXCEPT UNDER ITS OWN PANEL. A menu or a popover is placed
+ * against the box of the button that opened it, so a button whose panel is open
+ * (`aria-expanded`), or that opens a menu under the press itself, keeps its
+ * size: shrunk, it would drag the panel along by a pixel.
  */
 const buttonVariants = cva(
-  "inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-(--radius-button) font-mono text-sm font-normal transition-[background-color,color,filter,box-shadow,transform] duration-(--duration-quick) motion-reduce:transition-none enabled:active:scale-[0.96] disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 shrink-0 [&_svg]:shrink-0 outline-none",
+  "inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-(--radius-button) font-mono text-sm font-normal transition-[background-color,color,filter,box-shadow,transform] duration-(--duration-quick) motion-reduce:transition-none enabled:active:scale-[0.96] enabled:active:aria-expanded:scale-100 enabled:active:aria-[haspopup=menu]:scale-100 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 shrink-0 [&_svg]:shrink-0 outline-none",
   {
     variants: {
       variant: {

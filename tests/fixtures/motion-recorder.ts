@@ -156,7 +156,8 @@ const SWAP_PX = 2;
 /** How near (px) the status line's top a row taking over its work arrives: the row's own top spacing. */
 const LINE_TAKEOVER_PX = 12;
 
-const opacityOf = (element: Element): number => {
+/** How opaque an element looks: its own opacity times that of everything it sits in. */
+export const opacityOf = (element: Element): number => {
   let opacity = 1;
   for (let e: Element | null = element; e && e !== document.body; e = e.parentElement)
     opacity *= Number(getComputedStyle(e).opacity);

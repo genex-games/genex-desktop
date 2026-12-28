@@ -84,7 +84,14 @@ function PopoverContent({
             // --duration-quick, the pairing every overlay here uses.
             "data-open:animate-in data-closed:animate-out data-open:fade-in-0 data-closed:fade-out-0",
             "data-open:zoom-in-[0.97] data-closed:zoom-out-[0.99]",
-            "data-open:duration-(--duration-fast) data-closed:duration-(--duration-quick)",
+            // The ANIMATION's duration only. `duration-*` also sets `transition-duration`, and with
+            // no `transition-property` that means every property: the positioner's own updates
+            // (`max-height`, `transform-origin`) then ran as transitions on the popup, and Base UI
+            // keeps a closing popup in the page until everything running on it has ended.
+            "data-open:animation-duration-(--duration-fast) data-closed:animation-duration-(--duration-quick)",
+            // A closed popup stays faded out until it leaves the page: whatever holds that up, it is
+            // never drawn again at full strength.
+            "data-closed:fill-mode-forwards",
             "ease-(--ease-smooth-out) motion-reduce:animate-none",
             className,
           )}

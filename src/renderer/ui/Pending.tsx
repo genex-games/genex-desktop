@@ -15,7 +15,7 @@ import { StatusOrb } from "./StatusOrb.tsx";
 export const PENDING_DELAY_MS = 400;
 
 /** Whether `ms` has passed since the caller mounted. */
-function useShownAfter(ms: number): boolean {
+export function useShownAfter(ms: number): boolean {
   const [shown, setShown] = useState(false);
   useEffect(() => {
     const timer = setTimeout(() => setShown(true), ms);

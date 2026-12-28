@@ -236,6 +236,14 @@ export function ComposerPermissionMenu({
   const [confirming, setConfirming] = useState(false);
   const [panel, setPanel] = useState<HTMLDivElement | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  // Measured as the panel opens, never while drawing (reading the bar's box forced a layout on every
+  // render of the chat), and kept while the panel closes: placed by another boundary, it slid
+  // sideways as it faded.
+  const [boundary, setBoundary] = useState<ReturnType<typeof chatSide>>(undefined);
+  const openChanged = (next: boolean): void => {
+    if (next) setBoundary(chatSide(trigger.current));
+    setOpen(next);
+  };
   // The confirmation takes focus from the closing panel; the trigger gets it back after.
   const asking = useRef(false);
   const pick = (next: PermissionModeType): void => {
@@ -255,7 +263,7 @@ export function ComposerPermissionMenu({
   const quiet = mode === PermissionMode.Auto || mode === PermissionMode.Bypass;
   return (
     <>
-      <Popover open={open} onOpenChange={setOpen}>
+      <Popover open={open} onOpenChange={openChanged}>
         <ComposerTip hidden={open || confirming} align="start" content={label}>
           <PopoverTrigger
             ref={trigger}
@@ -279,8 +287,7 @@ export function ComposerPermissionMenu({
           side="top"
           align="start"
           sideOffset={8}
-          // Measured only while open: reading the bar's box forced a layout on every render of the chat.
-          collisionBoundary={open ? chatSide(trigger.current) : undefined}
+          collisionBoundary={boundary}
           collisionAvoidance={{ side: "none", align: "shift" }}
           className="picker-panel w-[360px] max-w-(--available-width) p-1.5"
           aria-label={WORDS.panel}

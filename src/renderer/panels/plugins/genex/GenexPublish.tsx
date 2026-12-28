@@ -39,7 +39,7 @@ import { Button } from "../../../ui/Button.tsx";
 import { OPEN_PLUGINS_EVENT } from "../../../ui/ComposerAddMenu.tsx";
 import { DialogSurface } from "../../../ui/dialog.tsx";
 import { Icon, type IconName } from "../../../ui/icons.tsx";
-import { Pending } from "../../../ui/Pending.tsx";
+import { Pending, useShownAfter } from "../../../ui/Pending.tsx";
 import { StatusOrb } from "../../../ui/StatusOrb.tsx";
 import { StepBar } from "../../../ui/StepBar.tsx";
 import { SendProgress } from "./SendProgress.tsx";
@@ -114,6 +114,11 @@ const ROCKET_CANVAS_PX = 128;
 const LINK_SAVED_MS = 1.5 * SECOND_MS;
 /** The longest edge the banner's picture is read at: twice the dialog's width, for sharp pixels. */
 const BANNER_PICTURE_PX = 960;
+/**
+ * How long Publish waits for the game's record before it opens on its loading shape. A read this
+ * quick is not noticed as a wait, and the dialog opens once, at the size of what it shows.
+ */
+const RECORD_WAIT_MS = 120;
 
 /** A cancelled review or approval is the person's choice, not an error to show. */
 const CANCELLED = /Cancelled/;
@@ -917,10 +922,14 @@ export function GenexPublishDialog({
   plugin: PluginInfo;
   project: string | null;
   onClose: () => void;
-}): JSX.Element {
+}): JSX.Element | null {
   const record = usePublishRecord(plugin, project);
   const { state } = record;
   const cover = usePublishCover({ plugin, project: project ?? "", state, refresh: record.refresh });
+  const waited = useShownAfter(RECORD_WAIT_MS);
+  // The record is usually read within a few frames. Opened on its loading shape first, the dialog
+  // was taken out and drawn again at another size while it was still fading in.
+  if (!state && !record.readError && !waited) return null;
   if (state && publishGate(plugin, state.connected) === PublishGate.SignIn)
     return (
       <PublishFrame intro={WORDS.intro} state={state} onClose={onClose}>

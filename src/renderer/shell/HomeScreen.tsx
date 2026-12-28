@@ -92,7 +92,8 @@ export function HomeLayer({
   useHomeUnderControls(homeUnderControls({ resting, covered, viewerUp }));
   if (!shown) return null;
   return (
-    <div className="contents" inert={under}>
+    // `data-home-layer` tells the workspace's styles that home is up (theme.css, the composer's glide).
+    <div className="contents" data-home-layer="" inert={under}>
       <HomeScreen {...props} launch={launch} />
     </div>
   );
