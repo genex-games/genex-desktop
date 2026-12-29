@@ -131,6 +131,7 @@ import {
   adoptStep,
   GameWorkspaces,
   readProjectShape,
+  slowListingLine,
   type AdoptOptions,
   type CreateOptions,
   type FolderInspection,
@@ -766,6 +767,8 @@ export class StudioCore {
       hookEvents: (game) => this.plugins?.hookEvents(game) ?? [],
       // Likewise: until the registry exists no engine is declared, so no link holds.
       engines: () => this.plugins?.engines() ?? new Map(),
+      // A library that is slow to read says so in the log, with the folders that took longest.
+      onSlowListing: (slow) => this.options.onLog?.(`[core] ${slowListingLine(slow)}`, "stderr"),
     });
     // Every save point and rescue snapshot of a game follows the rules for what it holds then,
     // and a restore never cleans away what those rules ignore.

@@ -22,6 +22,7 @@ import { cp, lstat, mkdir, readdir, readFile, realpath, rmdir, stat, writeFile }
 import os from "node:os";
 import path from "node:path";
 import { type CoverLook, firstCoverRecipe, rollCoverRecipe } from "../shared/cover-recipe.ts";
+import { SECOND_MS } from "../shared/duration.ts";
 import { assetFormat } from "../shared/game-assets.ts";
 import { t } from "../shared/i18n.ts";
 import { folderNameFromTitle, MAX_SLUG_LENGTH, PROJECT_NAME_RE, slugFromName } from "../shared/game-folder-name.ts";
@@ -480,6 +481,52 @@ export function adoptFailureLine(error: unknown): string {
   const fsCode = typeof nodeCode === "string" && NODE_ERROR_CODE.test(nodeCode) ? `, ${nodeCode}` : "";
   return `open game failed (${errorCode(error) ?? "no code"}${fsCode})`;
 }
+
+/** A listing of the library that takes this long is reported (`SlowListing`). */
+const SLOW_LISTING_MS = 5 * SECOND_MS;
+/** How many of its slowest game folders a slow listing names. */
+const SLOWEST_FOLDERS_NAMED = 3;
+
+/** How long one game's folder took to read in a listing. */
+interface FolderReadTime {
+  name: string;
+  ms: number;
+}
+
+/**
+ * A listing of the library that took long: how many game folders it read, how long it took in all,
+ * and the folders that took longest, slowest first.
+ */
+export interface SlowListing {
+  games: number;
+  ms: number;
+  slowest: FolderReadTime[];
+}
+
+/** A slow listing as one log line: its time and size, then its slowest folders, in whole seconds. */
+export function slowListingLine(slow: SlowListing): string {
+  const seconds = (ms: number) => `${Math.round(ms / SECOND_MS)} s`;
+  const slowest = slow.slowest.map((folder) => `${folder.name} ${seconds(folder.ms)}`).join(", ");
+  return `listing the library took ${seconds(slow.ms)} for ${slow.games} game folders; slowest: ${slowest || "none"}`;
+}
+
+/** The listing everyone who asked during a read is waiting for, settled by the read that follows it. */
+interface QueuedListing {
+  listed: Promise<GameProject[]>;
+  resolve: (games: GameProject[]) => void;
+  reject: (error: unknown) => void;
+}
+
+function queuedListing(): QueuedListing {
+  let resolve: QueuedListing["resolve"] = () => {};
+  let reject: QueuedListing["reject"] = () => {};
+  const listed = new Promise<GameProject[]>((onListed, onFailed) => {
+    resolve = onListed;
+    reject = onFailed;
+  });
+  return { listed, resolve, reject };
+}
+
 export class GameWorkspaces {
   /** Where new games are created and the folder listed as the library. `changeRoot` moves it. */
   root: string;
@@ -503,6 +550,14 @@ export class GameWorkspaces {
   readonly #engines: () => EngineCatalog;
   /** Real paths of games whose starter was found changed: never stamped again in this app run. */
   readonly #touched = new Set<string>();
+  /** The clock a listing is timed with. */
+  readonly #now: () => number;
+  /** Told of each listing that took {@link SLOW_LISTING_MS} or longer. */
+  readonly #onSlowListing: (slow: SlowListing) => void;
+  /** The read of the library under way, if any. */
+  #listing: Promise<GameProject[]> | undefined;
+  /** The one read that follows it, for everyone who asked meanwhile. */
+  #queuedListing: QueuedListing | undefined;
 
   constructor(options: {
     root: string;
@@ -515,6 +570,8 @@ export class GameWorkspaces {
     workspaceSections?: () => readonly PluginWorkspace[];
     hookEvents?: (game: GameKind) => readonly HookEvent[];
     engines?: () => EngineCatalog;
+    now?: () => number;
+    onSlowListing?: (slow: SlowListing) => void;
   }) {
     this.root = options.root;
     this.templateDir = options.templateDir;
@@ -526,6 +583,8 @@ export class GameWorkspaces {
     this.#workspaceSections = options.workspaceSections ?? (() => []);
     this.#hookEvents = options.hookEvents ?? (() => []);
     this.#engines = options.engines ?? (() => new Map());
+    this.#now = options.now ?? Date.now;
+    this.#onSlowListing = options.onSlowListing ?? (() => {});
   }
 
   dirFor(name: string): string {
@@ -571,16 +630,52 @@ export class GameWorkspaces {
     await save;
   }
 
+  /**
+   * The library's games. A listing reads every game's folder, and much of the host asks for one, so
+   * callers share: while a read is under way, everyone who asks gets the one read that starts when
+   * it ends, never the read under way (it may have passed the folder the caller just changed). Each
+   * caller's listing is its own copy.
+   */
   async list(): Promise<GameProject[]> {
+    return structuredClone(await this.#sharedListing());
+  }
+
+  /** The read of the library a caller waits for: a new one, or the one queued behind the read under way. */
+  #sharedListing(): Promise<GameProject[]> {
+    if (!this.#listing) return this.#startListing();
+    this.#queuedListing ??= queuedListing();
+    return this.#queuedListing.listed;
+  }
+
+  /** Start a read of the library; the moment it ends, the queued read (if anyone asked meanwhile) starts. */
+  #startListing(): Promise<GameProject[]> {
+    const reading = this.#readLibrary();
+    this.#listing = reading;
+    const startQueued = () => {
+      const queued = this.#queuedListing;
+      this.#queuedListing = undefined;
+      this.#listing = undefined;
+      if (queued) this.#startListing().then(queued.resolve, queued.reject);
+    };
+    // Registered before any caller awaits `reading`: no caller resumes to find no read under way
+    // while one is still queued.
+    reading.then(startQueued, startQueued);
+    return reading;
+  }
+
+  /** One read of the whole library: every game folder described, aliases settled, the index saved. */
+  async #readLibrary(): Promise<GameProject[]> {
+    const started = this.#now();
+    const took: FolderReadTime[] = [];
     await this.loadIndex();
     await ensureDir(this.root);
-    const byName = await this.#libraryFolders();
+    const byName = await this.#libraryFolders(took);
     // Aliases whose folder is now a root folder go first: such a game keeps its name, and frees
     // the folder's own name for an alias that already holds it (a games folder moved elsewhere).
     const listed = (dir: string) => [...byName.values()].some((game) => samePath(game.dir, dir));
     const aliases = [...this.#aliases];
     const ordered = [...aliases.filter(([, dir]) => listed(dir)), ...aliases.filter(([, dir]) => !listed(dir))];
-    for (const [name, dir] of ordered) await this.#addAlias(byName, name, dir);
+    for (const [name, dir] of ordered) await this.#addAlias(byName, name, dir, took);
 
     this.#recents = this.#recents.filter((row) => [...byName.values()].some((p) => samePath(p.dir, row.dir)));
     await this.#saveIndex();
@@ -588,24 +683,40 @@ export class GameWorkspaces {
     for (const game of byName.values()) {
       if (!(await this.presentation(game.name)).removed) visible.push(game);
     }
+    this.#reportSlowListing(this.#now() - started, took);
     return visible.sort((a, b) => (a.title.toLowerCase() < b.title.toLowerCase() ? -1 : 1));
   }
 
+  /** Tell `onSlowListing` of a read that took {@link SLOW_LISTING_MS} or longer, with its slowest folders. */
+  #reportSlowListing(ms: number, took: readonly FolderReadTime[]): void {
+    if (ms < SLOW_LISTING_MS) return;
+    const slowest = [...took].sort((a, b) => b.ms - a.ms).slice(0, SLOWEST_FOLDERS_NAMED);
+    this.#onSlowListing({ games: took.length, ms, slowest });
+  }
+
+  /** A game described for a listing, with how long its folder took to read added to `took`. */
+  async #describeTimed(name: string, dir: string, took: FolderReadTime[]): Promise<GameProject> {
+    const started = this.#now();
+    const game = await this.#describe(name, dir);
+    took.push({ name, ms: this.#now() - started });
+    return game;
+  }
+
   /** Every game folder directly in the default library, by its folder name. */
-  async #libraryFolders(): Promise<Map<string, GameProject>> {
+  async #libraryFolders(took: FolderReadTime[]): Promise<Map<string, GameProject>> {
     const byName = new Map<string, GameProject>();
     const entries = await readdir(this.root, { withFileTypes: true });
     for (const entry of entries) {
       if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
       if (!PROJECT_NAME_RE.test(entry.name)) continue;
       const dir = path.join(this.root, entry.name);
-      byName.set(entry.name, await this.#describe(entry.name, dir));
+      byName.set(entry.name, await this.#describeTimed(entry.name, dir, took));
     }
     return byName;
   }
 
   /** One alias into the listing: dropped when its folder is gone or already listed, renamed on a clash. */
-  async #addAlias(byName: Map<string, GameProject>, name: string, dir: string): Promise<void> {
+  async #addAlias(byName: Map<string, GameProject>, name: string, dir: string, took: FolderReadTime[]): Promise<void> {
     if (!(await pathExists(dir))) {
       this.#aliases.delete(name);
       return;
@@ -619,7 +730,7 @@ export class GameWorkspaces {
     if (libraryHit) {
       // …under another name: the game keeps the one its chats are bound to.
       byName.delete(libraryHit.name);
-      byName.set(name, await this.#describe(name, dir));
+      byName.set(name, await this.#describeTimed(name, dir, took));
       return;
     }
     const clash = byName.get(name);
@@ -627,10 +738,10 @@ export class GameWorkspaces {
       const renamed = uniqueName(slugFromName(path.basename(dir)), byName);
       this.#aliases.delete(name);
       this.#aliases.set(renamed, dir);
-      byName.set(renamed, await this.#describe(renamed, dir));
+      byName.set(renamed, await this.#describeTimed(renamed, dir, took));
       return;
     }
-    byName.set(name, await this.#describe(name, dir));
+    byName.set(name, await this.#describeTimed(name, dir, took));
   }
 
   async recents(): Promise<ProjectRecent[]> {
