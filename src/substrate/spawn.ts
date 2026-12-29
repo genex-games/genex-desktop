@@ -483,7 +483,7 @@ function keptTail(maxChars: number, onClip: () => void): KeptStream {
 }
 
 /** Collect a child's stdout and stderr as text, each clipped at `maxChars` from the end `keep` names. */
-function captureOutput(
+export function captureOutput(
   child: { stdout: Readable; stderr: Readable },
   maxChars: number,
   keep: OutputKept,

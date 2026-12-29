@@ -182,6 +182,8 @@ const OBSERVE_MARGIN_MS = 5 * SECOND_MS;
 const MIN_OBSERVE_MS = SECOND_MS;
 /** The most lines of a run's own printing an answer carries, from its end. */
 const RUN_OUTPUT_LINES = 40;
+/** The end of a run's output those lines are taken from: a longer line is cut. */
+const RUN_OUTPUT_CHARS = 200_000;
 /** When a screenshot is taken by default, the earliest it may be, and when a save point's and the reviewer's stills are. */
 const SCREENSHOT_SECONDS = 1;
 const MIN_SHOT_SECONDS = 0.1;
@@ -233,6 +235,8 @@ const MESSAGE = {
   Checked: (count: number) => `Loaded ${count} scripts, scenes and resources.`,
   NotChecked: "Godot stopped before its check finished: the problems above are what it found.",
   TimedOut: "Godot didn't finish in time and was stopped.",
+  Truncated:
+    "Godot printed more than Genex keeps, so its first lines, and any problems they named, are missing here. Try again (an import prints less the second time); if it stays so, quiet what prints so much.",
   NoStills: "Godot saved no stills: check that the scene loads (godot__check) and has a camera.",
   NoStillsBecause: (lines: readonly string[]) => `Godot saved no stills. It said: ${lines.join(" | ")}`,
   CheckNote: (count: number, lines: readonly string[]) =>
@@ -502,7 +506,12 @@ async function runCheck(deps: GodotBackendDeps, install: GodotInstall, project: 
   const imported = await deps.run(install.binary, importCall(project), job);
   const checked = await deps.run(install.binary, checkCall(project, deps.scripts), job);
   const problems = readProblems(`${imported.output}\n${checked.output}`);
-  return { problems, checked: checkedCount(checked.output), timedOut: imported.timedOut || checked.timedOut };
+  return {
+    problems,
+    checked: checkedCount(checked.output),
+    truncated: imported.truncated || checked.truncated,
+    timedOut: imported.timedOut || checked.timedOut,
+  };
 }
 
 /** The agent's `check`: errors and warnings by file and line, at most {@link MAX_PROBLEMS} of each. */
@@ -512,7 +521,7 @@ async function check(deps: GodotBackendDeps, context: PluginContext) {
   const errors = result.problems.filter(isError);
   const warnings = result.problems.filter((p) => !isError(p));
   return {
-    ok: errors.length === 0 && result.checked !== null,
+    ok: errors.length === 0 && result.checked !== null && !result.truncated,
     errors: problemLines(errors.slice(0, MAX_PROBLEMS)),
     warnings: problemLines(warnings.slice(0, MAX_PROBLEMS)),
     ...(errors.length > MAX_PROBLEMS ? { moreErrors: errors.length - MAX_PROBLEMS } : {}),
@@ -520,9 +529,16 @@ async function check(deps: GodotBackendDeps, context: PluginContext) {
   };
 }
 
-/** One line on how a check went: cut off, stopped short, or how much it loaded. */
-function checkSummary(result: { checked: number | null; timedOut: boolean }): string {
+/** Why what Godot said is not the whole of it: stopped at its deadline, or printed more than Genex keeps. */
+function cutShort(result: Pick<GodotResult, "timedOut" | "truncated">): string | null {
   if (result.timedOut) return MESSAGE.TimedOut;
+  return result.truncated ? MESSAGE.Truncated : null;
+}
+
+/** One line on how a check went: cut off, stopped short, or how much it loaded. */
+function checkSummary(result: Pick<GodotResult, "timedOut" | "truncated"> & { checked: number | null }): string {
+  const cut = cutShort(result);
+  if (cut) return cut;
   return result.checked === null ? MESSAGE.NotChecked : MESSAGE.Checked(result.checked);
 }
 
@@ -818,7 +834,10 @@ function runSeconds(args: Record<string, unknown>): number {
 
 /** The lines a run printed itself, without Godot's own banner and problems, from the end. */
 function ownOutput(output: string): string[] {
-  const lines = output.split(/\r?\n/).filter((line) => line.trim() && !line.startsWith("Godot Engine v"));
+  const lines = output
+    .slice(-RUN_OUTPUT_CHARS)
+    .split(/\r?\n/)
+    .filter((line) => line.trim() && !line.startsWith("Godot Engine v"));
   return lines.filter((line) => !/^\s/.test(line) && !/^[A-Z ]*(ERROR|WARNING): /.test(line)).slice(-RUN_OUTPUT_LINES);
 }
 
@@ -834,13 +853,14 @@ async function runScene(deps: GodotBackendDeps, args: Record<string, unknown>, c
   const call = keys.length ? keysPlay(project, deps.scripts, scene, seconds, keys) : runCall(project, scene, seconds);
   const ran = await deps.run(install.binary, call, job);
   const errors = readProblems(ran.output).filter(isError);
+  const cut = cutShort(ran);
   return {
     scene: scene || "main scene",
     seconds,
     ...(keys.length ? { keys: textArg(args, "keys") } : {}),
     errors: problemLines(errors.slice(0, MAX_PROBLEMS)),
     output: ownOutput(ran.output),
-    ...(ran.timedOut ? { summary: MESSAGE.TimedOut } : {}),
+    ...(cut ? { summary: cut } : {}),
   };
 }
 

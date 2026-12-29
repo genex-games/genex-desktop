@@ -20,6 +20,7 @@ import type { PluginContext } from "../../plugin-sdk/index.d.ts";
 import { MINUTE_MS, SECOND_MS } from "../../shared/duration.ts";
 import {
   PLUGIN_SANDBOX_MAX_RUNNING,
+  PLUGIN_SANDBOX_OUTPUT_CHARS,
   type PluginSandboxJob,
   type PluginSandboxRunArgs,
   PluginService,
@@ -64,8 +65,6 @@ export const DEFAULT_RUN_SECONDS = 5;
 /** The size of a still, and where its window opens: off every screen, so it never covers the person's work. */
 const STILL_SIZE = "1280x720";
 const OFF_SCREEN = "-10000,-10000";
-/** The most of Godot's output one job keeps, from its end. */
-const OUTPUT_BYTES = 200_000;
 const SCRATCH_PREFIX = "genex-godot-";
 /** The private home the sandbox makes in a job's scratch folder (`runNativeProcess`). */
 const HOME_FOLDER = "home";
@@ -142,8 +141,12 @@ export type GodotCall = {
   stagedInputs?: readonly string[];
 };
 
-/** What a job printed (errors first, then the rest), and how it ended. */
-export type GodotResult = { output: string; timedOut: boolean; cancelled: boolean };
+/**
+ * What a job printed (errors first, then the rest), and how it ended. Each stream is kept to its
+ * last {@link PLUGIN_SANDBOX_OUTPUT_CHARS}, on a Mac as in Windows's sandbox jobs: `truncated` when
+ * one was longer, so the errors it began with may be missing.
+ */
+export type GodotResult = { output: string; truncated: boolean; timedOut: boolean; cancelled: boolean };
 
 /**
  * What a job runs under: the call's stop, the plugin's host (a Windows job is the host's sandbox
@@ -344,10 +347,11 @@ const macRunner: GodotRunner = async (binary, call, { signal }) => {
       gpu: call.gpu,
       signal,
       timeoutMs: call.timeoutMs,
-      maxOutputBytes: OUTPUT_BYTES,
+      maxOutputBytes: PLUGIN_SANDBOX_OUTPUT_CHARS,
     });
     return {
       output: `${ended.stderr}\n${ended.stdout}`,
+      truncated: ended.truncated,
       timedOut: ended.reason === NativeEndReason.Timeout,
       cancelled: ended.reason === NativeEndReason.Cancelled,
     };
@@ -666,7 +670,8 @@ function resultOf(record: PluginSandboxJob, staged: readonly Staged[]): GodotRes
     throw new GodotError(GodotFailure.SandboxNotStarted, MESSAGE.NotStarted(record.reason ?? ""));
   const printed = `${record.stderr ?? ""}\n${record.stdout ?? ""}`.replaceAll("\r\n", "\n").replace(COLOUR, "");
   return {
-    output: swapFolders(printed.slice(-OUTPUT_BYTES), staged, false),
+    output: swapFolders(printed, staged, false),
+    truncated: record.truncated === true,
     timedOut: record.state === SandboxJobState.TimedOut,
     cancelled: record.state === SandboxJobState.Stopped,
   };

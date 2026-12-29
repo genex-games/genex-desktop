@@ -95,7 +95,7 @@ export function recordingRunner(answers: JobAnswers = {}, ended: Partial<GodotRe
     jobs.push({ binary, call });
     const answer = answers[call.job];
     const output = typeof answer === "function" ? await answer(call) : (answer ?? "");
-    return { output, timedOut: false, cancelled: false, ...ended };
+    return { output, truncated: false, timedOut: false, cancelled: false, ...ended };
   };
   return { run, jobs };
 }
@@ -312,8 +312,10 @@ export const GODOT_472 = "4.7.2.stable.official.ed1daf0bf";
 /** Where the host keeps Genex's own Godot on the fake PC, from its root. */
 export const OWN_GODOT = "Users/Ada/AppData/Roaming/Genex/native-runtimes/godot/godot/Godot_v4.7.2-stable_win64.exe";
 
-/** How the fake host's sandbox ends a job: what Godot printed, its exit code, or another end. */
-export type SandboxEnd = Partial<Pick<PluginSandboxJob, "state" | "exitCode" | "stdout" | "stderr" | "reason">>;
+/** How the fake host's sandbox ends a job: what Godot printed (`truncated` when cut), its exit code, or another end. */
+export type SandboxEnd = Partial<
+  Pick<PluginSandboxJob, "state" | "exitCode" | "stdout" | "stderr" | "truncated" | "reason">
+>;
 
 /**
  * The backend on a fake Windows PC in an open game (`valley`, its folder `game/`), running Godot's

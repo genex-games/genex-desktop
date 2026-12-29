@@ -63,6 +63,8 @@ const action = async (fixture: Fixture, name: string, args = {}) =>
   (await fixture.backend.action?.(name, args, fixture.context())) as Answer;
 const card = async (fixture: Fixture) => (await action(fixture, GodotSetupAction.Steps)) as unknown as PluginSetupCard;
 const MB = 2 ** 20;
+/** What a big project's import and check print to stdout: more than the 200,000 characters Genex once kept of a job (#1003). */
+const LONG_STDOUT = "[  12% ] reimport | tree.png\r\n".repeat(10_000);
 /** Godot's Windows build writes CRLF lines and colours its progress even into a file. */
 const windowsWords = (text: string) => `\u001b[92m[ DONE ]\u001b[39m\r\n${text.replaceAll("\n", "\r\n")}`;
 
@@ -225,6 +227,45 @@ describe("Godot on Windows: jobs in Genex's sandbox", () => {
     assert.equal(path.basename(script), "genex_check.gd");
     assert.equal(script.startsWith(path.join(fixture.project, ".godot", "genex-jobs")), true, script);
     assert.deepEqual(scripts, [await readFile(path.join(SCRIPTS, "genex_check.gd"), "utf8")]);
+  });
+
+  for (const step of ["import", "check"] as const)
+    it(`names an error Godot's ${step} printed, however much it prints beside it (#1003)`, async () => {
+      const said = { stderr: "ERROR: Failed loading resource: res://tree.tscn.\r\n" };
+      const fixture = await windowsProject({
+        sandbox: (request) => {
+          const checks = request.args.includes("-s");
+          const stdout = `${LONG_STDOUT}${checks ? "GENEX_CHECKED 7\r\n" : ""}`;
+          return { stdout, ...(checks === (step === "check") ? said : {}) };
+        },
+      });
+      const answer = await tool(fixture, GodotTool.Check);
+      assert.deepEqual(answer.errors, ["ERROR: Failed loading resource: res://tree.tscn."]);
+      assert.equal(answer.ok, false);
+      assert.match(String(answer.summary), /Loaded 7/);
+    });
+
+  it("names a run's error however much the game prints, and says when the start of it is missing (#1003)", async () => {
+    const fixture = await windowsProject({
+      sandbox: (request) =>
+        request.args.includes("--quit-after")
+          ? { stdout: LONG_STDOUT, stderr: "ERROR: No such node: Tree.\r\n", truncated: true }
+          : {},
+    });
+    const answer = await tool(fixture, GodotTool.RunScene);
+    assert.deepEqual(answer.errors, ["ERROR: No such node: Tree."]);
+    assert.equal((answer.output as string[]).length, 40, "its last lines only");
+    assert.match(String(answer.summary), /printed more than Genex keeps/);
+  });
+
+  it("never calls a check good when the host kept only the end of what Godot printed (#1003)", async () => {
+    const fixture = await windowsProject({
+      sandbox: (request) =>
+        request.args.includes("-s") ? { stdout: "GENEX_CHECKED 7\r\n" } : { stdout: LONG_STDOUT, truncated: true },
+    });
+    const answer = await tool(fixture, GodotTool.Check);
+    assert.deepEqual([answer.ok, answer.errors], [false, []]);
+    assert.match(String(answer.summary), /printed more than Genex keeps/);
   });
 
   it("stages a capture's stills in the project's .godot, copies them out and removes the stage", async () => {

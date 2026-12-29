@@ -8,7 +8,7 @@ import { SECOND_MS } from "../../shared/duration.ts";
 import { StudioPlatform } from "../../shared/boot.ts";
 import { isGenexSlug } from "../genex-game-settings.ts";
 import { killProcessTree } from "../process-tree.ts";
-import { type ProcessSandbox, shellQuote } from "../spawn.ts";
+import { captureOutput, OutputKept, type ProcessSandbox, shellQuote } from "../spawn.ts";
 import { mixedPath } from "../windows-sandbox.ts";
 const quote = (s: string) => JSON.stringify(s);
 const exec = promisify(execFile);
@@ -360,6 +360,7 @@ export interface NativeProcessRequest {
   gpu?: boolean;
   signal: AbortSignal;
   timeoutMs: number;
+  /** How much of each stream the result keeps, from its end. */
   maxOutputBytes: number;
 }
 export interface NativeProcessResult {
@@ -367,6 +368,8 @@ export interface NativeProcessResult {
   signal: NodeJS.Signals | null;
   stdout: string;
   stderr: string;
+  /** Whether either stream was longer than `maxOutputBytes`, so its start is missing. */
+  truncated: boolean;
   reason: string;
   pid: number | null;
 }
@@ -447,18 +450,6 @@ export function treeKiller(child: ChildProcess) {
   };
 }
 
-/** The tail of a child's stdout and stderr, each kept to `maxBytes`. */
-function captureOutput(child: ChildProcessByStdio<null, Readable, Readable>, maxBytes: number) {
-  const output = { stdout: Buffer.alloc(0), stderr: Buffer.alloc(0) };
-  child.stdout.on("data", (b) => {
-    output.stdout = Buffer.concat([output.stdout, b]).subarray(-maxBytes);
-  });
-  child.stderr.on("data", (b) => {
-    output.stderr = Buffer.concat([output.stderr, b]).subarray(-maxBytes);
-  });
-  return output;
-}
-
 /**
  * Watch a started job until it is recorded: a stop or the timeout kills its whole tree, and its
  * exit settles the result once its pipes close (or a short grace later).
@@ -483,7 +474,7 @@ function superviseJob(
   timer.unref();
   p.signal.addEventListener("abort", abort, { once: true });
   if (p.signal.aborted) abort();
-  const output = captureOutput(child, p.maxOutputBytes);
+  const output = captureOutput(child, p.maxOutputBytes, OutputKept.Tail);
   const cleanup = () => {
     clearTimeout(timer);
     p.signal.removeEventListener("abort", abort);
@@ -497,8 +488,9 @@ function superviseJob(
     resolve({
       code,
       signal,
-      stdout: output.stdout.toString("utf8"),
-      stderr: output.stderr.toString("utf8"),
+      stdout: output.stdout,
+      stderr: output.stderr,
+      truncated: output.truncated,
       reason: reason === NativeEndReason.Exit && signal ? `Runtime terminated by ${signal}` : reason,
       pid: child.pid ?? null,
     });
@@ -593,26 +585,29 @@ export async function runSandboxedNativeProcess(
     label: `native ${path.basename(p.binary)}`,
     policy: { allowWrite: [...p.writes, p.scratch], allowRead: p.reads, denyRead: p.denyRead },
   });
+  const stdout = await fileTail(logs.stdout, p.maxOutputBytes);
+  const stderr = await fileTail(logs.stderr, p.maxOutputBytes);
   return {
     code: result.code,
     signal: result.signal,
-    stdout: await fileTail(logs.stdout, p.maxOutputBytes),
+    stdout: stdout.text,
     // What the sandbox itself said (a refused launch) comes after what the runtime printed.
-    stderr: (await fileTail(logs.stderr, p.maxOutputBytes)) + result.stderr,
+    stderr: stderr.text + result.stderr,
+    truncated: stdout.truncated || stderr.truncated,
     reason: sandboxedEndReason(result, p.signal),
     pid: null,
   };
 }
 
-/** The last `maxBytes` of a log file as text; empty when the run never wrote it. */
-async function fileTail(file: string, maxBytes: number): Promise<string> {
+/** The last `maxBytes` of a log file as text, and whether it held more; empty when the run never wrote it. */
+async function fileTail(file: string, maxBytes: number): Promise<{ text: string; truncated: boolean }> {
   const handle = await open(file, "r").catch(() => null);
-  if (!handle) return "";
+  if (!handle) return { text: "", truncated: false };
   try {
     const { size } = await handle.stat();
     const length = Math.min(size, maxBytes);
     const { buffer, bytesRead } = await handle.read(Buffer.alloc(length), 0, length, size - length);
-    return buffer.subarray(0, bytesRead).toString("utf8");
+    return { text: buffer.subarray(0, bytesRead).toString("utf8"), truncated: size > maxBytes };
   } finally {
     await handle.close();
   }

@@ -212,6 +212,15 @@ describe("native job sandbox profile", { skip: !darwin && "Seatbelt is macOS-onl
     );
   });
 
+  it("keeps the end of each stream apart, and says when one was cut (#1003)", async () => {
+    const long = await job("/bin/sh", ["-c", "echo first >&2; /usr/bin/yes line | /usr/bin/head -n 10000; echo last"]);
+    assert.equal(long.stderr, "first\n", "a long stdout never pushes stderr out");
+    assert.equal(long.stdout.length, 16000);
+    assert.match(long.stdout, /line\nlast\n$/);
+    assert.equal(long.truncated, true);
+    assert.equal((await job("/bin/sh", ["-c", "echo short"])).truncated, false);
+  });
+
   // A descendant that calls setsid() leaves the job's process group; killing -pid alone missed it.
   const SURVIVOR =
     'use POSIX; my $pid = fork(); if ($pid == 0) { POSIX::setsid(); sleep 30; exit 0; } print "$pid\\n"; $| = 1;';

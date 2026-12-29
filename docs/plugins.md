@@ -4480,8 +4480,10 @@ game (with no project yet, as for the class reference, in a folder of the
 job's own at the game's root, `genex-godot-job-*`, which the game's `.gitignore` names so no save
 point keeps it; a stage Windows still holds is removed again a few times, and what a crash left is
 cleared before the plugin's first job in that game) and is copied out (a file it reads from outside,
-copied in), and its CRLF, coloured output is read as a Mac's. The backend runs as the person, so it
-makes and lists a stage only through real folders (a link or a junction in place of `.godot`,
+copied in), and its CRLF, coloured output is read as a Mac's. Godot's errors are read from all a
+job printed, at most the last 4 MiB of each stream on either computer; a check that printed more
+answers `ok: false` and says so, since an error may be in the part cut off. The backend runs as the
+person, so it makes and lists a stage only through real folders (a link or a junction in place of `.godot`,
 `genex-jobs` or a stage stops the job and is never followed), copies out only its stills and class
 reference pages, one plain file at a time (`.png`, `.xml`, opened without following a link and kept
 only while their folder still resolves to itself and their name still names the very file read), and never removes a stage itself: a sandbox job
