@@ -8,7 +8,7 @@
   </a>
 </p>
 
-<h1 align="center">Open-Source-KI-App: Spiele bauen und&nbsp;spielen</h1>
+<h1 align="center">Open-Source-App mit&nbsp;KI: Spiele bauen und&nbsp;spielen</h1>
 
 <p align="center">Genex ist eine kostenlose Desktop-App, die aus deiner Idee ein Spiel macht.<br>KI-Agenten bauen und testen es in Unreal Engine, Unity, Godot, Roblox oder Three.js.<br>Du veröffentlichst es mit einem Klick.</p>
 

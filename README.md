@@ -8,7 +8,7 @@
   </a>
 </p>
 
-<h1 align="center">Open-source AI app to build and play games</h1>
+<h1 align="center">Open-source AI app to build and play&nbsp;games</h1>
 
 <p align="center">Genex is a free desktop app that turns your idea into a game.<br>AI agents build and play-test it in Unreal Engine, Unity, Godot, Roblox or Three.js. You publish it in one click.</p>
 
