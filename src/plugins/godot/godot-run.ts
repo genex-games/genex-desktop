@@ -109,6 +109,8 @@ const MESSAGE = {
   NoGame: "Open a game in Genex first: on Windows Genex runs Godot in the game's folder.",
   OutsideGame:
     "On Windows Genex runs Godot only on a project inside the game's folder; this game's project is linked from elsewhere.",
+  RootProject:
+    "On Windows Genex runs Godot only on a project in a folder of the game's own, such as godot/: this game's project.godot is at the game's root, where Genex's sandbox never writes. Move the project (project.godot and its files) into godot/, then try again.",
   NotStarted: (reason: string) => `Genex's sandbox didn't start Godot (${reason}).`,
   Lost: "Genex's sandbox lost Godot's job before it ended.",
   StageLink: (folder: string) =>
@@ -376,6 +378,9 @@ async function windowsFolders(call: GodotCall, job: GodotJobScope) {
   if (!job.game) throw new GodotError(GodotFailure.NoGame, MESSAGE.NoGame);
   const game = await realpath(job.game);
   const linked = job.project ? await realpath(job.project).catch(() => job.project) : null;
+  // The game's root holds its hidden folders (.git, .genex), which no sandbox job writes: a project there can't run.
+  if (linked && isInside(game, linked) && !isBelow(game, linked))
+    throw new GodotError(GodotFailure.RootProject, MESSAGE.RootProject);
   const project = linked && writableInGame(game, linked) ? linked : null;
   const root = project
     ? path.join(project, ...STAGING, randomUUID())

@@ -20,6 +20,8 @@ export const GodotFailure = {
   Unsupported: "unsupported_platform",
   /** On Windows: the game's project is linked from outside its folder. */
   OutsideGame: "outside_game",
+  /** On Windows: the game's project is at the game's root, which Genex's sandbox never writes. */
+  RootProject: "root_project",
   /** On Windows: a job's folder is a link or a junction. */
   StageLink: "stage_link",
   /** On Windows: the sandbox did not start Godot. */
