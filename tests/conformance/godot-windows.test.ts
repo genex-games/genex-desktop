@@ -557,6 +557,22 @@ describe("Godot on Windows: jobs in Genex's sandbox", () => {
     assert.deepEqual(fixture.requests, []);
   });
 
+  // Field, 12-28: a game whose agent made its Godot project at the game's root was refused every
+  // check on Windows, 30 times in one evening, as a project "linked from elsewhere": words that
+  // named no way out. The sandbox never writes the game's root (its .git and .genex live there).
+  it("refuses a project at the game's root by its own code, saying to move it into godot/, and runs nothing", async () => {
+    const fixture = await godotWindowsFixture({ installed: true });
+    await writeFile(path.join(fixture.gameDir, "project.godot"), "config_version=5\n");
+    const refusal = await tool(fixture, GodotTool.Check).then(
+      () => assert.fail("the check ran"),
+      (error: unknown) => error,
+    );
+    assert.equal((refusal as { code?: unknown }).code, GodotFailure.RootProject);
+    assert.match(String(refusal), /at the game's root/);
+    assert.match(String(refusal), /into godot\//);
+    assert.deepEqual(fixture.requests, []);
+  });
+
   it("offers and links only projects inside the game on Windows", async () => {
     const fixture = await windowsProject();
     const outside = path.join(fixture.home, "Documents", "Godot Projects", "Moon");

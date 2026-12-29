@@ -4469,8 +4469,9 @@ only the project (Godot's `.godot/` cache) and the job's own folder, gets a priv
 `user://` and Godot's caches) and a deadline, and a still is drawn in a window off every screen
 (`gpu`). On Windows each job is a host sandbox job instead (`sandbox.run`, `windowsRunner`):
 ProcessSandbox as the sandbox user, reading Godot's folder, writing the project
-(one inside the game: a project linked from elsewhere is refused there, and the panel offers and
-links only projects inside the game); at most two at once, the host's limit, the others waiting
+(one in a folder inside the game: a project linked from elsewhere is refused there, and so is one at
+the game's root, whose hidden folders no sandbox job writes, with the words to move it into `godot/`;
+the panel offers and links only projects inside the game); at most two at once, the host's limit, the others waiting
 their turn;
 a folder it writes outside the game (a capture's stills, the class reference) waits in the
 project's `.godot/genex-jobs/`, and so do Genex's own scripts (the plugin's package is in the

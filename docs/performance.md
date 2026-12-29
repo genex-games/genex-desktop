@@ -153,7 +153,10 @@ counters carry the regression gates.
   Concurrent ordinary readers share discovery; cancellable and forced reads keep their own work.
   Only the latest request in the current settings generation may replace its cached answer.
 - The launch's bootstrap does not wait for the engine checks: it carries the engines the last
-  launch checked while this launch's checks run (`main/engine-boot.ts`).
+  launch checked while this launch's checks run (`main/engine-boot.ts`). That holds for the first
+  launch after an update too: a kept list is taken by its fields, not by the version that wrote it
+  (`main/kept-engines.ts`), so a new descriptor field gets a guard there, and one that changes
+  meaning gets a new name.
 - Plugin packages are inspected from directory listings, several folders at a time; event bodies
   are read through a sliding window.
 - Sidebar ordering and keyboard navigation index conversation activity in one history pass;
