@@ -376,7 +376,7 @@ answers fallbacks: a rate limit falls back only to a direct engine; context over
 back to nothing. `StudioCore.init` registers the engines and sets the preferred order: local first
 (it cannot be rate limited), then the subscriptions.
 [`main/engine-boot.ts`](../../src/main/engine-boot.ts) answers the bootstrap with the last
-launch's checked engines while this launch checks.
+launch's checked engines, an older version's too, while this launch checks.
 
 **Provider table.** [`src/shared/providers.ts`](../../src/shared/providers.ts) `PROVIDERS` is the one
 table of provider identity: id, the label a person says, whether it is a subscription, its login

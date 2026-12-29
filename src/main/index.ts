@@ -2461,7 +2461,6 @@ function startEngineBoot(studio: StudioCore): EngineBoot {
   const boot = engineBoot({
     describe: () => studio.engines.describe(),
     file: path.join(userDataRoot, "engine-homes", "last-engines.json"),
-    build: app.getVersion(),
     changed: () => pushUiEvent({ type: UiEvent.EnginesChanged, payload: {} }),
     log: (message) => studioLog.write("main", message),
   });
