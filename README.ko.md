@@ -8,7 +8,7 @@
   </a>
 </p>
 
-<h1 align="center">AI로 게임을 만들고 게시하는 오픈 소스 스튜디오</h1>
+<h1 align="center">게임을 만들고 플레이하는 오픈 소스 AI 앱</h1>
 
 <p align="center">Genex는 아이디어를 게임으로 바꿔 주는 무료 데스크톱 앱이에요.<br>AI 에이전트가 Unreal Engine, Unity, Godot, Roblox, Three.js로 게임을 만들고 플레이 테스트까지 해요.<br>게시는 클릭 한 번이면 돼요.</p>
 

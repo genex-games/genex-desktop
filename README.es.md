@@ -8,7 +8,7 @@
   </a>
 </p>
 
-<h1 align="center">Estudio de código abierto para crear y publicar juegos&nbsp;con&nbsp;IA</h1>
+<h1 align="center">App de IA de código abierto para crear juegos&nbsp;y&nbsp;jugar</h1>
 
 <p align="center">Genex es una app de escritorio gratuita que convierte tu idea en un juego.<br>Los agentes de IA lo crean y lo prueban en Unreal Engine, Unity, Godot, Roblox o Three.js.<br>Tú lo publicas con un clic.</p>
 

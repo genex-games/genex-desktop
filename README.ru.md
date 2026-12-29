@@ -8,7 +8,7 @@
   </a>
 </p>
 
-<h1 align="center">Open-source ИИ-студия: создавай и&nbsp;публикуй&nbsp;игры</h1>
+<h1 align="center">Open-source ИИ-приложение: создавай игры и&nbsp;играй&nbsp;в&nbsp;них</h1>
 
 <p align="center">Genex — бесплатное приложение для компьютера, которое превращает твою идею в игру.<br>ИИ-агенты собирают и тестируют её в Unreal Engine, Unity, Godot, Roblox или Three.js.<br>Ты публикуешь её в один клик.</p>
 

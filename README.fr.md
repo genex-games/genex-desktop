@@ -8,7 +8,7 @@
   </a>
 </p>
 
-<h1 align="center">Studio open source pour créer et publier des&nbsp;jeux&nbsp;avec&nbsp;l’IA</h1>
+<h1 align="center">App d’IA open source pour créer des&nbsp;jeux et&nbsp;y&nbsp;jouer</h1>
 
 <p align="center">Genex est une app de bureau gratuite qui transforme ton idée en jeu.<br>Des agents IA le créent et le testent dans Unreal Engine, Unity, Godot, Roblox ou Three.js.<br>Tu le publies en un clic.</p>
 

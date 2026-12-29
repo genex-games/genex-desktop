@@ -8,7 +8,7 @@
   </a>
 </p>
 
-<h1 align="center">AIでゲームをつくり、公開するオープンソーススタジオ</h1>
+<h1 align="center">ゲームをつくって遊べるオープンソースのAIアプリ</h1>
 
 <p align="center">Genexは、アイデアをゲームに変える無料のデスクトップアプリです。<br>AIエージェントがUnreal Engine、Unity、Godot、Roblox、Three.jsでつくり、テストプレイまで行います。<br>公開はワンクリックです。</p>
 

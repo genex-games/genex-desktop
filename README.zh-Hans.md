@@ -8,7 +8,7 @@
   </a>
 </p>
 
-<h1 align="center">用 AI 制作并发布游戏的开源工作室</h1>
+<h1 align="center">做游戏、玩游戏的开源 AI 应用</h1>
 
 <p align="center">Genex 是一款免费的桌面应用，把你的想法变成游戏。<br>AI 智能体会用 Unreal Engine、Unity、Godot、Roblox 或 Three.js 制作游戏并亲自试玩测试，你点一下就能发布。</p>
 
