@@ -1,9 +1,10 @@
 /**
  * How a panel that opens from a button behaves under a real click, held as long as a person holds
- * one: the composer's context and usage panel, a popover and a menu hung from a Button, and a
- * dialog (`tests/fixtures/overlay-motion.tsx`). It fails when a panel moves while its button is
- * pressed, shows again after it faded out, or stays in the page long after its close. Real pointer
- * input in a disposable Electron profile; no engine, account or network. Evidence:
+ * one: the composer's context and usage panel, its permissions panel, a popover and a menu hung
+ * from a Button, a dialog and the Publish dialog (`tests/fixtures/overlay-motion.tsx`). It fails
+ * when a panel moves or changes size while it is in the page, is taken out and drawn anew, shows
+ * again after it faded out, or stays in the page long after its close. Real pointer input in a
+ * disposable Electron profile; no engine, account or network. Evidence:
  * .studio-dev/evidence/overlay-motion-<time>/report.json.
  */
 import { build } from "esbuild";
