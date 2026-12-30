@@ -8,6 +8,7 @@ const JOURNEY_PAIRS = [
   [PerformanceMarkName.EventBatch, PerformanceMarkName.GraphCommit],
   [PerformanceMarkName.Delta, PerformanceMarkName.TextPaint],
   [PerformanceMarkName.Keydown, PerformanceMarkName.ComposerCommit],
+  [PerformanceMarkName.ChatOpen, PerformanceMarkName.ChatPaint],
 ] as const;
 const BUCKETS_MS = [1, 4, 16, 50, 100, 500, Number.POSITIVE_INFINITY];
 const LOOP_RESOLUTION_MS = 10;

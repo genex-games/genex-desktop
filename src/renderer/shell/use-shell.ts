@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import type { FolderInspection } from "../../shared/game-project.ts";
+import { PerformanceMarkName } from "../../shared/performance.ts";
 import { reportFirstScreen } from "../analytics/events/launch.ts";
 import { firstScreenReady, useAppLoaderDismissal } from "../app-loader.ts";
 import { firstAsksFromEvents } from "../chat-labels.ts";
 import { useAppDialogs } from "../panels/AppDialogs.tsx";
+import { markPerformance } from "../performance.tsx";
 import { threadLog } from "../state/event-log.ts";
 import { useEventLog, useShallow, useLayoutView, useSession, useSessionView, useThreads } from "../state/hooks.ts";
 import { type Studio, studio } from "../state/studio.ts";
@@ -30,6 +32,16 @@ function useFirstScreen(app: Studio, ready: boolean): void {
   }, [ready, app]);
 }
 
+/** An opened chat's journey: from the start of its read to its newest page in the window (docs/performance.md). */
+function useOpenChatMarks(threadId: string | null, loading: boolean): void {
+  useLayoutEffect(() => {
+    if (threadId) markPerformance(PerformanceMarkName.ChatOpen);
+  }, [threadId]);
+  useLayoutEffect(() => {
+    if (threadId && !loading) markPerformance(PerformanceMarkName.ChatPaint);
+  }, [threadId, loading]);
+}
+
 /**
  * Everything the shell holds and wires: its chrome, navigation, the stage's views, notifications,
  * the keyboard, the welcome's exit, usage analytics and the open chat's history. App draws what this returns; the
@@ -51,6 +63,7 @@ export function useShell() {
 
   const liveThread = useEventLog((s) => threadLog(s, activeThreadId));
   const history = useChatHistory(activeThreadId, liveThread, threadAttempt);
+  useOpenChatMarks(activeThreadId, history.loading);
   const chatLoading = ready && history.loading;
   const status = useSession((s) => s.status);
   const chatPending = Boolean(activeThreadId) && chatLoading && !history.error;

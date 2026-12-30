@@ -994,8 +994,9 @@ managed local runtime; core has no Blender tool of its own.
 - **Chat context.** A disposable `chat-context.json` checkpoint (version 8) keeps the current run,
   session, queued input, pending questions, consent, running jobs and workers, and each session role's newest
   context reading independently of history. A missing, legacy or pre-rewind checkpoint is rebuilt
-  from one log read without its rewound ranges, then extended in 256-event batches. Bootstrap carries the host thread-status map separately; a
-  non-ready harness clears it.
+  from one log read without its rewound ranges, then extended in 256-event batches: when the chat is
+  opened, and, for a chat opened since launch, behind every 256 events it gains. Bootstrap carries
+  the host thread-status map separately; a non-ready harness clears it.
 - **Event kinds.** An engine's telemetry (`ENGINE_TELEMETRY` in
   [`src/shared/custom-events.ts`](../../src/shared/custom-events.ts): `delegated.*` mirrors,
   `session_activity`, `context_usage`) is most of a long chat's log (#933: 167,000 events, 18 s and

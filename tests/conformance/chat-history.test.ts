@@ -6,10 +6,12 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+import { SECOND_MS } from "../../src/shared/duration.ts";
 import { EventStore } from "../../src/substrate/event-store.ts";
 import { CHAT_PAGE_SIZE, chatContext, mergeChatEvents } from "../../src/shared/chat-history.ts";
 import { chatActivity, delegationActivityScope, SessionActivityRole } from "../../src/shared/chat-activity.ts";
-import { CustomEvent, customPayload } from "../../src/shared/custom-events.ts";
+import { CustomEvent, customEventData, customPayload } from "../../src/shared/custom-events.ts";
 import { measuredContext } from "../../src/shared/context.ts";
 import { EventKind } from "../../src/shared/event-log.ts";
 import { EngineId } from "../../src/shared/providers.ts";
@@ -237,6 +239,54 @@ test("a chat checkpoint saved before running jobs were kept is rebuilt, and an o
       page.context.flatMap((e) => customPayload(e.data, CustomEvent.JobStarted)?.jobId ?? []),
       [jobId],
       "the running job's start is in the chat's facts, so its line keeps Stop",
+    );
+  } finally {
+    await removeTree(root);
+  }
+});
+
+/** The most records a chat left open may leave for its next opening to read (docs/performance.md, budgets). */
+const LEFT_TO_READ_MAX = 256;
+
+/** How many of a thread's records its saved current-state facts do not cover: what its next opening reads. */
+async function recordsBehindFacts(store: EventStore, thread: string): Promise<number> {
+  const saved = JSON.parse(await fs.readFile(path.join(store.threadDir(thread), "chat-context.json"), "utf8"));
+  const files = (await fs.readdir(store.eventsDir(thread))).filter((file) => file.endsWith(".json"));
+  return files.filter((file) => file.slice(0, -".json".length) > saved.head).length;
+}
+
+test("a chat left open through a long Loop opens again after a restart without reading the Loop's records", async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "studio-chat-context-"));
+  try {
+    const store = await EventStore.open(root);
+    const thread = await store.createThread();
+    await store.chatPage(thread);
+    const started = customEventData(CustomEvent.RunStarted, { runId: "long-loop", project: "game" });
+    const { events: opening } = await store.appendEvents(thread, [started]);
+    const trace = (i: number) => ({ type: EventKind.Custom, event_type: "delegated.codex", payload: { i } });
+    const { events: loop } = await store.appendEvents(
+      thread,
+      Array.from({ length: 1500 }, (_, i) => trace(i)),
+    );
+    await store.appendEvents(
+      thread,
+      Array.from({ length: 40 }, (_, i) => trace(i)),
+    );
+    // The facts are folded behind the appends: nobody waits for them, so the test does.
+    const deadline = Date.now() + 10 * SECOND_MS;
+    while ((await recordsBehindFacts(store, thread)) > LEFT_TO_READ_MAX && Date.now() < deadline) await sleep(5);
+    assert.ok(
+      (await recordsBehindFacts(store, thread)) <= LEFT_TO_READ_MAX,
+      "the next opening has the Loop's last few records to read, not the whole Loop",
+    );
+    // What a read of the Loop would meet: the start and its traces no longer open.
+    for (const { id } of [...opening, ...loop.slice(0, 1000)]) await fs.writeFile(store.eventPath(thread, id), "{");
+    const reopened = await EventStore.open(root);
+    const { context } = await reopened.chatPage(thread);
+    assert.deepEqual(
+      context.map((fact) => customPayload(fact.data, CustomEvent.RunStarted)?.runId),
+      ["long-loop"],
+      "the running Loop is still known, and none of its records was opened to learn it",
     );
   } finally {
     await removeTree(root);

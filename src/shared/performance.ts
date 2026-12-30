@@ -7,6 +7,8 @@ export const PerformanceMarkName = {
   TextPaint: "text-paint",
   Keydown: "keydown",
   ComposerCommit: "composer-commit",
+  ChatOpen: "chat-open",
+  ChatPaint: "chat-paint",
 } as const;
 export type PerformanceMarkName = (typeof PerformanceMarkName)[keyof typeof PerformanceMarkName];
 /** A renderer-clock journey sample; never carries application content. */

@@ -113,6 +113,8 @@ const READ_CONCURRENCY = 32;
 const CHAT_CONTEXT_VERSION = 8;
 /** Events folded into the chat context per read while it is rebuilt. */
 const CHAT_CONTEXT_BATCH = 256;
+/** Records an opened chat gains before its context is folded again behind the appends (`#foldBehind`). */
+const CHAT_CONTEXT_FOLD_EVERY = 256;
 /** The file beside a thread's record that keeps its events' kinds, so a restart opens none again. */
 const KINDS_FILE = "event-kinds.json";
 /** The kinds file's format; a file of another version is learned again. */
@@ -185,6 +187,11 @@ export class EventStore {
    * of opening the same files; one with a few learns them itself.
    */
   readonly #learning = new Map<string, Promise<unknown>>();
+  /**
+   * Records each chat gained since its context was last folded, for chats opened since the store
+   * was. A chat whose fold is on its way is not counted until it is done, so its folds never pile up.
+   */
+  readonly #sinceFolded = new Map<string, number>();
   readonly #records = new Map<string, { stamp: string; record: ConversationRecord }>();
   readonly #unreadableRecords = new Set<string>();
   readonly #now: () => number;
@@ -504,7 +511,26 @@ export class EventStore {
     }
     const redact = this.#redact?.();
     const events = redact ? batch.map((data) => redactDeep(data, redact)) : batch;
-    return this.#lock.run(() => this.#writeBatch(threadId, events, options));
+    const result = await this.#lock.run(() => this.#writeBatch(threadId, events, options));
+    this.#foldBehind(threadId, events.length);
+    return result;
+  }
+
+  /**
+   * Keep an opened chat's context checkpoint near its head while it is written. Only opening a chat
+   * folded it, so a Loop left thousands of records for the next opening to read, one file each,
+   * before the chat (and the window, at launch) could show: seconds on Windows. The append does not
+   * wait for it, and a fold that fails leaves the checkpoint it had, for the next opening to go on from.
+   */
+  #foldBehind(threadId: string, written: number): void {
+    const since = this.#sinceFolded.get(threadId);
+    if (since === undefined) return;
+    if (since + written < CHAT_CONTEXT_FOLD_EVERY) {
+      this.#sinceFolded.set(threadId, since + written);
+      return;
+    }
+    this.#sinceFolded.delete(threadId);
+    void this.chatState(threadId).catch(() => {});
   }
 
   /** The locked half of {@link EventStore.appendEvents}: head check, recovery, one file per event, then the head. */
@@ -844,6 +870,7 @@ export class EventStore {
     if (!valid || saved.head !== head) {
       await atomicWriteJson(file, { version: CHAT_CONTEXT_VERSION, head, rewinds: rewinds.length, events });
     }
+    this.#sinceFolded.set(threadId, 0);
     return events;
   }
 

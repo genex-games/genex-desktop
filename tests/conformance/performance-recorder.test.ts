@@ -77,6 +77,7 @@ test("renderer journey histograms use renderer timestamp differences and retain 
     [Mark.EventBatch, Mark.GraphCommit],
     [Mark.Delta, Mark.TextPaint],
     [Mark.Keydown, Mark.ComposerCommit],
+    [Mark.ChatOpen, Mark.ChatPaint],
   ]) {
     now = 120;
     await call({ sender: null, senderFrame: null }, { name: start, at: 1000 });

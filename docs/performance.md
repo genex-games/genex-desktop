@@ -14,7 +14,7 @@ headline metric; everything else about it is a diagnostic.
 | Journey | Starts | Ends | Headline metric | Instrumented by |
 | --- | --- | --- | --- | --- |
 | Launch | process start | composer accepts typing | ms, warm and first launch | `loadedAfterMs` (process start to main's code), marks `launch`, `core:<step>` per boot step, `window-created`, renderer `first-commit`, `composer-commit` |
-| Open a chat | sidebar click | newest page painted | ms | not yet |
+| Open a chat | the chat's read starts, right after the sidebar click or at launch | newest page painted | ms; records read to open it | `chat-open` → `chat-paint`; where usage analytics are on, `chat_opened`'s `load_ms` (the read alone) |
 | Send | Enter | first visible progress, minus the provider's first-token time | ms of app overhead | `delta` → `text-paint` (paint side only) |
 | Type | keydown | composer committed | ms per key; commits per key | `keydown` → `composer-commit`, Profiler counts |
 | Stream | first delta | reply finished | renderer long tasks (> 50 ms) per minute | trace `toplevel` on demand |
@@ -118,6 +118,7 @@ counters carry the regression gates.
 | A panel that moves, changes size, is drawn anew or shows again after fading, while it opens and closes | none | `tests/e2e/run-overlay-motion-ui.mjs` |
 | sandbox-runtime, the Agent SDK or the MCP SDK imported at the top of main | none | `scripts/main-build.mjs` |
 | A language catalog inside `app.mjs` | none | `scripts/main-build.mjs` |
+| Records a chat left open through a Loop leaves for its next opening to read, beside its page | 256 | `tests/conformance/chat-history.test.ts` |
 | Chat typing commits | unchanged per key | `tests/e2e/run-chat-ui.mjs` |
 
 ## Rules that keep work off the critical path
@@ -205,6 +206,11 @@ counters carry the regression gates.
 - Log email scrubbing begins only at the start of a possible local part, so long non-address
   words do not cause repeated scans. Job logs respect the writer's backpressure until their cap;
   their exit watcher distinguishes buffered output from an idle orphan pipe.
+- Opening a chat reads its newest page and its current-state facts (`chat-context.json`), and the
+  facts need every record written since they were last folded. Only opening a chat folded them, so
+  after a long Loop the next launch read thousands of files, one a record, before the window could
+  show. A chat opened in this run folds them again behind every 256 records it gains
+  (`#foldBehind` in `substrate/event-store.ts`), and no append waits for it.
 - The launch's seed upgrade (`substrate/seed-upgrade.ts`) hashes the seed and the harness
   workspace, and rewrites renamed names, 32 files at a time rather than one after another.
 - Each harness boot (launch, restart, self-edit reload) runs with `NODE_COMPILE_CACHE` in the
