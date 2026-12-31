@@ -1,8 +1,10 @@
 /**
- * How much of the window Chromium styles again for one small change: an owned fixture app with a
- * chat open, where a composer menu is opened and a letter is typed while Chromium's own trace
- * counts the elements each style pass covered. A rule that asks a whole screen about its insides
- * (`.studio-shell:has(…)`) had every element styled again for each of them.
+ * How much of the window Chromium styles and lays out again for one small change: an owned fixture
+ * app with a chat open, where a composer menu is opened and a letter is typed while Chromium's own
+ * trace counts the elements each style pass covered. A rule that asks a whole screen about its
+ * insides (`.studio-shell:has(…)`) had every element styled again for each of them. Then a word
+ * changes in a long message: a workspace row sized by its content had every line of the chat and
+ * stage laid out again for it.
  */
 import { spawn } from "node:child_process";
 import fs from "node:fs";

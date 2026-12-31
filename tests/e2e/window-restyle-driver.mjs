@@ -1,4 +1,8 @@
-/** A composer menu opened and a letter typed in a chat: the share of the window each style pass covered. */
+/**
+ * A composer menu opened and a letter typed in a chat: the share of the window each style pass
+ * covered. Then the height of the workspace's row, and how long a word changed in a long message
+ * takes to lay out.
+ */
 import { app, BrowserWindow, contentTracing } from "electron";
 import fs from "node:fs";
 import path from "node:path";
@@ -6,6 +10,9 @@ import { pathToFileURL } from "node:url";
 
 /** One change may have Chromium style at most this share of the window's elements again in one pass. */
 const WINDOW_SHARE_MAX = 0.25;
+/** Paragraphs in the long message, and how many times its last word changes. */
+const LONG_MESSAGE_LINES = 2_000;
+const WORD_CHANGES = 20;
 /** How long a change gets to draw before its trace is read. */
 const SETTLE_MS = 700;
 /** How long a button is held, as a person's click holds it. */
@@ -61,6 +68,51 @@ async function stylePasses(name, change) {
     .sort((a, b) => b - a);
 }
 
+/** The mean ms to lay the window out after the last word of a long message in `host` changed. */
+const wordLayoutMs = (host) =>
+  js(`(() => {
+    const message = document.createElement('div');
+    message.innerHTML = '<p>A line of a long reply, with <b>bold</b> words.</p>'.repeat(${LONG_MESSAGE_LINES});
+    document.querySelector(${JSON.stringify(host)}).append(message);
+    void document.body.offsetHeight;
+    const from = performance.now();
+    for (let n = 0; n < ${WORD_CHANGES}; n++) {
+      message.lastElementChild.textContent = 'word ' + n;
+      void document.body.offsetHeight;
+    }
+    const ms = (performance.now() - from) / ${WORD_CHANGES};
+    message.remove();
+    return ms;
+  })()`);
+
+/** The workspace's height and its chat column's, while something taller than the window stands in its row. */
+const heightsBesideTallPart = () =>
+  js(`(() => {
+    const workspace = document.querySelector('.studio-workspace');
+    const tall = document.createElement('div');
+    tall.style.cssText = 'grid-area:1/1;height:' + workspace.offsetHeight * 3 + 'px';
+    workspace.append(tall);
+    const heights = { workspace: workspace.offsetHeight, chat: workspace.firstElementChild.offsetHeight };
+    tall.remove();
+    return heights;
+  })()`);
+
+/**
+ * A row sized by its content is measured with every change in the chat or the stage, and each
+ * measure lays every line of both out again. The row's height is the check; the times are for reading.
+ */
+async function rowKeepsItsHeight() {
+  const heights = await heightsBesideTallPart();
+  const layoutMs = { chat: await wordLayoutMs("[data-chat-transcript]"), outside: await wordLayoutMs("body") };
+  check("the workspace's row is the window's height, whatever is in it", heights.chat === heights.workspace, {
+    ...heights,
+    layoutMs,
+  });
+  console.log(
+    `a word changed in a long message: laid out in ${layoutMs.chat.toFixed(2)} ms in the chat, ${layoutMs.outside.toFixed(2)} ms outside the workspace`,
+  );
+}
+
 await import(pathToFileURL(main).href);
 async function acceptance() {
   try {
@@ -109,6 +161,7 @@ async function acceptance() {
       );
       console.log(`${name}: ${elements} elements in the window, style passes covered ${passes.slice(0, 8).join(", ")}`);
     }
+    await rowKeepsItsHeight();
   } catch (error) {
     check("window restyle completed", false, String(error.stack));
   } finally {

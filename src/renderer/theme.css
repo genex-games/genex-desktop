@@ -1288,6 +1288,9 @@
 .studio-workspace {
   display: grid;
   grid-template-columns: min(var(--chat-width), 52%) minmax(0, 1fr);
+  /* The row is the window's height, whatever is in it. Left to `auto`, Chromium measured the whole
+     chat and stage to size it, so every change in either laid out every line of both again. */
+  grid-template-rows: minmax(0, 1fr);
 }
 /* The small chat window kept over another program (shell/beside-window.ts): the chat alone, the
    stage and the width handle away until Full window. */
