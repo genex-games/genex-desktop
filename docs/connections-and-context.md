@@ -838,6 +838,11 @@ Resetting policy also refreshes the displayed threshold to its effective inherit
   own refusal, `context_raise_finished` counts the presses with the copy's `tokens`,
   `chat_turn_ended`'s `raised_context` marks turns on a copy (any size) and its `context_needed`
   says how much context a refused turn needed.
+- **Log summary (`loop/compact.ts`):** the local harness's own compaction asks the chat's model,
+  at low effort, to fold the history into a summary a chunk at a time. Each call may write up to
+  4,096 tokens, or a quarter of a smaller window: a model that thinks before it answers (qwen3)
+  spends that budget on its thinking too, and the 1,024 earlier releases gave left it nothing for
+  the summary. A reply that is still cut or empty fails the compaction and keeps the last checkpoint.
 
 ### Compact now
 

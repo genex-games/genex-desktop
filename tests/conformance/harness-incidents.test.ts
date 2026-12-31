@@ -6227,3 +6227,47 @@ describe("what an agent says of the Live view it can't see", () => {
     assert.doesNotMatch(web, /preview window beside this conversation/);
   });
 });
+
+describe("a summary a model that thinks first writes (compact.ts)", () => {
+  it("CP-1. Ollama chats with a raised context failed turn after turn: a thinking model spent the summary's whole 1024-token budget reasoning, so every compaction came back cut; the summary gets room for the reasoning too", async () => {
+    const { compactThread } = await import("../../src/harness-seed/loop/compact.ts");
+    const { ctxRecorder } = await import("../helpers/ctx-recorder.ts");
+    const REASONING_TOKENS = 2_000;
+    const events = Array.from({ length: 20 }, (_, i) => ({
+      id: `01${String(i).padStart(2, "0")}`,
+      data: { type: "messages", messages: [{ role: i % 2 ? "assistant" : "user", content: `message ${i}` }] },
+    }));
+    const recorder = ctxRecorder({
+      threadId: "t1",
+      unknown: { value: null },
+      handlers: {
+        "events.list": () => events,
+        "events.append": () => ({ latestEventId: "x" }),
+        // The model reasons for REASONING_TOKENS before its first word, all of it inside maxTokens.
+        "engine.complete": (params) =>
+          Number(params.maxTokens) > REASONING_TOKENS
+            ? { message: { role: "assistant", content: "A tidy summary." }, stopReason: "stop" }
+            : { message: { role: "assistant", content: "" }, stopReason: "length" },
+      },
+    });
+    const report = await compactThread(recorder.ctx as never, { threadId: "t1", force: true, contextWindow: 32_768 });
+    assert.equal(report.compacted, true, "the summary was written");
+    const budgets = recorder.paramsOf("engine.complete").map((p) => p.maxTokens);
+    assert.equal(budgets.length, 1, "one call: the summary is not asked for twice");
+    // A small window keeps its reply to a quarter of it, so the chunk read still fits.
+    const small = ctxRecorder({
+      threadId: "t1",
+      unknown: { value: null },
+      handlers: {
+        "events.list": () => events,
+        "events.append": () => ({ latestEventId: "x" }),
+        "engine.complete": () => ({ message: { role: "assistant", content: "A tidy summary." }, stopReason: "stop" }),
+      },
+    });
+    await compactThread(small.ctx as never, { threadId: "t1", force: true, contextWindow: 8_192 });
+    assert.deepEqual(
+      small.paramsOf("engine.complete").map((p) => p.maxTokens),
+      [2_048],
+    );
+  });
+});

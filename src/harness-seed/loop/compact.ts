@@ -53,8 +53,14 @@ const MIN_CHUNK_CHARS = 2048;
 const CHUNK_WINDOW_SHARE = 0.4;
 /** …counted at this many characters per token. */
 const CHUNK_CHARS_PER_TOKEN = 3;
-/** The longest summary one call may write, in tokens. */
-const SUMMARY_MAX_TOKENS = 1024;
+/**
+ * The most one summarising call may write, in tokens, its reasoning included: a model that thinks
+ * before it answers (Ollama's qwen3) spends this budget on its thinking too, and 1024 left it nothing
+ * for the summary, so every compaction came back cut. The prompt still asks for 400 words.
+ */
+const SUMMARY_MAX_TOKENS = 4096;
+/** The share of the context window a summary's reply may take, so the chunk it reads still fits. */
+const SUMMARY_WINDOW_SHARE = 0.25;
 
 const SUMMARY_SYSTEM = [
   "You compress a conversation between a user and a game-building studio into a briefing for the studio's next turn.",
@@ -101,6 +107,7 @@ export async function compactThread(ctx: HarnessCtx, options: CompactOptions): P
   // The session the chat would resume: the summary ends it too (shared/chat-rewind.ts `harnessView`).
   const session = lastContractorSession(events)?.sessionId;
   const limit = Math.max(MIN_CHUNK_CHARS, Math.floor(contextWindow * CHUNK_WINDOW_SHARE) * CHUNK_CHARS_PER_TOKEN);
+  const maxTokens = Math.min(SUMMARY_MAX_TOKENS, Math.floor(contextWindow * SUMMARY_WINDOW_SHARE));
   await appendCustom(ctx, threadId, RunEvent.SessionActivity, {
     phase: COMPACTING_PHASE,
     engine,
@@ -108,7 +115,7 @@ export async function compactThread(ctx: HarnessCtx, options: CompactOptions): P
   });
   let summary: string;
   try {
-    summary = await summarise(ctx, options, engine, toSummarise, limit);
+    summary = await summarise(ctx, { ...options, engine, maxTokens }, toSummarise, limit);
   } catch (error) {
     await appendCustom(ctx, threadId, RunEvent.CompactionFailed, failedRecord(engine, options.model, error));
     throw error;
@@ -167,11 +174,16 @@ function quoted(message: Message, limit: number): string {
   return raw.slice(0, limit / 2) + MESSAGE.omitted + raw.slice(-limit / 2);
 }
 
+/** One summarising call's engine and reply budget, beside the compaction's own options. */
+interface SummaryCall extends CompactOptions {
+  engine: string;
+  maxTokens: number;
+}
+
 /** Fold the history into one summary, a chunk of at most `limit` characters at a time. */
 async function summarise(
   ctx: HarnessCtx,
-  options: CompactOptions,
-  engine: string,
+  call: SummaryCall,
   toSummarise: readonly Message[],
   limit: number,
 ): Promise<string> {
@@ -179,7 +191,7 @@ async function summarise(
   let chunk = "";
   const flush = async () => {
     if (!chunk) return;
-    summary = await summariseChunk(ctx, options, engine, summary, chunk);
+    summary = await summariseChunk(ctx, call, summary, chunk);
     chunk = "";
   };
   for (const m of toSummarise) {
@@ -192,22 +204,16 @@ async function summarise(
 }
 
 /** The summary so far, extended by one chunk of history. */
-async function summariseChunk(
-  ctx: HarnessCtx,
-  options: CompactOptions,
-  engine: string,
-  summary: string,
-  chunk: string,
-): Promise<string> {
+async function summariseChunk(ctx: HarnessCtx, call: SummaryCall, summary: string, chunk: string): Promise<string> {
   if (ctx.cancelled) throw new Error(MESSAGE.cancelled);
   const response = await ctx.call(HostMethod.EngineComplete, {
-    threadId: options.threadId,
-    engine,
-    ...(options.model ? { model: options.model } : {}),
+    threadId: call.threadId,
+    engine: call.engine,
+    ...(call.model ? { model: call.model } : {}),
     systemPrompt: SUMMARY_SYSTEM + SUMMARY_GUARDS,
     messages: [{ role: "user", content: `Prior summary:\n${summary}\nAdditional history:\n${chunk}` }],
     effort: "low",
-    maxTokens: SUMMARY_MAX_TOKENS,
+    maxTokens: call.maxTokens,
     stream: false,
   });
   if (ctx.cancelled) throw new Error(MESSAGE.cancelled);
