@@ -118,6 +118,7 @@ counters carry the regression gates.
 | Chat parts drawn anew in place, shimmer restarts, blank sent pictures, work lost between the status line and its row | none | `tests/e2e/run-chat-motion-ui.mjs` |
 | Share of the window styled again in one pass when a composer menu opens or a letter is typed | 25% | `tests/e2e/window-restyle-driver.mjs` |
 | Height the workspace's row gains from what is in it | none | `tests/e2e/window-restyle-driver.mjs` |
+| WebGL contexts a page of model thumbnails opens | 1 | `tests/e2e/run-results-ui.mjs` |
 | A panel that moves, changes size, is drawn anew or shows again after fading, while it opens and closes | none | `tests/e2e/run-overlay-motion-ui.mjs` |
 | sandbox-runtime, the Agent SDK or the MCP SDK imported at the top of main | none | `scripts/main-build.mjs` |
 | A language catalog inside `app.mjs` | none | `scripts/main-build.mjs` |
@@ -137,6 +138,10 @@ counters carry the regression gates.
 - A live home background asks for no frames while Play or Plugins covers home (`ShaderCanvas`
   `covered`): the workspace is only hidden there, which its IntersectionObserver cannot see, so it
   drew every frame unseen.
+- Model thumbnails are drawn in one booth (`renderer/shared-booth.ts`): a WebGL context, the room's
+  light and every shader compiled so far, closed 30 seconds after the last picture. Each card had
+  opened its own, so the window froze for the same shaders once a model. The driver compiles a new
+  model's shaders while the window goes on (`compileAsync`), before the picture is drawn.
 - Play's covers load with their page rather than as they near the screen (a card's
   `content-visibility` hid a lazy cover until it was almost in view), the next page is read two
   screens ahead, and a cover the window has shown starts shown when Play opens again.

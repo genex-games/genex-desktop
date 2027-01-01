@@ -68,7 +68,7 @@ execFileSync(
 await fs.cp("src/renderer/fonts", path.join(out, "fonts"), { recursive: true });
 await fs.writeFile(
   path.join(out, "index.html"),
-  '<!doctype html><html data-theme="dark"><head><meta charset="utf-8"><link rel="stylesheet" href="fixture.css"></head><body><div id="root"></div><script type="module" src="fixture.js"></script></body></html>',
+  '<!doctype html><html data-theme="dark"><head><meta charset="utf-8"><link rel="stylesheet" href="fixture.css"><script>window.graphicsContexts=0;const contextOf=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(kind,...rest){const made=contextOf.call(this,kind,...rest);if(made&&kind.startsWith("webgl"))window.graphicsContexts++;return made;};</script></head><body><div id="root"></div><script type="module" src="fixture.js"></script></body></html>',
 );
 const identity = { source: sourceIdentity(root), profile, providers: "synthetic fixture only" };
 await fs.writeFile(
@@ -100,6 +100,8 @@ await js('window.remountAsset()');await wait(50);check('cached media remounts wi
 check('history initially has no entrance',await js('!document.querySelector("[data-chat-entry].chat-entry-arriving")'));
 check('the card shows nothing on its picture at rest',await js('getComputedStyle(document.querySelector("[data-chat-assets] .asset-corner")).opacity==="0"&&!document.querySelector("[data-chat-assets] .asset-tile .result-button")'));
 check('an animation file rides on its model\'s card instead of a card of its own',await js('document.querySelectorAll("[data-animated-results] .asset-tile").length===1&&document.querySelector("[data-animated-results] [data-asset-clips]")?.textContent==="1 animation"'));
+await until('document.querySelectorAll("[data-tile-kind=model] [data-thumbnail-state=ready]").length>=4');
+check('every model thumbnail is drawn in one shared graphics context',await js('window.graphicsContexts===1'));
 await capture('results-dark');await pointer('[data-chat-assets] .asset-tile');
 check('hover shows Open in Assets in the top corner',await settles('(()=>{const c=getComputedStyle(document.querySelector("[data-chat-assets] .asset-corner"));return c.opacity==="1"&&c.top==="8px"&&c.right==="8px"})()'));
 check('card controls have pointer cursors',await js('[...document.querySelectorAll("[data-chat-assets] button")].every(e=>getComputedStyle(e).cursor==="pointer")'));

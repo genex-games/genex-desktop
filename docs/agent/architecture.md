@@ -356,7 +356,7 @@ the [feature map](feature-map.md).
 
 **Covers.** `GameAvatar` paints every cover with one WebGL context (`ui/cover-animation.ts`,
 `ui/cover-stills.ts`; [feature map](feature-map.md)). Asset cards render thumbnails through a serialized decoder queue
-and dispose their WebGL contexts. A thumbnail fills its frame (`thumbnail-fit.ts`) unless it is a
+in one shared WebGL context, closed when idle. A thumbnail fills its frame (`thumbnail-fit.ts`) unless it is a
 model's or texture's render or see-through: main shrinks a picture to a JPEG, or a PNG when a pixel
 is see-through (`resizeStill`), and every reader names the type by the bytes.
 

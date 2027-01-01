@@ -9,7 +9,7 @@ import { assetExtension, assetPreviewMode } from "../../shared/asset-preview.ts"
 import { SECOND_MS } from "../../shared/duration.ts";
 import { fileUndrawable } from "../asset-snapshot.ts";
 
-/** How many pictures draw at once: each holds a WebGL context and a decoded model while it draws. */
+/** How many pictures draw at once: each holds a decoded model while it draws. */
 export const PICTURES_AT_ONCE = 2;
 /** The most drawn pictures kept for the session; the oldest is forgotten first. */
 export const PICTURES_KEPT = 120;
