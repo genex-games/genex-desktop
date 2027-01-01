@@ -23,6 +23,7 @@ import {
   PreviewFileError,
 } from "../shared/asset-preview.ts";
 import { assetFormat } from "../shared/game-assets.ts";
+import { sharedBooth } from "./shared-booth.ts";
 
 /** The most memory a model's own files may take in the preview. */
 const RESOURCE_LIMIT_BYTES = 100 * 1024 * 1024;
@@ -56,6 +57,9 @@ const MESSAGE = {
   motionsTooLarge: "Animation files exceed the preview memory limit.",
 };
 
+/** The screen's pixels per CSS pixel, as far as a preview draws them. */
+const pixelRatio = () => Math.min(devicePixelRatio, 2);
+
 const fileName = (url) => url.split("/").pop();
 
 function gltfDocument(bytes, ext) {
@@ -72,38 +76,93 @@ function gltfDocument(bytes, ext) {
  * The canvas: sRGB output, filmic tone mapping, focusable and labelled for the preview's controls.
  * It is clear where nothing is drawn, so the model sits on the page's own colour in either theme.
  */
-function createRenderer(host) {
+function createRenderer() {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setClearColor(0x000000, 0);
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setPixelRatio(pixelRatio());
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1;
   renderer.domElement.setAttribute("aria-label", "Interactive asset preview");
   renderer.domElement.tabIndex = 0;
-  host.append(renderer.domElement);
   return renderer;
 }
 
-/** The scene the asset sits in: a room environment, two lights, and an orbiting camera. */
-function createStage(renderer) {
+/** The light of a plain room, as the environment every asset is lit by. */
+function createRoomLight(renderer) {
+  const environment = new RoomEnvironment(),
+    pmrem = new THREE.PMREMGenerator(renderer),
+    env = pmrem.fromScene(environment);
+  environment.dispose();
+  pmrem.dispose();
+  return env;
+}
+
+/**
+ * What an asset is drawn with: a renderer, its canvas and the room's light. The preview on screen
+ * opens its own; thumbnails share one (`withBooth`).
+ */
+function openBooth() {
+  const renderer = createRenderer();
+  const booth = {
+    renderer,
+    env: createRoomLight(renderer),
+    lost: false,
+    /** The shader programs kept for the next models. */
+    programs: new Set(),
+    close() {
+      booth.env.dispose();
+      renderer.dispose();
+      renderer.forceContextLoss();
+      renderer.domElement.remove();
+    },
+  };
+  renderer.domElement.addEventListener("webglcontextlost", (event) => {
+    event.preventDefault();
+    booth.lost = true;
+  });
+  return booth;
+}
+
+/**
+ * Give the canvas this size at the screen's density, which the window may have changed since a shared
+ * booth opened. A canvas that has both is left as it is: sizing one again waits for the graphics card.
+ */
+function resizeTo(renderer, width, height) {
+  const size = renderer.getSize(new THREE.Vector2());
+  if (renderer.getPixelRatio() !== pixelRatio()) renderer.setPixelRatio(pixelRatio());
+  if (size.x !== width || size.y !== height) renderer.setSize(width, height);
+}
+
+/** Draw in the booth every thumbnail shares; pass it to `createAssetViewer` as `booth`. */
+export const withBooth = sharedBooth(openBooth);
+
+/**
+ * Keep the shader programs of what was just drawn: three.js deletes a program with the last material
+ * that uses it, and the next model would compile the same one again.
+ */
+function keepPrograms({ renderer, programs }) {
+  for (const program of renderer.info.programs) {
+    if (programs.has(program)) continue;
+    programs.add(program);
+    program.usedTimes++;
+  }
+}
+
+/** The scene the asset sits in: the room's light, two lights, and an orbiting camera. */
+function createStage({ renderer, env }) {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(40, 1, 0.01, 1000);
   camera.position.set(3, 2, 4);
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.listenToKeyEvents(renderer.domElement);
-  const environment = new RoomEnvironment(),
-    pmrem = new THREE.PMREMGenerator(renderer),
-    env = pmrem.fromScene(environment);
-  environment.dispose();
-  pmrem.dispose();
   scene.environment = env.texture;
   scene.add(new THREE.HemisphereLight(0xffffff, 0x445066, 2));
   const light = new THREE.DirectionalLight(0xffffff, 3);
   light.position.set(3, 5, 4);
   scene.add(light);
-  return { scene, camera, controls, env };
+  return { scene, camera, controls };
 }
 
 /** The loading manager: every URL a loader asks for must be a resource this preview read itself. */
@@ -177,6 +236,8 @@ const materialsOf = (node) => (Array.isArray(node.material) ? node.material : [n
 function disposeObject(v, value) {
   value?.traverse((node) => {
     node.geometry?.dispose();
+    node.skeleton?.dispose();
+    if (node.isInstancedMesh) node.dispose();
     for (const material of materialsOf(node)) {
       for (const field of Object.values(material)) if (field?.isTexture) v.textures.add(field);
       material.dispose();
@@ -413,6 +474,9 @@ async function load(v) {
   // A glTF whose resources were still arriving when the preview closed has nothing to show.
   if (loaded === undefined && v.disposed) return;
   for (const motion of v.motions) v.clips = [...v.clips, ...(await motionClips(v, motion))];
+  // The graphics driver compiles a model's shaders beside the window, not while it waits. Only in
+  // the shared booth, which outlives a preview closed meanwhile: three.js cannot stop this wait.
+  if (v.shared && !v.disposed) await v.renderer.compileAsync(loaded, v.camera, v.scene);
   if (v.disposed) {
     disposeObject(v, loaded);
     for (const texture of v.textures) texture.dispose();
@@ -421,12 +485,13 @@ async function load(v) {
   show(v, loaded);
 }
 
-/** Close the preview: stop drawing, and release every object, texture, decoder and URL it made. */
+/** Close the preview: stop drawing, and release every object, texture, decoder and URL it made, and its own booth. */
 function dispose(v, resize) {
   v.disposed = true;
   clearTimeout(v.loadTimer);
   cancelAnimationFrame(v.frame);
-  resize.disconnect();
+  resize?.disconnect();
+  v.renderer.domElement.removeEventListener("webglcontextlost", v.onLost);
   v.controls.dispose();
   v.mixer?.stopAllAction();
   if (v.object) v.mixer?.uncacheRoot(v.object);
@@ -435,12 +500,9 @@ function dispose(v, resize) {
     texture.dispose();
     texture.image?.close?.();
   }
-  v.env.dispose();
   v.draco.dispose();
   v.ktx.dispose();
-  v.renderer.dispose();
-  v.renderer.forceContextLoss();
-  v.renderer.domElement.remove();
+  if (!v.shared) v.booth.close();
   for (const url of v.ownedURLs) URL.revokeObjectURL(url);
 }
 
@@ -450,11 +512,12 @@ function viewerControls(v, resize) {
   return {
     fit: () => fit(v),
     snapshot() {
-      renderer.setSize(host.clientWidth, host.clientHeight);
+      resizeTo(renderer, host.clientWidth, host.clientHeight);
       camera.aspect = host.clientWidth / host.clientHeight;
       camera.updateProjectionMatrix();
       fit(v);
       renderer.render(v.scene, camera);
+      if (v.shared) keepPrograms(v.booth);
       return renderer.domElement.toDataURL("image/png");
     },
     play(value) {
@@ -484,7 +547,8 @@ function viewerControls(v, resize) {
 /**
  * A viewer for `file` in `host`. `motions` are animation-only files of the same rig, each `{file,
  * name}`: their clips play on the model after its own. `onError(error, failure)` names why as a
- * `PreviewFailure`: the file itself, or something around it that may pass.
+ * `PreviewFailure`: the file itself, or something around it that may pass. A viewer given a `booth`
+ * (`withBooth`) draws only its snapshot, off the page, and leaves the booth open.
  */
 export function createAssetViewer(
   host,
@@ -493,12 +557,15 @@ export function createAssetViewer(
     read,
     companions,
     motions = /** @type {Array<{ file: string, name: string }>} */ ([]),
+    booth: lent = /** @type {ReturnType<typeof openBooth> | null} */ (null),
     onReady,
     onError,
     onTime,
   },
 ) {
-  const renderer = createRenderer(host);
+  const booth = lent ?? openBooth();
+  const { renderer } = booth;
+  if (!lent) host.append(renderer.domElement);
   const v = {
     host,
     file,
@@ -521,17 +588,19 @@ export function createAssetViewer(
     ownedURLs: new Set(),
     textures: new Set(),
     resourceBytes: 0,
+    booth,
+    shared: lent !== null,
     renderer,
-    ...createStage(renderer),
+    ...createStage(booth),
   };
   v.manager = createManager(v);
   v.draco = new DRACOLoader().setDecoderPath(new URL("./decoders/draco/gltf/", location.href).href);
   v.ktx = createKtx(v, renderer);
-  const resize = startLoop(v);
-  renderer.domElement.addEventListener("webglcontextlost", (event) => {
-    event.preventDefault();
+  const resize = v.shared ? null : startLoop(v);
+  v.onLost = () => {
     if (!v.disposed) onError(new Error(MESSAGE.contextLost), PreviewFailure.Interrupted);
-  });
+  };
+  renderer.domElement.addEventListener("webglcontextlost", v.onLost);
   v.loadTimer = setTimeout(() => {
     if (!v.disposed) {
       onError(new Error(MESSAGE.timedOut), PreviewFailure.Interrupted);
