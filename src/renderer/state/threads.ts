@@ -153,6 +153,31 @@ export function sidebarGames(games: readonly GameProject[], records: readonly Co
   });
 }
 
+/** Whether two records of a conversation say the same, but for when it was last written in and what wrote last. */
+const sameButActivity = (kept: ConversationRecord, next: ConversationRecord): boolean =>
+  kept === next || sameSnapshot({ ...kept, updated_at: next.updated_at, latest_event_id: next.latest_event_id }, next);
+
+/**
+ * The conversations as the sidebar reads them: `kept` itself while the newer list says only that
+ * chats were written in, and no game changes place for it. Every record an agent writes moves its
+ * chat's time, and the sidebar, which shows the order and no time, was drawn again for each of them.
+ */
+export function sidebarRecords(
+  kept: ConversationRecord[],
+  records: ConversationRecord[],
+  games: readonly GameProject[],
+): ConversationRecord[] {
+  if (kept === records) return kept;
+  if (kept.length !== records.length) return records;
+  const onlyActivity = records.every((next, index) => {
+    const old = kept[index];
+    return old !== undefined && sameButActivity(old, next);
+  });
+  if (!onlyActivity) return records;
+  const shown = sidebarGames(games, kept);
+  return sidebarGames(games, records).every((game, index) => game === shown[index]) ? kept : records;
+}
+
 function railChats(records: readonly ConversationRecord[]) {
   let studio: ConversationRecord | undefined;
   const byProject = new Map<string, { freshest: ConversationRecord; ids: Set<string> }>();

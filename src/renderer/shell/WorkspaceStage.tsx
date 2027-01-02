@@ -1,7 +1,9 @@
 import type { ComponentProps, JSX } from "react";
 import { memo } from "react";
 import { t } from "../../shared/i18n.ts";
+import { PerformanceComponent } from "../../shared/performance.ts";
 import { BootstrapGate } from "../panels/BootstrapGate.tsx";
+import { PerformanceBoundary } from "../performance.tsx";
 import { ReviewPanel } from "../panels/ReviewPanel.tsx";
 import {
   useEngines,
@@ -48,22 +50,24 @@ export const WorkspaceStage = memo(function WorkspaceStage({
         <BootstrapGate
           failed={() => <div className="p-4 text-ink-3">{t("Workspace unavailable until Studio loads.")}</div>}
         >
-          <StagePreview
-            status={activeStatus?.status ?? ""}
-            threadId={room === Room.Build ? activeThreadId : threadsView.stageThreadId}
-            runsRoot={runsRoot}
-            games={games}
-            project={project}
-            visible={stageVisible}
-            sidebarOverlay={chrome.drawerCovers}
-            engines={engines}
-            gamesRootLabel={rootLabel}
-            view={stageView}
-            onView={views.chooseStageView}
-            onNotice={app.notify}
-            beside={beside && beside.threadId === activeThreadId ? beside.target : null}
-            onCloseBeside={views.closeBeside}
-          />
+          <PerformanceBoundary id={PerformanceComponent.Stage}>
+            <StagePreview
+              status={activeStatus?.status ?? ""}
+              threadId={room === Room.Build ? activeThreadId : threadsView.stageThreadId}
+              runsRoot={runsRoot}
+              games={games}
+              project={project}
+              visible={stageVisible}
+              sidebarOverlay={chrome.drawerCovers}
+              engines={engines}
+              gamesRootLabel={rootLabel}
+              view={stageView}
+              onView={views.chooseStageView}
+              onNotice={app.notify}
+              beside={beside && beside.threadId === activeThreadId ? beside.target : null}
+              onCloseBeside={views.closeBeside}
+            />
+          </PerformanceBoundary>
         </BootstrapGate>
       </div>
       {room === Room.Studio && ready && (

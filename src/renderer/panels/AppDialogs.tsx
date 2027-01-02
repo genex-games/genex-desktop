@@ -4,7 +4,7 @@
  * not studio state: they live here, not in a store. App opens them through `useAppDialogs()`.
  */
 import type { JSX, RefObject } from "react";
-import { lazy, Suspense, useCallback, useEffect, useReducer, useRef } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useReducer, useRef } from "react";
 import { track } from "../analytics/client.ts";
 import { AnalyticsEvent } from "../analytics/events.ts";
 import { type SheetFacts, sheetClosedProperties } from "../analytics/workspace-properties.ts";
@@ -167,7 +167,7 @@ export function useAppDialogs(): AppDialogs {
     return () => window.removeEventListener(OPEN_SETTINGS_EVENT, open);
   }, [openSettings]);
   useSettingsVisit(state, settingsFrom);
-  return { state, dispatch, settingsReturnFocus, openSettings };
+  return useMemo(() => ({ state, dispatch, settingsReturnFocus, openSettings }), [state, openSettings]);
 }
 
 /** A folder adopted from the sheet: the sheet's end, and the game it made. */

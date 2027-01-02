@@ -95,9 +95,12 @@ counters carry the regression gates.
 - `npm run test:ui -- window-restyle-ui`: in an owned fixture chat, opens a composer menu and types a
   letter while Chromium's trace counts the elements each style pass covered. It also puts a part
   taller than the window in the workspace's row, which must keep the window's height, and prints how
-  long a word changed in a long message takes to lay out in the chat and outside it.
-- Fixture messages for journeys: `fixture:stream` (a short streamed reply) and `fixture:stream-long`
-  (about ten thousand characters of Markdown and code, streamed at a fast model's pace, in a game chat).
+  long a word changed in a long message takes to lay out in the chat and outside it. Last, an agent
+  calls tools for a few seconds (`fixture:tools`), and the Profiler counts say which parts of the
+  window were drawn for it.
+- Fixture messages for journeys: `fixture:stream` (a short streamed reply), `fixture:stream-long`
+  (about ten thousand characters of Markdown and code, streamed at a fast model's pace, in a game chat)
+  and `fixture:tools` (forty tool calls one after another, each a record of its own, in a game chat).
 - `dist/renderer/bundle-report.json`: eager renderer bytes against the budget in
   `scripts/renderer-build.mjs`; three.js must stay out of the eager graph. CI's own build bundles
   production React, so `renderer-build.test.ts` bundles the studio as an owned fixture build and a
@@ -118,6 +121,7 @@ counters carry the regression gates.
 | Chat parts drawn anew in place, shimmer restarts, blank sent pictures, work lost between the status line and its row | none | `tests/e2e/run-chat-motion-ui.mjs` |
 | Share of the window styled again in one pass when a composer menu opens or a letter is typed | 25% | `tests/e2e/window-restyle-driver.mjs` |
 | Height the workspace's row gains from what is in it | none | `tests/e2e/window-restyle-driver.mjs` |
+| Times the stage or the sidebar is drawn while an agent calls tools for five seconds | 5 each | `tests/e2e/window-restyle-driver.mjs` |
 | WebGL contexts a page of model thumbnails opens | 1 | `tests/e2e/run-results-ui.mjs` |
 | A panel that moves, changes size, is drawn anew or shows again after fading, while it opens and closes | none | `tests/e2e/run-overlay-motion-ui.mjs` |
 | sandbox-runtime, the Agent SDK or the MCP SDK imported at the top of main | none | `scripts/main-build.mjs` |
@@ -145,6 +149,10 @@ counters carry the regression gates.
 - Play's covers load with their page rather than as they near the screen (a card's
   `content-visibility` hid a lazy cover until it was almost in view), the next page is read two
   screens ahead, and a cover the window has shown starts shown when Play opens again.
+- A record an agent writes draws its chat and the shell above it, not the sidebar or the stage. Both are
+  `memo` components, so what the shell hands them (the navigation, the dialogs) keeps its identity
+  between draws, and what they read from the log or the conversations is picked in the store's selector
+  (`sidebarRecords`, `stageLogOf`), which gives the same list back while nothing they show has changed.
 - A size read in an effect waits for a ResizeObserver's first call instead of forcing a layout
   mid-commit.
 - A style rule asks a container only about its own children (`:has(> …)`), never a whole screen

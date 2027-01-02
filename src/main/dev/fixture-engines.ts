@@ -150,6 +150,11 @@ const MESSAGE = {
 } as const;
 /** The marker whose game-chat reply is long and code-heavy, streamed fast: what drawing a long reply costs. */
 const LONG_STREAM_MARKER = "fixture:stream-long";
+/** The marker whose turn calls many tools, one after another: what each step of an agent costs the window. */
+const TOOLS_MARKER = "fixture:tools";
+/** How many tools that turn calls, and the pause after each call and each answer, a batch of its own. */
+const TOOL_CALLS = 40;
+const TOOL_STEP_MS = 120;
 /** The marker that keeps a fixture session working until a real Stop. */
 const PENDING_MARKER = "fixture:pending";
 /** The marker whose model runs out of the computer's memory, as a local model too big for it does. */
@@ -383,6 +388,22 @@ async function streamPieces(
   }
 }
 
+/** A turn's tool calls as a session mirrors them: each call, then its answer. */
+async function callTools(id: EngineId, request: DelegateRequest): Promise<void> {
+  const turn = Date.now();
+  const mirror = (type: typeof DelegateEventType.Assistant | typeof DelegateEventType.User, part: object): void =>
+    request.onEvent?.({ type, payload: { type, message: { role: type, content: [part] } } });
+  for (let call = 0; call < TOOL_CALLS; call++) {
+    if (request.signal?.aborted) throw new EngineError(EngineFailureKind.Aborted, id, "Fixture tools stopped");
+    const toolId = `fixture-tool-${turn}-${call}`;
+    const input = { file_path: `/src/part-${call}.js` };
+    mirror(DelegateEventType.Assistant, { type: "tool_use", id: toolId, name: "Read", input });
+    await sleep(TOOL_STEP_MS);
+    mirror(DelegateEventType.User, { type: "tool_result", tool_use_id: toolId, content: "read" });
+    await sleep(TOOL_STEP_MS);
+  }
+}
+
 /** A game chat's reply, streamed as a session's text deltas arrive; the whole text is its summary. */
 async function streamChatReply(id: EngineId, request: DelegateRequest, content: string): Promise<string> {
   for (const delta of content.match(new RegExp(`[\\s\\S]{1,${LONG_PIECE_CHARS}}`, "g")) ?? []) {
@@ -431,6 +452,7 @@ async function delegateFixture(id: EngineId, request: DelegateRequest, pendingSe
   // After a closed Loop run the chat's own session holds the run's controls: it reads the run first.
   const controls = request.liveTools?.some((tool) => tool.name === RunControl.RunStatus);
   if (controls && request.onLiveTool) await request.onLiveTool(RunControl.RunStatus, {});
+  if (request.prompt.includes(TOOLS_MARKER)) await callTools(id, request);
   const long = request.prompt.includes(LONG_STREAM_MARKER);
   const summary = long ? await streamChatReply(id, request, longReply()) : MESSAGE.plainReply;
   return reads.answer({
