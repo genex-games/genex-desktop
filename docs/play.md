@@ -320,7 +320,10 @@ Back. genex.games computes every number: Studio asks, checks what came back, and
   game's git keeps, without history, packages, agent settings, secrets or an engine's caches and
   builds, an Unreal plugin's too, its packaged apps (`Builds/`) included; an engine game whose project
 sits in a folder of its own also leaves out `assets/` (its models, already imported) and `docs/proof/`
-screenshots (`remix-source.ts`; at most
+screenshots; an Unreal project leaves out what it got from Fab, `Content/Fab` and
+`Plugins/Marketplace`, whether or not checkpoints hold it (Fab's licence lets a game ship those
+files, not hand them on), and its `fab-installs.json` goes instead, so a remixer's agent installs
+the same listings again ([Fab](plugins.md)) (`remix-source.ts`; at most
 100 GiB and 50,000 files, all files together: Studio's own ceiling, never below what genex.games keeps, whose limit for the account the CLI enforces; every model, picture, sound, video and Unreal package, and
 any file of 50 MB or more, goes to Git LFS, whose blobs Genex keeps in R2 rather than on the git
 server's disk), and the CLI pushes that folder as the source
