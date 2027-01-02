@@ -27,6 +27,7 @@ import {
 } from "./notifications.ts";
 import { threadMeta } from "./state/threads.ts";
 import { safeStorage } from "./storage.ts";
+import { useSharedSnapshot } from "./use-shared-snapshot.ts";
 import { ThreadKind } from "../shared/event-log.ts";
 import { UiEvent } from "../shared/ui-events.ts";
 import { track } from "./analytics/client.ts";
@@ -124,7 +125,8 @@ export function useNotifications({
     };
   }, [save]);
 
-  const visible = useMemo(() => {
+  // The same rows keep their list: an agent's every record changes its chat, which the rows are checked against.
+  const rows = useMemo(() => {
     const openChat = (id: string): boolean =>
       threads.some((thread) => thread.id === id && !threadMeta(thread).archived);
     const gameKept = (project: string | undefined): boolean => !project || games.some((game) => game.name === project);
@@ -132,6 +134,7 @@ export function useNotifications({
       unthreaded(notice) || (openChat(notice.threadId) && gameKept(notice.project));
     return notices.items.filter(shows);
   }, [notices, threads, games]);
+  const visible = useSharedSnapshot(rows);
   const waitingCount = waitingNotices(visible).length;
   const unread = activityNotices(visible).some((notice) => !notice.read);
   useEffect(() => {

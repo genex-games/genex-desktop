@@ -46,6 +46,7 @@ import {
   Room,
   roomOf,
   sidebarGames,
+  sidebarRecords,
   statusBootstrapped,
   statusReported,
   threadMeta,
@@ -409,6 +410,31 @@ describe("the threads store: the open game is derived from the open chat", () =>
       ["moss", "rift", "pond", "fern"],
       "a message or reply in its chat moves a game up",
     );
+  });
+
+  it("keeps the sidebar's conversations while an agent only writes in them", () => {
+    const games = [gameProject("pond"), gameProject("rift")];
+    const kept = [studioThread, pond, rift];
+    const wrote = (chat: ConversationRecord, at: string, change: Partial<ConversationRecord> = {}) => ({
+      ...chat,
+      updated_at: at,
+      latest_event_id: `record-${at}`,
+      ...change,
+    });
+    const first = [studioThread, wrote(pond, "2026-09-04T00:00:00Z"), rift];
+    assert.equal(sidebarRecords(kept, first, games), kept, "the first game's agent wrote a record");
+    assert.equal(sidebarRecords(kept, kept, games), kept);
+
+    const below = [studioThread, pond, wrote(rift, "2026-09-02T12:00:00Z")];
+    assert.equal(sidebarRecords(kept, below, games), kept, "a game lower down worked, still before the first");
+    const passed = [studioThread, pond, wrote(rift, "2026-09-05T00:00:00Z")];
+    assert.equal(sidebarRecords(kept, passed, games), passed, "its game moved up");
+
+    const renamed = [studioThread, { ...pond, metadata: { ...pond.metadata, title: "Koi pond" } }, rift];
+    assert.equal(sidebarRecords(kept, renamed, games), renamed, "a chat was renamed");
+    assert.equal(sidebarRecords(kept, [studioThread, pond], games).length, 2, "a chat is gone");
+    const other = [studioThread, pond, thread("other-chat", { kind: "game", project: "rift" })];
+    assert.equal(sidebarRecords(kept, other, games), other, "another chat took its place");
   });
 
   it("orders the rail and finds Cmd-1's target among live games", () => {

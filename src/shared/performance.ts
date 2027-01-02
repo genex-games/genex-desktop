@@ -19,6 +19,9 @@ export interface PerformanceMark {
 /** Fixed Profiler identities aggregate all graph nodes without retaining their IDs. */
 export const PerformanceComponent = {
   App: "App",
+  Sidebar: "Sidebar",
+  /** The workspace's stage: Live, Builds, Design or Assets with their strip. */
+  Stage: "Stage",
   ChatConversation: "ChatConversation",
   /** Every row of the chat's transcript: how often rows are drawn, never which. */
   TranscriptRow: "TranscriptRow",

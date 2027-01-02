@@ -1,7 +1,7 @@
 /**
  * A composer menu opened and a letter typed in a chat: the share of the window each style pass
  * covered. Then the height of the workspace's row, and how long a word changed in a long message
- * takes to lay out.
+ * takes to lay out. Last, which parts of the window an agent's tool calls draw again.
  */
 import { app, BrowserWindow, contentTracing } from "electron";
 import fs from "node:fs";
@@ -13,6 +13,12 @@ const WINDOW_SHARE_MAX = 0.25;
 /** Paragraphs in the long message, and how many times its last word changes. */
 const LONG_MESSAGE_LINES = 2_000;
 const WORD_CHANGES = 20;
+/** How long the window is counted while an agent calls tools (`fixture:tools` goes on for longer). */
+const TOOL_CALLS_MS = 5_000;
+/** The fewest draws of the app in that time which say the calls' records arrived while it was counted. */
+const RECORDS_MIN = 20;
+/** The stage and the sidebar may draw at most this often in that time: a few for the turn itself, none for a call. */
+const UNCHANGED_PART_COMMITS_MAX = 5;
 /** How long a change gets to draw before its trace is read. */
 const SETTLE_MS = 700;
 /** How long a button is held, as a person's click holds it. */
@@ -39,6 +45,8 @@ function check(name, ok, detail) {
 }
 
 const EFFORT = `[data-chat-composer] [data-promptbar] button[aria-label^="Effort"]`;
+/** The fixture's second game, whose chat has nothing running: its first is busy with a build. */
+const IDLE_CHAT = `.sidebar-game-select[data-project="rewind-chat"]`;
 const PROMPT = `[data-chat-composer] [data-promptbar] textarea[aria-label="Prompt"]`;
 const middleOf = (selector) =>
   js(`(() => { const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();
@@ -113,6 +121,35 @@ async function rowKeepsItsHeight() {
   );
 }
 
+/**
+ * An agent's tool call changes its chat alone. Each one drew the stage three times and the sidebar
+ * twice: what they take from the shell was made anew with every record.
+ */
+async function toolCallsDrawTheChatAlone() {
+  await click(IDLE_CHAT);
+  check("a chat with no work is open", await until(`document.querySelector(${JSON.stringify(PROMPT)})?.offsetParent`));
+  await wait(SETTLE_MS);
+  const thread = await js(`document.querySelector(${JSON.stringify(IDLE_CHAT)}).dataset.thread`);
+  await js(`window.studio.send("fixture:tools", { thread: ${JSON.stringify(thread)}, engine: "claude-code" })`);
+  await wait(2 * SETTLE_MS);
+  const commits = () =>
+    js(
+      `Object.fromEntries(['App', 'Stage', 'Sidebar'].map((id) => [id, window.__studioPerformance[id]?.commits ?? 0]))`,
+    );
+  const before = await commits();
+  await wait(TOOL_CALLS_MS);
+  const after = await commits();
+  const drawn = Object.fromEntries(Object.keys(after).map((id) => [id, after[id] - before[id]]));
+  check("an agent's tool calls arrive while the window is counted", drawn.App >= RECORDS_MIN, drawn);
+  for (const part of ["Stage", "Sidebar"])
+    check(
+      `an agent's tool calls do not draw the ${part.toLowerCase()}`,
+      drawn[part] <= UNCHANGED_PART_COMMITS_MAX,
+      drawn,
+    );
+  console.log(`commits while an agent called tools: ${JSON.stringify(drawn)}`);
+}
+
 await import(pathToFileURL(main).href);
 async function acceptance() {
   try {
@@ -162,6 +199,7 @@ async function acceptance() {
       console.log(`${name}: ${elements} elements in the window, style passes covered ${passes.slice(0, 8).join(", ")}`);
     }
     await rowKeepsItsHeight();
+    await toolCallsDrawTheChatAlone();
   } catch (error) {
     check("window restyle completed", false, String(error.stack));
   } finally {

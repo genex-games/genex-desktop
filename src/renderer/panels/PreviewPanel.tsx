@@ -215,13 +215,18 @@ function StageBanners({ trouble }: { trouble: ReturnType<typeof useBuildProblem>
   );
 }
 
-/** The records of a thread's log the stage reads (`stageLogOf`): the same array while a batch adds none of them. */
-function useStageLog(source: EventEnvelope[]): EventEnvelope[] {
+/**
+ * The records of a thread's log the stage reads (`stageLogOf`). They are picked as the log's store
+ * changes, not while the stage draws: a batch that adds none of them (an agent's tool calls) keeps the
+ * array, so it draws nothing here.
+ */
+function useStageLog(threadId: string | null): EventEnvelope[] {
   const kept = useRef<StageLog | null>(null);
-  return useMemo(() => {
-    kept.current = stageLogOf(kept.current, source);
+  return useEventLog((state) => {
+    const source = threadLog(state, threadId);
+    if (kept.current?.source !== source) kept.current = stageLogOf(kept.current, source);
     return kept.current.events;
-  }, [source]);
+  });
 }
 
 /** The conversation's builds: its whole log and its current run's workers' logs, folded into the graph and its history. */
@@ -240,7 +245,7 @@ function useStageGraph({
 }) {
   // The stage draws a thread's whole story, not the bounded all-threads tail: its log, and each of
   // the current run's workers' logs, are read in full once and then kept live.
-  const events = useStageLog(useDeferredValue(useEventLog((s) => threadLog(s, threadId))));
+  const events = useDeferredValue(useStageLog(threadId));
   useEffect(() => {
     if (threadId) return studio().eventLog.watchThread(threadId);
   }, [threadId]);

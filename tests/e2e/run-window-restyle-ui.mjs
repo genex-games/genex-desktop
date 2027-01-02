@@ -4,7 +4,8 @@
  * trace counts the elements each style pass covered. A rule that asks a whole screen about its
  * insides (`.studio-shell:has(…)`) had every element styled again for each of them. Then a word
  * changes in a long message: a workspace row sized by its content had every line of the chat and
- * stage laid out again for it.
+ * stage laid out again for it. Last, an agent calls tools, and the build's commit counts say which
+ * parts of the window were drawn for them.
  */
 import { spawn } from "node:child_process";
 import fs from "node:fs";
@@ -40,7 +41,8 @@ async function run(exe, args, env, timeoutMs) {
   }
 }
 
-if ((await run(process.execPath, ["scripts/build.mjs", `--dev-build=${buildId}`], process.env, BUILD_TIMEOUT_MS)) !== 0)
+const build = ["scripts/build.mjs", `--dev-build=${buildId}`, "--commit-counts"];
+if ((await run(process.execPath, build, process.env, BUILD_TIMEOUT_MS)) !== 0)
   throw new Error("Window restyle build failed");
 writeJson(path.join(owner.root, "launch.json"), { version: 1, profileId: id, ownerId: owner.ownerId, buildId });
 const code = await run(
