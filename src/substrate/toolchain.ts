@@ -214,6 +214,11 @@ export interface ToolchainDeps {
   env?: NodeJS.ProcessEnv;
   /** macOS: the folder its developer tools are taken from (`xcode-select -p`), or null. */
   developerDir?: HostGitProbe["developerDir"];
+  /**
+   * The folder of Genex's own `node`, `npm` and `npx` (`built-in-node.ts`), or null for none; the
+   * one the app wrote ({@link setBuiltInTools}) by default.
+   */
+  builtIn?: string | null;
 }
 
 /** A variable's name as a shell reads it bare: letters, digits and underscores, no digit first. */
@@ -390,14 +395,27 @@ export async function resolveToolchain(deps: ToolchainDeps = {}): Promise<Toolch
     own ?? "",
   );
 
-  const dirs = resolved.split(pathDelimiter(platform));
+  const all = withBuiltInLast(resolved, deps.builtIn === undefined ? builtInTools : deps.builtIn, platform);
+  const dirs = all.split(pathDelimiter(platform));
   const found: Partial<Record<BuildTool, string>> = {};
   for (const tool of BUILD_TOOLS) {
     const names = executableNames(tool, platform, env);
     const file = await firstExecutable(dirs, names, isExecutable, pathFor(platform));
     if (file) found[tool] = file;
   }
-  return { path: resolved, found, fromLoginShell: typeof login === "string" && login.length > 0 };
+  return { path: all, found, fromLoginShell: typeof login === "string" && login.length > 0 };
+}
+
+/**
+ * `resolved` with Genex's own tools as its last folder, wherever a source listed it: a Node or npm
+ * the person installed is always found first, and theirs is the one every build runs.
+ */
+function withBuiltInLast(resolved: string, builtIn: string | null, platform: NodeJS.Platform): string {
+  if (!builtIn) return resolved;
+  const delimiter = pathDelimiter(platform);
+  const same = (dir: string): boolean =>
+    isWindows(platform) ? dir.toLowerCase() === builtIn.toLowerCase() : dir === builtIn;
+  return [...resolved.split(delimiter).filter((dir) => dir && !same(dir)), builtIn].join(delimiter);
 }
 
 /** Where a tool is found first along `dirs`, under any of its `names`, as a shell would find it; null when nowhere. */
@@ -414,6 +432,18 @@ async function firstExecutable(
     }
   }
   return null;
+}
+
+/** The folder of Genex's own Node and npm, once the app has written them. */
+let builtInTools: string | null = null;
+
+/**
+ * Put Genex's own `node`, `npm` and `npx` (`built-in-node.ts`) last on every toolchain resolved
+ * from now on; null takes them off.
+ */
+export function setBuiltInTools(dir: string | null): void {
+  builtInTools = dir;
+  cached = null;
 }
 
 /** Memoised: the login shell is asked once per app run, not once per build. */

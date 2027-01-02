@@ -27,6 +27,9 @@ licenses and terms of included third-party software.
   ([Visual C++ runtime](#visual-c-runtime-windows)).
 - The TypeScript 7 compiler (Apache-2.0), `@types/node` and `undici-types` (MIT) that the
   self-edit type gate runs keep their license and notice files under `dist/resources/tsc`.
+- npm (Artistic-2.0), which builds a web game on a Linux or Windows computer without Node.js, and
+  the packages it bundles keep their license files under `dist/resources/npm`. A Mac without
+  Node.js downloads nodejs.org's own release instead, which is not part of the app.
 - The Genex asset CLI (`@genex-ai/cli-demo`, MIT) and its dependencies keep their license files
   in the Genex plugin payload under `dist/resources/plugins/genex/node_modules`.
 - Genex's room-module toolchain (`@genex-ai/authority-dev` 0.1.11, MIT), which a publish copy and a

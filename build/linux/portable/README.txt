@@ -10,8 +10,9 @@ Add it to your app launcher (no root; works for you alone)
   Take it away again with ./install.sh --remove
 
 What it needs
-  Genex runs its agents in a sandbox made of three programs, and builds web
-  games with npm (which brings Node.js; skip it if your Node has npm already):
+  Genex runs its agents in a sandbox made of three programs. npm, the last
+  name below, is optional: without it Genex builds web games with its own
+  Node.js and npm.
     Ubuntu, Debian   sudo apt install bubblewrap socat ripgrep npm
     Fedora           sudo dnf install bubblewrap socat ripgrep npm
     Arch, Omarchy    sudo pacman -S bubblewrap socat ripgrep npm

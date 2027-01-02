@@ -15,6 +15,7 @@ import { vendorGitForMac } from "./vendor-git-for-mac.ts";
 import { MAC_GIT_DIR } from "../src/substrate/git-policy.ts";
 import { VENDORED_GIT } from "./package-git.cjs";
 import { vendorTsc } from "./vendor-tsc.ts";
+import { vendorNpm } from "./vendor-npm.ts";
 import { vendorGenexMultiplayer } from "./vendor-genex-multiplayer.ts";
 import { analyticsFromEnv, analyticsOrigins, withAnalyticsCsp } from "../src/shared/analytics.ts";
 /**
@@ -31,6 +32,8 @@ import { analyticsFromEnv, analyticsOrigins, withAnalyticsCsp } from "../src/sha
  *                             in-app type gate runs (dist/resources/tsc, scripts/vendor-tsc.ts);
  *                             on a macOS or Windows release, cua-driver for computer control
  *                             (dist/resources/cua-driver, scripts/vendor-cua-driver.ts)
+ *                             and on every release npm, for a computer without Node.js
+ *                             (dist/resources/npm, scripts/vendor-npm.ts)
  *
  * A Windows release also vendors Git for Windows, outside dist/ because it ships beside the
  * archive rather than in it (scripts/vendor-git-for-windows.ts, scripts/package-git.cjs).
@@ -353,6 +356,20 @@ function buildTheme() {
   });
 }
 
+/**
+ * npm ships with every Linux and Windows release, for a computer with no Node.js of its own: the
+ * app runs it on its own Node (substrate/built-in-node.ts, scripts/vendor-npm.ts). A development build takes it only
+ * when asked to (`--vendor-npm`, which every live studio:dev profile passes).
+ */
+async function vendorOwnNpm(resources) {
+  // A Mac's stand-ins run a downloaded Node.js that brings its own npm (substrate/node-download.ts).
+  if (process.platform === "darwin") return;
+  const wanted = release || process.argv.includes("--vendor-npm") || process.env.GENEX_VENDOR_NPM === "1";
+  if (!wanted) return;
+  const npm = await vendorNpm(root, resources);
+  console.log(`vendored npm ${npm.version}${npm.unpacked ? "" : " (already there)"}`);
+}
+
 async function copyResources() {
   const resources = path.join(dist, "resources");
   await mkdir(resources, { recursive: true });
@@ -372,6 +389,7 @@ async function copyResources() {
       .map(([id, bytes]) => `${id} ${(bytes / 1024 / 1024).toFixed(1)} MB`)
       .join(", ")}`,
   );
+  await vendorOwnNpm(resources);
   // Computer control's driver ships with every macOS and Windows release, so it works once the app is
   // installed (scripts/vendor-cua-driver.ts); a development build takes it only when asked to
   // (`--vendor-cua-driver`, which every live studio:dev profile passes).
